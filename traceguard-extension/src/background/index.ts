@@ -53,7 +53,7 @@ import { initNetworkMonitor, setNetworkMonitorEnabled } from './services/network
 import { isLocalUrl } from '../lib/utils';
 import { runDataMigrations } from './services/migrations';
 import i18n from '../lib/i18n';
-import { clearTabBadge, reapplyTabBadge, evictTabBadge } from './badge-icon';
+import { clearTabBadge, reapplyTabBadge, evictTabBadge, setToolbarLocked } from './badge-icon';
 
 // The User Privacy Score chart offers Today / 7-day / 30-day views, so the
 // rolling score history must cover at least a month of visits (one entry is
@@ -489,6 +489,14 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     });
 });
 
+// The vault key is the one locked/unlocked signal every context shares. The
+// lock screen removes it and an unlock writes it, so the toolbar follows both,
+// including an auto-lock while no UI is open.
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'session' || !changes.cryptoKeyHex) return;
+    void setToolbarLocked(!changes.cryptoKeyHex.newValue);
+});
+
 // =============================================================================
 // EXTENSION LIFECYCLE EVENTS
 // These functions run when the extension is installed or the browser opens
@@ -530,6 +538,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
+
+    // A browser start has no session key, so the toolbar must say it is locked
+    // even before the first tab is analyzed.
+    await setToolbarLocked(!(await getCryptoKey()));
 });
 
 /**
@@ -563,6 +575,10 @@ chrome.runtime.onStartup.addListener(async () => {
 
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
+
+    // A browser start has no session key, so the toolbar must say it is locked
+    // even before the first tab is analyzed.
+    await setToolbarLocked(!(await getCryptoKey()));
 });
 
 // =============================================================================
@@ -1130,6 +1146,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             .then(() => syncActiveTabFromFocusedWindow().catch(error => {
                 logEvent('background', 'warn', 'unlock_site_sync_failed', 'Could not refresh the active site after unlock', { error: String(error) });
             }))
+            .then(() => setToolbarLocked(false))
             .then(() => sendResponse({ success: true }))
             .catch(error => {
                 // A failed flush must not leave the unlock request unanswered.

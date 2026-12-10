@@ -40,6 +40,11 @@ const BADGE_COLORS = {
 /** White badge text is readable on all badge background colors above. */
 const BADGE_TEXT_COLOR = '#ffffff';
 
+/** Toolbar copy while the vault is locked. */
+const LOCKED_TITLE = 'TraceGuard is locked';
+const UNLOCKED_TITLE = 'TraceGuard';
+const LOCK_BADGE_TEXT = 'LOCK';
+
 function safetyLevelForWss(wss: number): keyof typeof BADGE_COLORS {
     if (wss >= 80) return 'excellent';
     if (wss >= 60) return 'good';
@@ -110,4 +115,35 @@ export async function reapplyTabBadge(tabId: number): Promise<void> {
 /** Remove the per-tab cache entry when a tab is closed to prevent memory leaks. */
 export function evictTabBadge(tabId: number): void {
     tabWssCache.delete(tabId);
+}
+
+/**
+ * Puts a lock cue on every open tab, or restores the per-tab score badges.
+ *
+ * The badge is set per tab because a tab-specific badge overrides the global
+ * default. A score left on a tab after the vault locks would describe a page
+ * the extension can no longer read, so every tab gets the same lock cue.
+ */
+export async function setToolbarLocked(locked: boolean): Promise<void> {
+    try {
+        await chrome.action.setTitle({ title: locked ? LOCKED_TITLE : UNLOCKED_TITLE });
+        const tabs = await chrome.tabs.query({});
+        await Promise.all(tabs.map(async (tab) => {
+            if (typeof tab.id !== 'number') return;
+            if (locked) {
+                await Promise.all([
+                    chrome.action.setBadgeBackgroundColor({ color: BADGE_COLORS.unknown, tabId: tab.id }),
+                    chrome.action.setBadgeTextColor({ color: BADGE_TEXT_COLOR, tabId: tab.id }),
+                    chrome.action.setBadgeText({ text: LOCK_BADGE_TEXT, tabId: tab.id }),
+                ]);
+                return;
+            }
+            await reapplyTabBadge(tab.id);
+        }));
+        logEvent('badge', 'info', 'toolbar_lock_state', locked
+            ? 'Toolbar marked as locked'
+            : 'Toolbar lock cue removed', { locked });
+    } catch (error) {
+        captureError('badge', error, 'toolbar_lock_state_failed');
+    }
 }
