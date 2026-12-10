@@ -549,6 +549,11 @@ chrome.runtime.onInstalled.addListener(async () => {
  * It makes sure the extension is ready to work with fresh data.
  */
 chrome.runtime.onStartup.addListener(async () => {
+    // A browser start has no session key, so the toolbar must say it is locked
+    // even before the first tab is analyzed. This runs first so a later startup
+    // step that fails cannot leave a score on the toolbar.
+    await setToolbarLocked(!(await getCryptoKey()));
+
     // Diagnostics are session-scoped. Clear the error list at the stable
     // "browser started" boundary: the service worker restarts far more often,
     // and clearing on every wake would erase errors before they are read.
@@ -576,9 +581,6 @@ chrome.runtime.onStartup.addListener(async () => {
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
 
-    // A browser start has no session key, so the toolbar must say it is locked
-    // even before the first tab is analyzed.
-    await setToolbarLocked(!(await getCryptoKey()));
 });
 
 // =============================================================================
