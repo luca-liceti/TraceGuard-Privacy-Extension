@@ -78,6 +78,21 @@ describe('embedded key vs committed signed feed', () => {
         const ok = await verifySignedFeed(signed, THREAT_FEED_PUBLIC_KEY_HEX);
         expect(ok).toBe(true);
     });
+
+    it('the committed signed feed matches the bundled phishlist.json', () => {
+        // The signed feed is what installed extensions download, and the bundled
+        // JSON is what a fresh install uses. A merge can take one file from a
+        // different refresh, so compare every field, not just the signature.
+        const here = path.dirname(fileURLToPath(import.meta.url));
+        const read = (name: string) => JSON.parse(
+            fs.readFileSync(path.resolve(here, `../../assets/${name}`), 'utf8')
+        ) as { version: string; updated: string; domains: string[] };
+        const bundled = read('phishlist.json');
+        const signed = read('phishlist.signed.json');
+        expect(signed.version).toBe(bundled.version);
+        expect(signed.updated).toBe(bundled.updated);
+        expect(signed.domains).toEqual(bundled.domains);
+    });
 });
 
 describe('refreshThreatFeed fallbacks', () => {
