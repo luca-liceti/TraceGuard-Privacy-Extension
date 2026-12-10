@@ -27,7 +27,8 @@
         "notifications",
         "alarms",
         "downloads",
-        "webRequest"
+        "webRequest",
+        "offscreen"
     ],
     "host_permissions": [
         "*://*/*"

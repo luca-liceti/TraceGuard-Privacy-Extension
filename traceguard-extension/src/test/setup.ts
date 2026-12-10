@@ -160,6 +160,11 @@ const chromeMock = {
     sidePanel: {
         setPanelBehavior: vi.fn().mockResolvedValue(undefined),
     },
+    offscreen: {
+        createDocument: vi.fn().mockResolvedValue(undefined),
+        closeDocument: vi.fn().mockResolvedValue(undefined),
+        hasDocument: vi.fn().mockResolvedValue(false),
+    },
     notifications: {
         create: vi.fn().mockResolvedValue(''),
         onClicked: {

@@ -233,4 +233,18 @@ describe('Ollama summaries', () => {
         expect(retryBody.messages.at(-1).content).toContain('1000 characters');
     });
 
+    it('allows the worker origin when window is not defined', async () => {
+        vi.stubGlobal('window', undefined);
+        vi.stubGlobal('self', {
+            location: { origin: 'moz-extension://test-id', protocol: 'moz-extension:', hostname: 'test-id' },
+        });
+        const fetchMock = vi.fn().mockResolvedValue(ollamaResponse('The site example.com has a score of 72 out of 100, with 4 trackers found.'));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(summarizeWithOllama(request, 'qwen3.5:0.8b')).resolves.toMatchObject({
+            model: 'qwen3.5:0.8b',
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
 });

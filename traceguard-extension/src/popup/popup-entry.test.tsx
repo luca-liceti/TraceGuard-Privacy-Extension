@@ -11,6 +11,9 @@ import { act, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { exportKey, generateAesKey } from '@/lib/crypto';
 import { writeSiteCacheEntry } from '@/lib/site-cache';
+import { saveCachedPolicyReport } from '@/lib/ai/policy-report-cache';
+import { buildSiteSummaryRequest } from '@/lib/ai/facts';
+import { SUMMARY_STORE_KEY, summaryFactsKey, summaryStoreKey } from '@/lib/ai/summary-store';
 import type { SiteRiskData } from '@/lib/types';
 
 const BREAKDOWN = {
@@ -232,6 +235,83 @@ describe('popup entry', () => {
             url: 'chrome-extension://test-id/src/dashboard/index.html',
         });
         expect(closeSpy).toHaveBeenCalled();
+    });
+
+    it('shows the stored summary for the active site', async () => {
+        const site: SiteRiskData = {
+            domain: 'summary.example',
+            wss: 72,
+            breakdown: { ...BREAKDOWN, tracking: 60 },
+            lastAnalyzed: 2000,
+        };
+        const request = buildSiteSummaryRequest(site);
+        const now = Date.now();
+        await chrome.storage.local.set({
+            settings: { enableLocalSummaries: true, localSummaryModel: 'qwen3.5:0.8b' },
+        });
+        await chrome.storage.session.set({
+            [SUMMARY_STORE_KEY]: {
+                [summaryStoreKey(request)]: {
+                    status: 'done',
+                    factsKey: summaryFactsKey(request),
+                    subject: 'site',
+                    subjectName: site.domain,
+                    model: 'qwen3.5:0.8b',
+                    startedAt: now - 1000,
+                    generatedAt: now,
+                    text: 'This site tracks you across the web.',
+                },
+            },
+        });
+        mockSyncReply((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.resolve({ success: true, currentSite: site })
+                : Promise.resolve({})
+        );
+
+        const entry = await import('./main');
+        unmount = () => act(() => entry.root?.unmount());
+
+        await waitFor(() => expect(document.body.textContent).toContain('This site tracks you across the web.'));
+        expect(document.body.textContent).toContain('Summary');
+        expect(document.body.textContent).toContain('Model: qwen3.5:0.8b');
+
+        // The stored summary does not add a second action.
+        const textButtons = Array.from(document.querySelectorAll('button'))
+            .filter((button) => (button.textContent ?? '').trim().length > 0);
+        expect(textButtons).toHaveLength(1);
+        expect(textButtons[0].textContent).toContain('Open Dashboard');
+    });
+
+    it('shows the policy grade this device stored for the active site', async () => {
+        const site: SiteRiskData = {
+            domain: 'policy.example',
+            wss: 68,
+            breakdown: BREAKDOWN,
+            lastAnalyzed: 2000,
+        };
+        await saveCachedPolicyReport('policy.example', {
+            status: 'provisional',
+            score: 48,
+            grade: 'D',
+            summary: '',
+            evidence: [],
+            points: [],
+            model: 'qwen3.5:4b',
+            promptVersion: 'policy-report-v4',
+            generatedAt: Date.now(),
+        });
+        mockSyncReply((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.resolve({ success: true, currentSite: site })
+                : Promise.resolve({})
+        );
+
+        const entry = await import('./main');
+        unmount = () => act(() => entry.root?.unmount());
+
+        await waitFor(() => expect(document.body.textContent).toContain('Policy grade on this device'));
+        expect(document.body.textContent).toContain('D');
     });
 
     it('shows the current score and one action that opens its report', async () => {
