@@ -410,7 +410,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     <span>{error}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
                     <Key className="mr-2 h-4 w-4" />
                     {backoffSeconds > 0
