@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.25.8
+
+**What was fixed**
+
+- The bundled phishing blocklist and privacy-policy ratings are refreshed from the public feeds, so known malicious domains and ToS;DR grades match the current data.
+- Updated the routing library to a patched release and removed the unused HTML sanitizer, so the production dependency audit that gates every release passes again. There is no visible change.
+
 ## v1.25.7
 
 This release covers everything since v1.25.2. Versions 1.25.3 through 1.25.6 were merged but never tagged, so their notes are included here.
