@@ -53,6 +53,21 @@ function safetyLevelForWss(wss: number): keyof typeof BADGE_COLORS {
     return 'critical';
 }
 
+/** True when the session has no vault key. Every badge write must respect it. */
+async function vaultIsLocked(): Promise<boolean> {
+    const session = await chrome.storage.session.get('cryptoKeyHex');
+    return !session.cryptoKeyHex;
+}
+
+/** Writes one badge state to a tab. The caller catches a tab that closed. */
+async function writeBadge(tabId: number, text: string, color: string): Promise<void> {
+    await Promise.all([
+        chrome.action.setBadgeBackgroundColor({ color, tabId }),
+        chrome.action.setBadgeTextColor({ color: BADGE_TEXT_COLOR, tabId }),
+        chrome.action.setBadgeText({ text, tabId }),
+    ]);
+}
+
 /**
  * Set the badge for a specific tab to reflect its WSS.
  * Stores the score in the per-tab cache so it can be re-applied when
@@ -61,14 +76,17 @@ function safetyLevelForWss(wss: number): keyof typeof BADGE_COLORS {
 export async function updateTabBadge(tabId: number, wss: number): Promise<void> {
     tabWssCache.set(tabId, wss);
     const level = safetyLevelForWss(wss);
-    const color = BADGE_COLORS[level];
-    const text  = String(wss);
     try {
-        await Promise.all([
-            chrome.action.setBadgeBackgroundColor({ color, tabId }),
-            chrome.action.setBadgeTextColor({ color: BADGE_TEXT_COLOR, tabId }),
-            chrome.action.setBadgeText({ text, tabId }),
-        ]);
+        // Keep the score for the unlock, but never let an analysis replace the
+        // lock cue. Page analysis and tab events keep running while locked.
+        if (await vaultIsLocked()) {
+            await writeBadge(tabId, LOCK_BADGE_TEXT, BADGE_COLORS.unknown);
+            logEvent('badge', 'debug', 'badge_locked', `Kept the lock badge on tab ${tabId}`, {
+                tabId, wss,
+            });
+            return;
+        }
+        await writeBadge(tabId, String(wss), BADGE_COLORS[level]);
         logEvent('badge', 'debug', 'badge_updated', `Badge set to ${wss} (${level}) for tab ${tabId}`, {
             tabId, wss, level,
         });
@@ -84,11 +102,13 @@ export async function updateTabBadge(tabId: number, wss: number): Promise<void> 
 export async function clearTabBadge(tabId: number): Promise<void> {
     tabWssCache.delete(tabId);
     try {
-        await Promise.all([
-            chrome.action.setBadgeBackgroundColor({ color: BADGE_COLORS.unknown, tabId }),
-            chrome.action.setBadgeTextColor({ color: BADGE_TEXT_COLOR, tabId }),
-            chrome.action.setBadgeText({ text: '', tabId }),
-        ]);
+        // A navigation while locked must leave the lock cue in place, not an
+        // empty badge that reads as "no score yet".
+        if (await vaultIsLocked()) {
+            await writeBadge(tabId, LOCK_BADGE_TEXT, BADGE_COLORS.unknown);
+            return;
+        }
+        await writeBadge(tabId, '', BADGE_COLORS.unknown);
     } catch (error) {
         // A tab that closes mid-navigation causes a benign "No tab with id" error.
         // Log at warn, not as a captured error, so the durable error log stays clean.
@@ -131,11 +151,7 @@ export async function setToolbarLocked(locked: boolean): Promise<void> {
         await Promise.all(tabs.map(async (tab) => {
             if (typeof tab.id !== 'number') return;
             if (locked) {
-                await Promise.all([
-                    chrome.action.setBadgeBackgroundColor({ color: BADGE_COLORS.unknown, tabId: tab.id }),
-                    chrome.action.setBadgeTextColor({ color: BADGE_TEXT_COLOR, tabId: tab.id }),
-                    chrome.action.setBadgeText({ text: LOCK_BADGE_TEXT, tabId: tab.id }),
-                ]);
+                await writeBadge(tab.id, LOCK_BADGE_TEXT, BADGE_COLORS.unknown);
                 return;
             }
             await reapplyTabBadge(tab.id);
