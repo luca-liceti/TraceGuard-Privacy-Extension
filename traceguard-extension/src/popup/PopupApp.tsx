@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Globe, LayoutGrid, Lock, ShieldUser } from "lucide-react";
 import { useAppState, useCurrentSite } from "@/lib/useStorage";
@@ -18,6 +19,23 @@ const DETECTOR_LABELS: Record<string, string> = {
     policy: "Privacy Policy",
 };
 
+/** The card shared by the restricted, failed and no-site states. */
+function SafetyStatusCard({ children }: { children: ReactNode }) {
+    const { t } = useTranslation();
+
+    return (
+        <Card>
+            <CardContent className="p-4">
+                <div className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-sm font-medium">{t("Website Safety")}</h2>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">{children}</p>
+            </CardContent>
+        </Card>
+    );
+}
+
 /**
  * The action popup: the current site's score and one way out.
  *
@@ -33,18 +51,24 @@ export function PopupApp() {
     const { site: currentSite, isLoading } = useCurrentSite();
     const view = useActiveSiteSync(state, currentSite, isLoading);
 
+    // A cached site is not proof of the active tab. Do not show it or link to
+    // it until the worker confirms the tab, or a failed sync resurrects the
+    // previous site under the new tab.
+    const confirmedSite = !view.isPending && !view.syncFailed && !view.restrictedPage
+        ? view.site
+        : undefined;
+
     const openDashboard = () => {
-        const site = view.site;
-        const url = site
-            ? chrome.runtime.getURL(`src/dashboard/index.html#/overview?viewSite=${encodeURIComponent(site.domain)}`)
+        const url = confirmedSite
+            ? chrome.runtime.getURL(`src/dashboard/index.html#/overview?viewSite=${encodeURIComponent(confirmedSite.domain)}`)
             : chrome.runtime.getURL("src/dashboard/index.html");
         chrome.tabs.create({ url });
         window.close();
     };
 
-    const safety = view.site ? getSafetyConfig(view.site.wss) : null;
-    const weakest = view.site
-        ? (Object.entries(view.site.breakdown) as [string, number][]).sort((a, b) => a[1] - b[1])[0]
+    const safety = confirmedSite ? getSafetyConfig(confirmedSite.wss) : null;
+    const weakest = confirmedSite
+        ? (Object.entries(confirmedSite.breakdown) as [string, number][]).sort((a, b) => a[1] - b[1])[0]
         : undefined;
     const weakestLabel = weakest ? t(DETECTOR_LABELS[weakest[0]] ?? weakest[0]) : "";
 
@@ -54,7 +78,7 @@ export function PopupApp() {
             <header className="mb-4 flex items-center justify-between">
                 <div className="flex min-w-0 items-center gap-1">
                     <ShieldUser className="size-6 shrink-0 text-foreground" />
-                    <span className="truncate text-lg font-semibold text-foreground">TraceGuard</span>
+                    <h1 className="truncate text-lg font-semibold text-foreground">TraceGuard</h1>
                 </div>
                 <Button
                     variant="ghost"
@@ -75,19 +99,15 @@ export function PopupApp() {
                             <LoadingSpinner label={t("Loading this site...")} className="text-sm text-muted-foreground" />
                         </CardContent>
                     </Card>
+                ) : view.syncFailed ? (
+                    <SafetyStatusCard>
+                        {t("Could not check this site. Open the dashboard to try again.")}
+                    </SafetyStatusCard>
                 ) : view.restrictedPage ? (
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="flex items-center gap-2">
-                                <Globe className="h-4 w-4 text-muted-foreground" />
-                                <h2 className="text-sm font-medium">{t("Website Safety")}</h2>
-                            </div>
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                {t("TraceGuard cannot analyze this page. It only reads http and https pages.")}
-                            </p>
-                        </CardContent>
-                    </Card>
-                ) : view.site && safety ? (
+                    <SafetyStatusCard>
+                        {t("TraceGuard cannot analyze this page. It only reads http and https pages.")}
+                    </SafetyStatusCard>
+                ) : confirmedSite && safety ? (
                     <Card>
                         <CardContent className="p-4">
                             <div className="flex items-center justify-between gap-2">
@@ -97,10 +117,10 @@ export function PopupApp() {
                                 </span>
                             </div>
                             <div className="mt-2 flex items-baseline gap-2">
-                                <span className={`text-4xl font-bold ${safety.color}`}>{view.site.wss}</span>
+                                <span className={`text-4xl font-bold ${safety.color}`}>{confirmedSite.wss}</span>
                                 <span className="text-sm text-muted-foreground">/ 100</span>
                             </div>
-                            <p className="mt-1 truncate text-sm font-medium" title={view.site.domain}>{view.site.domain}</p>
+                            <p className="mt-1 truncate text-sm font-medium" title={confirmedSite.domain}>{confirmedSite.domain}</p>
                             <p className="mt-2 text-xs text-muted-foreground">{t(safety.description)}</p>
                             {weakest && weakest[1] < 80 && (
                                 <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2 text-xs">
@@ -113,19 +133,9 @@ export function PopupApp() {
                         </CardContent>
                     </Card>
                 ) : (
-                    <Card>
-                        <CardContent className="p-4">
-                            <div className="flex items-center gap-2">
-                                <Globe className="h-4 w-4 text-muted-foreground" />
-                                <h2 className="text-sm font-medium">{t("Website Safety")}</h2>
-                            </div>
-                            <p className="mt-2 text-sm text-muted-foreground">
-                                {view.syncFailed
-                                    ? t("Could not check this site. Open the dashboard to try again.")
-                                    : t("Navigate to a website to see its safety score")}
-                            </p>
-                        </CardContent>
-                    </Card>
+                    <SafetyStatusCard>
+                        {t("Navigate to a website to see its safety score")}
+                    </SafetyStatusCard>
                 )}
             </main>
 
