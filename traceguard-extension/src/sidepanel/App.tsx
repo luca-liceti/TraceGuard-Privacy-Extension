@@ -41,7 +41,7 @@ function HeaderAuthStatus({ t }: { t: any }) {
 /** The worker's answer to the mount-time active-site sync. */
 type SiteSyncState =
     | { status: 'pending' }
-    | { status: 'done'; site: SiteRiskData | undefined }
+    | { status: 'done'; site: SiteRiskData | undefined; restrictedPage?: string }
     | { status: 'failed' };
 
 interface AppProps {
@@ -71,10 +71,13 @@ function App({ variant = 'sidepanel' }: AppProps) {
     useEffect(() => {
         let cancelled = false;
         chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE' })
-            .then((response: { success?: boolean; currentSite?: SiteRiskData } | undefined) => {
+            .then((response: { success?: boolean; currentSite?: SiteRiskData; restrictedPage?: string } | undefined) => {
                 if (cancelled) return;
-                if (response?.success) setSync({ status: 'done', site: response.currentSite });
-                else setSync({ status: 'failed' });
+                if (response?.success) {
+                    setSync({ status: 'done', site: response.currentSite, restrictedPage: response.restrictedPage });
+                } else {
+                    setSync({ status: 'failed' });
+                }
             })
             .catch((error) => {
                 logEvent('ui', 'warn', 'active_site_sync_failed', 'Could not ask the worker to sync the active site', { error: String(error) });
@@ -91,9 +94,12 @@ function App({ variant = 'sidepanel' }: AppProps) {
     // that site, show the reply itself, never the stored site it replaced.
     const storedDomain = state.currentSite?.domain;
     const replySite = sync.status === 'done' ? sync.site : undefined;
+    const replyRestrictedPage = sync.status === 'done' ? sync.restrictedPage : undefined;
     const replyIsAhead = sync.status === 'done'
-        && (replySite?.domain ?? null) !== (storedDomain ?? null);
+        && ((replySite?.domain ?? null) !== (storedDomain ?? null)
+            || (replyRestrictedPage ?? null) !== (state.restrictedPage ?? null));
     const displaySite = replyIsAhead ? replySite : currentSite;
+    const displayRestrictedPage = replyIsAhead ? replyRestrictedPage : state.restrictedPage;
     const isSitePending = sync.status === 'pending' || isCurrentSiteLoading;
 
     return (
@@ -124,7 +130,11 @@ function App({ variant = 'sidepanel' }: AppProps) {
                             </CardContent>
                         </Card>
                     ) : (
-                        <SiteDetails currentSite={displaySite} variant={isPopup ? 'popup' : 'sidepanel'} />
+                        <SiteDetails
+                            currentSite={displaySite}
+                            restrictedPage={displayRestrictedPage}
+                            variant={isPopup ? 'popup' : 'sidepanel'}
+                        />
                     )}
                 </div>
                 <Actions />

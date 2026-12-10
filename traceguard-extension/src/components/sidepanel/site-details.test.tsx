@@ -85,6 +85,19 @@ beforeEach(() => {
 // The popup pins the document to one scroll region. A fixed-height ScrollArea
 // nested inside the policy accordion traps the wheel there, so the rest of the
 // list is unreachable; the popup must render the points inline instead.
+test('says a restricted page cannot be analyzed', () => {
+    render(<SiteDetails currentSite={undefined} restrictedPage="file" />)
+
+    expect(screen.getByText('TraceGuard cannot analyze this page. It only reads http and https pages.')).toBeInTheDocument()
+    expect(screen.queryByText('Navigate to a website to see its safety score')).toBeNull()
+})
+
+test('keeps the normal empty state on a page TraceGuard can read', () => {
+    render(<SiteDetails currentSite={undefined} />)
+
+    expect(screen.getByText('Navigate to a website to see its safety score')).toBeInTheDocument()
+})
+
 test('clicking the site URL opens its activity log in the dashboard', () => {
     const dashboardUrl = 'chrome-extension://test-id/src/dashboard/index.html#/overview?viewSite=example.com'
 

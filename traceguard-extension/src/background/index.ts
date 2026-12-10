@@ -35,8 +35,8 @@ import { enforceSiteCacheCap, ensureSiteCacheMigrated, mergeSiteCacheEntries, re
 import { appendRelayedEvents, captureError, installGlobalErrorHandlers, logEvent, setDevMode, setDiagnosticContext } from '../lib/diagnostics';
 import { z } from 'zod';
 import { loadBlacklist, checkReputation, refreshBlacklistFromRemote } from './services/reputation';
-import { SiteRiskData, ScoreHistoryEntry, PIIDetectionEvent, CrossSiteExposure } from '../lib/types';
-import { resolveSyncCurrentSite } from '../lib/site-sync';
+import { SiteRiskData, ScoreHistoryEntry, PIIDetectionEvent, CrossSiteExposure, AppState } from '../lib/types';
+import { resolveSyncCurrentSite, restrictedSchemeOf } from '../lib/site-sync';
 import { checkTosDR, refreshTosdrCatalog } from './tosdr-api';
 import { capturePolicyText, type PolicyCaptureDeps, type PolicyPageReply } from './policy-capture';
 import { extractPolicyDocument } from '../lib/ai/policy-text';
@@ -159,11 +159,18 @@ async function configureDatabaseRefresh(days: number | undefined) {
 // Keeps the global state in sync with the active tab for the UI (Sidebar/Popup)
 // =============================================================================
 async function syncActiveTabSiteData(tabUrl: string | undefined) {
-    if (!tabUrl || tabUrl.startsWith('chrome://') || tabUrl.startsWith('chrome-extension://') || tabUrl.startsWith('edge://') || tabUrl.startsWith('about:')) {
+    // Any page the content script cannot run on has no analysis. Record the
+    // scheme, so the panel can say "cannot analyze" instead of "navigate to a
+    // website", which is what an empty currentSite otherwise means.
+    const restrictedPage = restrictedSchemeOf(tabUrl);
+    if (!tabUrl || restrictedPage) {
         const currentState = await storage.getState();
-        if (currentState.currentSite) {
-            // Pass only the changed field so concurrent counter writes are never clobbered.
-            await storage.updateState({ currentSite: undefined });
+        const patch: Partial<AppState> = {};
+        if (currentState.currentSite) patch.currentSite = undefined;
+        if (currentState.restrictedPage !== restrictedPage) patch.restrictedPage = restrictedPage;
+        if (Object.keys(patch).length > 0) {
+            // Pass only the changed fields so concurrent counter writes are never clobbered.
+            await storage.updateState(patch);
         }
         return;
     }
@@ -188,8 +195,11 @@ async function syncActiveTabSiteData(tabUrl: string | undefined) {
         // fresher currentSite, so a fresh analysis is never clobbered back to
         // the "not on any website" empty state.
         const resolution = resolveSyncCurrentSite(domain, siteData, currentState.currentSite);
-        if (resolution.changed) {
-            await storage.updateState({ currentSite: resolution.next });
+        const patch: Partial<AppState> = {};
+        if (resolution.changed) patch.currentSite = resolution.next;
+        if (currentState.restrictedPage) patch.restrictedPage = undefined;
+        if (Object.keys(patch).length > 0) {
+            await storage.updateState(patch);
         }
     } catch (error) {
         captureError('background', error, 'tab_tracking_sync_failed');
@@ -219,10 +229,11 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
  * runs after an unlock, because that is the first moment the entries buffered
  * while locked can be read.
  */
-async function syncActiveTabFromFocusedWindow(): Promise<SiteRiskData | undefined> {
+async function syncActiveTabFromFocusedWindow(): Promise<Pick<AppState, 'currentSite' | 'restrictedPage'>> {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     await syncActiveTabSiteData(tab?.url);
-    return (await storage.getState()).currentSite;
+    const state = await storage.getState();
+    return { currentSite: state.currentSite, restrictedPage: state.restrictedPage };
 }
 
 // Chrome fires tabs.onActivated only for a tab change inside one window. Moving
@@ -1105,7 +1116,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -------------------------------------------------------------------------
     if (message.type === 'SYNC_ACTIVE_SITE') {
         syncActiveTabFromFocusedWindow()
-            .then((currentSite) => sendResponse({ success: true, currentSite }))
+            .then((page) => sendResponse({ success: true, ...page }))
             .catch((error) => {
                 captureError('background', error, 'opened_ui_site_sync_failed');
                 sendResponse({ success: false, error: String(error) });

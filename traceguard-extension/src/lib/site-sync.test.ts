@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveCurrentSiteView, resolveSyncCurrentSite, slimSiteData } from './site-sync';
+import { resolveCurrentSiteView, resolveSyncCurrentSite, restrictedSchemeOf, slimSiteData } from './site-sync';
 import type { SiteRiskData } from './types';
 
 function makeSite(domain: string, lastAnalyzed: number, extra: Partial<SiteRiskData> = {}): SiteRiskData {
@@ -73,6 +73,29 @@ describe('resolveSyncCurrentSite', () => {
             changed: false,
             next: undefined,
         });
+    });
+});
+
+describe('restrictedSchemeOf', () => {
+    it('passes http and https pages through', () => {
+        expect(restrictedSchemeOf('https://example.com/page')).toBeUndefined();
+        expect(restrictedSchemeOf('http://example.com/page')).toBeUndefined();
+    });
+
+    it('names every scheme the content script cannot read', () => {
+        expect(restrictedSchemeOf('file:///home/user/page.html')).toBe('file');
+        expect(restrictedSchemeOf('view-source:https://example.com')).toBe('view-source');
+        expect(restrictedSchemeOf('chrome-search://local-ntp/local-ntp.html')).toBe('chrome-search');
+        expect(restrictedSchemeOf('devtools://devtools/bundled/inspector.html')).toBe('devtools');
+        expect(restrictedSchemeOf('chrome://settings')).toBe('chrome');
+        expect(restrictedSchemeOf('edge://settings')).toBe('edge');
+        expect(restrictedSchemeOf('about:blank')).toBe('about');
+        expect(restrictedSchemeOf('data:text/html,hello')).toBe('data');
+    });
+
+    it('treats a missing or unparseable URL as no page', () => {
+        expect(restrictedSchemeOf(undefined)).toBeUndefined();
+        expect(restrictedSchemeOf('not a url')).toBe('invalid');
     });
 });
 
