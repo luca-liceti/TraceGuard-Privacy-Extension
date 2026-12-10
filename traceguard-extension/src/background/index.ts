@@ -510,7 +510,6 @@ export async function showLockedVaultStartupNotice(): Promise<void> {
             chrome.storage.session.get(['cryptoKeyHex', LOCKED_VAULT_NOTICE_SHOWN]),
         ]);
         if (!local.cryptoSalt || session.cryptoKeyHex || session[LOCKED_VAULT_NOTICE_SHOWN]) return;
-        await chrome.storage.session.set({ [LOCKED_VAULT_NOTICE_SHOWN]: true });
         await chrome.notifications.create(LOCKED_VAULT_NOTICE_ID, {
             type: 'basic',
             iconUrl: 'src/assets/icons/icon-128.png',
@@ -518,6 +517,9 @@ export async function showLockedVaultStartupNotice(): Promise<void> {
             message: i18n.t('Unlock TraceGuard to check this tab and save the activity recorded since the browser started.'),
             priority: 1,
         });
+        // Only a created notice spends the one-per-start cap, so a failed
+        // notification can be retried rather than silenced for the whole start.
+        await chrome.storage.session.set({ [LOCKED_VAULT_NOTICE_SHOWN]: true });
         logEvent('startup', 'info', 'locked_vault_notice_shown', 'Showed the locked-vault notice at browser start');
     } catch (error) {
         captureError('startup', error, 'locked_vault_notice_failed');
