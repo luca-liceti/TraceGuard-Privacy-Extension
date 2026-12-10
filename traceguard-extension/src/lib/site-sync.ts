@@ -65,3 +65,29 @@ export function resolveSyncCurrentSite(
     }
     return { changed: true, next: undefined };
 }
+
+/** What the popup or side panel should show for the active tab. */
+export interface CurrentSiteView {
+    /** The site whose details can be shown, or undefined when there is none. */
+    site: SiteRiskData | undefined;
+    /** True while the entry for the active domain is still being read. */
+    isLoading: boolean;
+}
+
+/**
+ * Decides what a panel shows while the site cache read is in flight.
+ *
+ * The read is async, so after a tab switch the hook still holds the previous
+ * domain's entry for a moment. Rendering it under the new tab's score would
+ * describe the wrong site, so the view holds a loading state instead of the
+ * stale entry.
+ */
+export function resolveCurrentSiteView(
+    domain: string | undefined,
+    loadedDomain: string | null,
+    loaded: SiteRiskData | undefined
+): CurrentSiteView {
+    if (!domain) return { site: undefined, isLoading: false };
+    if (loadedDomain !== domain) return { site: undefined, isLoading: true };
+    return { site: loaded, isLoading: false };
+}

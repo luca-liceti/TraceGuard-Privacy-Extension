@@ -211,6 +211,38 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     }
 });
 
+/**
+ * Reads the active tab in the focused window and re-syncs `state.currentSite`.
+ *
+ * A side panel restored with its window, and a popup opened on a tab that was
+ * already active, receive no tab event for the site under them. The same read
+ * runs after an unlock, because that is the first moment the entries buffered
+ * while locked can be read.
+ */
+async function syncActiveTabFromFocusedWindow(): Promise<SiteRiskData | undefined> {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    await syncActiveTabSiteData(tab?.url);
+    return (await storage.getState()).currentSite;
+}
+
+// Chrome fires tabs.onActivated only for a tab change inside one window. Moving
+// to another browser window changes the active tab without that event, so the
+// panel kept showing the site from the window it was opened in.
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+    // WINDOW_ID_NONE means no browser window is focused (another app is in
+    // front), so there is no active tab to read.
+    if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+    try {
+        const [tab] = await chrome.tabs.query({ active: true, windowId });
+        // A devtools window has no tabs. Focusing it must not clear the site
+        // the panel is showing from the browser window.
+        if (!tab) return;
+        await syncActiveTabSiteData(tab.url);
+    } catch (error) {
+        logEvent('background', 'warn', 'window_focus_sync_failed', 'Could not sync the site of the focused window', { error: String(error) });
+    }
+});
+
 async function refreshPrivacyDatabases() {
     try {
         await preWarmDatabases();
@@ -1069,6 +1101,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     }
 
     // -------------------------------------------------------------------------
+    // SYNC ACTIVE SITE: The popup or side panel just opened
+    // -------------------------------------------------------------------------
+    if (message.type === 'SYNC_ACTIVE_SITE') {
+        syncActiveTabFromFocusedWindow()
+            .then((currentSite) => sendResponse({ success: true, currentSite }))
+            .catch((error) => {
+                captureError('background', error, 'opened_ui_site_sync_failed');
+                sendResponse({ success: false, error: String(error) });
+            });
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
     // UNLOCK VAULT: Flushes buffered telemetry to disk
     // -------------------------------------------------------------------------
     if (message.type === 'UNLOCK_VAULT') {
@@ -1078,6 +1123,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             // a card the previous worker took with it is settled from here.
             .then(() => settleAbandonedPIIConfirmations().catch(error => {
                 captureError('pii', error, 'abandoned_settle_failed');
+            }))
+            // The flush just wrote the site entries buffered while locked, so
+            // this is the first moment the active site can be read. A failure
+            // is reported and must not fail the unlock itself.
+            .then(() => syncActiveTabFromFocusedWindow().catch(error => {
+                logEvent('background', 'warn', 'unlock_site_sync_failed', 'Could not refresh the active site after unlock', { error: String(error) });
             }))
             .then(() => sendResponse({ success: true }))
             .catch(error => {

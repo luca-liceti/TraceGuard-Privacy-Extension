@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSyncCurrentSite, slimSiteData } from './site-sync';
+import { resolveCurrentSiteView, resolveSyncCurrentSite, slimSiteData } from './site-sync';
 import type { SiteRiskData } from './types';
 
 function makeSite(domain: string, lastAnalyzed: number, extra: Partial<SiteRiskData> = {}): SiteRiskData {
@@ -72,6 +72,37 @@ describe('resolveSyncCurrentSite', () => {
         expect(resolveSyncCurrentSite('b.com', cached, current)).toEqual({
             changed: false,
             next: undefined,
+        });
+    });
+});
+
+describe('resolveCurrentSiteView', () => {
+    it('shows nothing and is not loading when no site is active', () => {
+        expect(resolveCurrentSiteView(undefined, 'a.com', makeSite('a.com', 1000))).toEqual({
+            site: undefined,
+            isLoading: false,
+        });
+    });
+
+    it('shows a loading state, not the previous site, while the new entry is read', () => {
+        expect(resolveCurrentSiteView('b.com', 'a.com', makeSite('a.com', 1000))).toEqual({
+            site: undefined,
+            isLoading: true,
+        });
+    });
+
+    it('finishes loading with nothing when the active site has no cached entry', () => {
+        expect(resolveCurrentSiteView('b.com', 'b.com', undefined)).toEqual({
+            site: undefined,
+            isLoading: false,
+        });
+    });
+
+    it('shows the loaded entry for the active domain', () => {
+        const site = makeSite('b.com', 2000);
+        expect(resolveCurrentSiteView('b.com', 'b.com', site)).toEqual({
+            site,
+            isLoading: false,
         });
     });
 });

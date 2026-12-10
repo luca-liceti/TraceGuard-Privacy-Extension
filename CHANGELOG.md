@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.25.9
+
+**What was fixed**
+
+- The popup and the side panel now re-read the active tab when they open, so they no longer show the site you left. A side panel restored with its window, or a popup opened on a tab that was already active, received no tab event for the site under it.
+- Switching to another browser window and unlocking the vault now refresh the site shown in the panel.
+- The panel no longer shows one site's details under another site's score. The details are read from encrypted storage after the score changes, so the previous site stayed on screen for a moment. A loading line now shows until the new site's details arrive.
+
 ## v1.25.8
 
 **What was fixed**

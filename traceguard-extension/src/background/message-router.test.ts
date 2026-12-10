@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportKey, generateAesKey } from '../lib/crypto';
-import { readSiteEntry } from '../lib/site-cache';
+import { readSiteEntry, writeSiteCacheEntry } from '../lib/site-cache';
 
 type MessageListener = (
     message: unknown,
@@ -64,6 +64,52 @@ describe('background message router', () => {
             domain: 'router-site.com',
             visitCount: 1,
         });
+    });
+
+    it('re-syncs the current site when the popup or side panel opens', async () => {
+        await import('./index');
+
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        await writeSiteCacheEntry({
+            domain: 'opened-panel.com',
+            wss: 72,
+            breakdown: SCORES,
+            lastAnalyzed: 1_700_000_000_000,
+            visitCount: 3,
+        }, key);
+        // The panel last opened on a different site, which is what it would
+        // keep showing without this sync.
+        await chrome.storage.local.set({
+            state: {
+                ups: 100,
+                sitesAnalyzed: 1,
+                trackersDetected: 0,
+                piiEventsCount: 0,
+                currentSite: { domain: 'left-site.com', wss: 50, lastAnalyzed: 1 },
+            },
+        });
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 4, url: 'https://opened-panel.com/article' } as chrome.tabs.Tab,
+        ]);
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'SYNC_ACTIVE_SITE' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toMatchObject({ success: true });
+        const stored = await chrome.storage.local.get('state') as {
+            state: { currentSite?: { domain?: string; wss?: number } };
+        };
+        expect(stored.state.currentSite).toMatchObject({ domain: 'opened-panel.com', wss: 72 });
     });
 
     it('does not record PII while the extension is paused', async () => {

@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { ShieldUser, Lock } from "lucide-react"
 import { useAppState, useCurrentSite } from "@/lib/useStorage"
 import { useAuth } from "@/components/traceguard/auth-provider"
@@ -5,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { Toaster } from "@/components/ui/toast"
 import { LoadingSpinner } from "@/components/ui/pending"
+import { Card, CardContent } from "@/components/ui/card"
+import { logEvent } from "@/lib/diagnostics"
 import { cn } from "@/lib/utils"
 
 import { ScoreRing } from "@/components/sidepanel/score-ring"
@@ -48,8 +51,17 @@ interface AppProps {
 function App({ variant = 'sidepanel' }: AppProps) {
     const { t } = useTranslation();
     const state = useAppState();
-    const currentSite = useCurrentSite();
+    const { site: currentSite, isLoading: isCurrentSiteLoading } = useCurrentSite();
     const isPopup = variant === 'popup';
+
+    // A side panel restored with its window, and a popup opened on a tab that
+    // was already active, receive no tab event for the site under them. Ask the
+    // worker for the active tab once, so the first paint names the right site.
+    useEffect(() => {
+        chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE' }).catch((error) => {
+            logEvent('ui', 'warn', 'active_site_sync_failed', 'Could not ask the worker to sync the active site', { error: String(error) });
+        });
+    }, []);
 
     if (!state) {
         return <div className="p-4 text-foreground bg-background"><LoadingSpinner label={t("Loading TraceGuard...")} /></div>;
@@ -76,7 +88,15 @@ function App({ variant = 'sidepanel' }: AppProps) {
                 <div className="space-y-3 flex-1 min-h-0 overflow-y-auto">
                     <ScoreRing ups={state.ups} />
                     {currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} />}
-                    <SiteDetails currentSite={currentSite} variant={isPopup ? 'popup' : 'sidepanel'} />
+                    {isCurrentSiteLoading ? (
+                        <Card>
+                            <CardContent className="p-4">
+                                <LoadingSpinner label={t("Loading this site...")} className="text-sm text-muted-foreground" />
+                            </CardContent>
+                        </Card>
+                    ) : (
+                        <SiteDetails currentSite={currentSite} variant={isPopup ? 'popup' : 'sidepanel'} />
+                    )}
                 </div>
                 <Actions />
             </div>

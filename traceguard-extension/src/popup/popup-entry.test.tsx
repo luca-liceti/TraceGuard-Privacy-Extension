@@ -35,5 +35,10 @@ describe('popup entry', () => {
         await waitFor(() => {
             expect(document.getElementById('root')!.childElementCount).toBeGreaterThan(0);
         });
+        // The popup asks the worker for the active tab once, because opening
+        // it on an already-active tab fires no tab event.
+        await waitFor(() => {
+            expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'SYNC_ACTIVE_SITE' });
+        });
     });
 });

@@ -67,6 +67,7 @@ import {
     siteCacheShardKey,
 } from './site-cache';
 import { logEvent } from './diagnostics';
+import { resolveCurrentSiteView, CurrentSiteView } from './site-sync';
 import { POLICY_REPORT_CACHE_KEY, readCachedPolicyReports } from './ai/policy-report-cache';
 
 async function getSessionKey(): Promise<CryptoKey | null> {
@@ -613,28 +614,31 @@ export function useLocalPolicyGrades(): Record<string, string> {
  * read from the encrypted siteCache rather than the plaintext `state`.
  * `state.currentSite` is intentionally slimmed to non-sensitive fields, so
  * detailed breakdowns (detectionDetails/enrichedDetails) must come from here.
+ *
+ * The entry is stored together with the domain it was read for. While the new
+ * domain's entry is still loading, `site` stays undefined instead of showing
+ * the previous site under the new tab's score.
  */
-export function useCurrentSite(): SiteRiskData | undefined {
+export function useCurrentSite(): CurrentSiteView {
     const state = useAppState();
-    const [site, setSite] = useState<SiteRiskData | undefined>(undefined);
+    const [loaded, setLoaded] = useState<{ domain: string; site: SiteRiskData | undefined } | null>(null);
     const domain = state?.currentSite?.domain;
     const shardKey = domain ? siteCacheShardKey(siteCacheShard(domain)) : null;
 
     useEffect(() => {
-        if (!domain) {
-            setSite(undefined);
-            return;
-        }
+        if (!domain) return;
         let isMounted = true;
 
         const load = async () => {
             const key = await getSessionKey();
             const entry = await readSiteEntry(domain, key);
-            if (isMounted) setSite(entry);
+            if (isMounted) setLoaded({ domain, site: entry });
         };
 
         load().catch((error) => {
             logEvent('storage', 'warn', 'current_site_read_failed', error instanceof Error ? error.message : String(error));
+            // An unreadable entry must not leave the panel loading forever.
+            if (isMounted) setLoaded({ domain, site: undefined });
         });
 
         const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
@@ -649,5 +653,5 @@ export function useCurrentSite(): SiteRiskData | undefined {
         };
     }, [domain, shardKey]);
 
-    return site;
+    return resolveCurrentSiteView(domain, loaded?.domain ?? null, loaded?.site);
 }

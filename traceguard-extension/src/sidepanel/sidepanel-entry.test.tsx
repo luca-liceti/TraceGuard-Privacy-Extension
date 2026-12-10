@@ -35,5 +35,10 @@ describe('side panel entry', () => {
         await waitFor(() => {
             expect(document.getElementById('root')!.childElementCount).toBeGreaterThan(0);
         });
+        // A side panel restored with its window has no tab event for the tab
+        // that was already active, so it asks the worker once on mount.
+        await waitFor(() => {
+            expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'SYNC_ACTIVE_SITE' });
+        });
     });
 });
