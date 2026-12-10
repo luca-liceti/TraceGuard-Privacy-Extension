@@ -104,5 +104,29 @@ describe('popup entry', () => {
 
         await waitFor(() => expect(document.body.textContent).toContain('active.example'));
         expect(document.body.textContent).not.toContain('stale.example');
+
+        // A later tab change must replace the mount-time reply. Leaving the
+        // reply in front kept the panel on active.example forever.
+        const thirdSite: SiteRiskData = {
+            domain: 'third.example',
+            wss: 77,
+            breakdown: BREAKDOWN,
+            lastAnalyzed: 3000,
+        };
+        await act(async () => {
+            await writeSiteCacheEntry(thirdSite, key);
+            await chrome.storage.local.set({
+                state: {
+                    ups: 100,
+                    sitesAnalyzed: 3,
+                    trackersDetected: 0,
+                    piiEventsCount: 0,
+                    currentSite: thirdSite,
+                },
+            });
+        });
+
+        await waitFor(() => expect(document.body.textContent).toContain('third.example'));
+        expect(document.body.textContent).not.toContain('active.example');
     });
 });
