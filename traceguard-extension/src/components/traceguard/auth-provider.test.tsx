@@ -27,5 +27,19 @@ describe('AuthProvider auto-lock', () => {
         await chrome.storage.session.remove('cryptoKeyHex');
 
         await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
+        expect(screen.getByText('The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.')).toBeTruthy();
+    });
+
+    it('states the lock cost while the user creates the vault', async () => {
+        await chrome.storage.local.clear();
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        await waitFor(() => expect(screen.getByText('Create Vault')).toBeTruthy());
+        expect(screen.getByText('The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.')).toBeTruthy();
     });
 });

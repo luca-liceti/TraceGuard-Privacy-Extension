@@ -354,6 +354,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     <span>{error}</span>
                   </div>
                 )}
+                <p className="text-xs text-muted-foreground">
+                  {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
+                </p>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <PendingLabel label={t("Encrypting...")} /> : t("Create Vault")}
                 </Button>
@@ -379,6 +382,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <CardTitle className="text-xl">{t("Vault Locked")}</CardTitle>
             <CardDescription>
               {t("Enter your Master Password to access your privacy logs.")}</CardDescription>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
+            </p>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => {
