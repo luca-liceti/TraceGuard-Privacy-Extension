@@ -129,4 +129,23 @@ describe('popup entry', () => {
         await waitFor(() => expect(document.body.textContent).toContain('third.example'));
         expect(document.body.textContent).not.toContain('active.example');
     });
+
+    it('shows the cannot-analyze message for a restricted page', async () => {
+        // The worker answers with a scheme and no site.
+        (chrome.runtime.sendMessage as unknown as {
+            mockImplementation: (fn: (message: { type?: string }) => Promise<unknown>) => void;
+        }).mockImplementation((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.resolve({ success: true, currentSite: undefined, restrictedPage: 'file' })
+                : Promise.resolve({})
+        );
+
+        const entry = await import('./main');
+        unmount = () => act(() => entry.root?.unmount());
+
+        await waitFor(() => {
+            expect(document.body.textContent).toContain('TraceGuard cannot analyze this page');
+        });
+        expect(document.body.textContent).not.toContain('Navigate to a website to see its safety score');
+    });
 });

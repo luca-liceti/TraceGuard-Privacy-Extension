@@ -60,7 +60,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
     const state = useAppState();
     const { site: currentSite, isLoading: isCurrentSiteLoading } = useCurrentSite();
     const [sync, setSync] = useState<SiteSyncState>({ status: 'pending' });
-    const replyState = useRef<{ domain: string | null; restricted: string | null } | null>(null);
+    const [replyState, setReplyState] = useState<{ domain: string | null; restricted: string | null } | null>(null);
     const requestedSync = useRef(false);
     const isPopup = variant === 'popup';
 
@@ -83,7 +83,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
         chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE' })
             .then((response: { success?: boolean; currentSite?: SiteRiskData; restrictedPage?: string } | undefined) => {
                 if (response?.success) {
-                    replyState.current = snapshot;
+                    setReplyState(snapshot);
                     setSync({ status: 'done', site: response.currentSite, restrictedPage: response.restrictedPage });
                 } else {
                     setSync({ status: 'failed' });
@@ -107,9 +107,9 @@ function App({ variant = 'sidepanel' }: AppProps) {
     // leading the view. The change is either the catch-up write or a later
     // navigation, and both describe the tab better than the mount-time answer.
     // Deriving this during render avoids one frame of the old reply.
-    const stateMovedAfterReply = replyState.current !== null
-        && ((storedDomain ?? null) !== replyState.current.domain
-            || (state.restrictedPage ?? null) !== replyState.current.restricted);
+    const stateMovedAfterReply = replyState !== null
+        && ((storedDomain ?? null) !== replyState.domain
+            || (state.restrictedPage ?? null) !== replyState.restricted);
     const replySite = sync.status === 'done' ? sync.site : undefined;
     const replyRestrictedPage = sync.status === 'done' ? sync.restrictedPage : undefined;
     const replyIsAhead = sync.status === 'done'
