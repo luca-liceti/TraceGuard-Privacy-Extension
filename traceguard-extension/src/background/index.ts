@@ -567,14 +567,15 @@ chrome.runtime.onInstalled.addListener(async () => {
  * It makes sure the extension is ready to work with fresh data.
  */
 chrome.runtime.onStartup.addListener(async () => {
+    // One notice per browser start when a vault exists but the session key is
+    // gone. This runs before the other startup work, so a failure there cannot
+    // suppress the only warning the user gets while the vault is locked.
+    await showLockedVaultStartupNotice();
+
     // Diagnostics are session-scoped. Clear the error list at the stable
     // "browser started" boundary: the service worker restarts far more often,
     // and clearing on every wake would erase errors before they are read.
     await clearErrorLog();
-
-    // One notice per browser start when a vault exists but the session key is
-    // gone. This is the only moment the user is away from the lock screen.
-    await showLockedVaultStartupNotice();
 
     // Run data migrations before initializing anything else
     try {
