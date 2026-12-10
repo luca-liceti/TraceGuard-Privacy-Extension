@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { ShieldUser, Lock } from "lucide-react"
 import { useAppState, useCurrentSite } from "@/lib/useStorage"
 import { useAuth } from "@/components/traceguard/auth-provider"
@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/toast"
 import { LoadingSpinner } from "@/components/ui/pending"
 import { Card, CardContent } from "@/components/ui/card"
 import { logEvent } from "@/lib/diagnostics"
+import type { SiteRiskData } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 import { ScoreRing } from "@/components/sidepanel/score-ring"
@@ -37,6 +38,12 @@ function HeaderAuthStatus({ t }: { t: any }) {
     );
 }
 
+/** The worker's answer to the mount-time active-site sync. */
+type SiteSyncState =
+    | { status: 'pending' }
+    | { status: 'done'; site: SiteRiskData | undefined }
+    | { status: 'failed' };
+
 interface AppProps {
     /**
      * The browser clamps an action popup to 800x600, and `min-h-screen` (100vh)
@@ -52,20 +59,42 @@ function App({ variant = 'sidepanel' }: AppProps) {
     const { t } = useTranslation();
     const state = useAppState();
     const { site: currentSite, isLoading: isCurrentSiteLoading } = useCurrentSite();
+    const [sync, setSync] = useState<SiteSyncState>({ status: 'pending' });
     const isPopup = variant === 'popup';
 
     // A side panel restored with its window, and a popup opened on a tab that
     // was already active, receive no tab event for the site under them. Ask the
     // worker for the active tab once, so the first paint names the right site.
+    //
+    // The stored `state.currentSite` can be a site from the last browser
+    // session. Until the reply says which site is active, show neither one.
     useEffect(() => {
-        chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE' }).catch((error) => {
-            logEvent('ui', 'warn', 'active_site_sync_failed', 'Could not ask the worker to sync the active site', { error: String(error) });
-        });
+        let cancelled = false;
+        chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE' })
+            .then((response: { success?: boolean; currentSite?: SiteRiskData } | undefined) => {
+                if (cancelled) return;
+                if (response?.success) setSync({ status: 'done', site: response.currentSite });
+                else setSync({ status: 'failed' });
+            })
+            .catch((error) => {
+                logEvent('ui', 'warn', 'active_site_sync_failed', 'Could not ask the worker to sync the active site', { error: String(error) });
+                if (!cancelled) setSync({ status: 'failed' });
+            });
+        return () => { cancelled = true; };
     }, []);
 
     if (!state) {
         return <div className="p-4 text-foreground bg-background"><LoadingSpinner label={t("Loading TraceGuard...")} /></div>;
     }
+
+    // The reply is the worker's read of the active tab. Until `state` carries
+    // that site, show the reply itself, never the stored site it replaced.
+    const storedDomain = state.currentSite?.domain;
+    const replySite = sync.status === 'done' ? sync.site : undefined;
+    const replyIsAhead = sync.status === 'done'
+        && (replySite?.domain ?? null) !== (storedDomain ?? null);
+    const displaySite = replyIsAhead ? replySite : currentSite;
+    const isSitePending = sync.status === 'pending' || isCurrentSiteLoading;
 
     return (
         <div className={cn(
@@ -87,15 +116,15 @@ function App({ variant = 'sidepanel' }: AppProps) {
 
                 <div className="space-y-3 flex-1 min-h-0 overflow-y-auto">
                     <ScoreRing ups={state.ups} />
-                    {currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} />}
-                    {isCurrentSiteLoading ? (
+                    {!isSitePending && !replyIsAhead && currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} />}
+                    {isSitePending ? (
                         <Card>
                             <CardContent className="p-4">
                                 <LoadingSpinner label={t("Loading this site...")} className="text-sm text-muted-foreground" />
                             </CardContent>
                         </Card>
                     ) : (
-                        <SiteDetails currentSite={currentSite} variant={isPopup ? 'popup' : 'sidepanel'} />
+                        <SiteDetails currentSite={displaySite} variant={isPopup ? 'popup' : 'sidepanel'} />
                     )}
                 </div>
                 <Actions />

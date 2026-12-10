@@ -13,6 +13,11 @@ function registeredMessageListener(): MessageListener {
     return addListener.mock.calls[0][0] as MessageListener;
 }
 
+function windowFocusListener(): (windowId: number) => Promise<void> {
+    const addListener = chrome.windows.onFocusChanged.addListener as unknown as { mock: { calls: unknown[][] } };
+    return addListener.mock.calls[0][0] as (windowId: number) => Promise<void>;
+}
+
 const SCORES = {
     reputation: 100,
     tracking: 100,
@@ -110,6 +115,88 @@ describe('background message router', () => {
             state: { currentSite?: { domain?: string; wss?: number } };
         };
         expect(stored.state.currentSite).toMatchObject({ domain: 'opened-panel.com', wss: 72 });
+    });
+
+    it('follows the active tab when another browser window gains focus', async () => {
+        await import('./index');
+
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        await writeSiteCacheEntry({
+            domain: 'second-window.com',
+            wss: 64,
+            breakdown: SCORES,
+            lastAnalyzed: 2_000,
+        }, key);
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 9, url: 'https://second-window.com/' } as chrome.tabs.Tab,
+        ]);
+
+        await windowFocusListener()(2);
+
+        const stored = await chrome.storage.local.get('state') as {
+            state: { currentSite?: { domain?: string; wss?: number } };
+        };
+        expect(stored.state.currentSite).toMatchObject({ domain: 'second-window.com', wss: 64 });
+    });
+
+    it('leaves the site alone when no browser window is focused', async () => {
+        await import('./index');
+        await chrome.storage.local.set({
+            state: {
+                ups: 100,
+                sitesAnalyzed: 1,
+                trackersDetected: 0,
+                piiEventsCount: 0,
+                currentSite: { domain: 'kept.example', wss: 60, lastAnalyzed: 1 },
+            },
+        });
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([]);
+
+        await windowFocusListener()(chrome.windows.WINDOW_ID_NONE);
+
+        const stored = await chrome.storage.local.get('state') as {
+            state: { currentSite?: { domain?: string } };
+        };
+        expect(stored.state.currentSite?.domain).toBe('kept.example');
+    });
+
+    it('refreshes the current site after the vault unlocks', async () => {
+        await import('./index');
+
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        await writeSiteCacheEntry({
+            domain: 'unlocked-site.com',
+            wss: 90,
+            breakdown: SCORES,
+            lastAnalyzed: 3_000,
+        }, key);
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 5, url: 'https://unlocked-site.com/' } as chrome.tabs.Tab,
+        ]);
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'UNLOCK_VAULT' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toEqual({ success: true });
+        const stored = await chrome.storage.local.get('state') as {
+            state: { currentSite?: { domain?: string; wss?: number } };
+        };
+        expect(stored.state.currentSite).toMatchObject({ domain: 'unlocked-site.com', wss: 90 });
     });
 
     it('does not record PII while the extension is paused', async () => {
