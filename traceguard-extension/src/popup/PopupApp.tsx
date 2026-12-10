@@ -1,0 +1,140 @@
+import { useTranslation } from "react-i18next";
+import { Globe, LayoutGrid, Lock, ShieldUser } from "lucide-react";
+import { useAppState, useCurrentSite } from "@/lib/useStorage";
+import { useActiveSiteSync } from "@/hooks/use-active-site-sync";
+import { useAuth } from "@/components/traceguard/auth-provider";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { LoadingSpinner } from "@/components/ui/pending";
+import { Toaster } from "@/components/ui/toast";
+import { getSafetyConfig } from "@/lib/risk-utils";
+
+const DETECTOR_LABELS: Record<string, string> = {
+    reputation: "Reputation",
+    tracking: "Tracking",
+    cookies: "Cookies",
+    fingerprinting: "Fingerprinting",
+    input: "Input Fields",
+    policy: "Privacy Policy",
+};
+
+/**
+ * The action popup: the current site's score and one way out.
+ *
+ * The popup used to render the side panel app, which includes the detector
+ * accordion, the policy report and the AI summary. None of that fits 360px or
+ * belongs in a surface the user closes after a glance. The full report lives in
+ * the dashboard, and the button below is the only action here.
+ */
+export function PopupApp() {
+    const { t } = useTranslation();
+    const { lock } = useAuth();
+    const state = useAppState();
+    const { site: currentSite, isLoading } = useCurrentSite();
+    const view = useActiveSiteSync(state, currentSite, isLoading);
+
+    const openDashboard = () => {
+        const site = view.site;
+        const url = site
+            ? chrome.runtime.getURL(`src/dashboard/index.html#/overview?viewSite=${encodeURIComponent(site.domain)}`)
+            : chrome.runtime.getURL("src/dashboard/index.html");
+        chrome.tabs.create({ url });
+        window.close();
+    };
+
+    const safety = view.site ? getSafetyConfig(view.site.wss) : null;
+    const weakest = view.site
+        ? (Object.entries(view.site.breakdown) as [string, number][]).sort((a, b) => a[1] - b[1])[0]
+        : undefined;
+    const weakestLabel = weakest ? t(DETECTOR_LABELS[weakest[0]] ?? weakest[0]) : "";
+
+    return (
+        <div className="flex h-full flex-col bg-background p-4 text-foreground">
+            <Toaster />
+            <header className="mb-4 flex items-center justify-between">
+                <div className="flex min-w-0 items-center gap-1">
+                    <ShieldUser className="size-6 shrink-0 text-foreground" />
+                    <span className="truncate text-lg font-semibold text-foreground">TraceGuard</span>
+                </div>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                    onClick={() => lock()}
+                    aria-label={t("Lock Vault")}
+                    title={t("Lock Vault")}
+                >
+                    <Lock className="h-4 w-4" />
+                </Button>
+            </header>
+
+            <main className="min-h-0 flex-1 overflow-y-auto">
+                {view.isPending ? (
+                    <Card>
+                        <CardContent className="p-4">
+                            <LoadingSpinner label={t("Loading this site...")} className="text-sm text-muted-foreground" />
+                        </CardContent>
+                    </Card>
+                ) : view.restrictedPage ? (
+                    <Card>
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-muted-foreground" />
+                                <h2 className="text-sm font-medium">{t("Website Safety")}</h2>
+                            </div>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {t("TraceGuard cannot analyze this page. It only reads http and https pages.")}
+                            </p>
+                        </CardContent>
+                    </Card>
+                ) : view.site && safety ? (
+                    <Card>
+                        <CardContent className="p-4">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-muted-foreground">{t("Website Safety")}</span>
+                                <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${safety.bgColor} ${safety.borderColor} ${safety.color}`}>
+                                    {t(safety.label)}
+                                </span>
+                            </div>
+                            <div className="mt-2 flex items-baseline gap-2">
+                                <span className={`text-4xl font-bold ${safety.color}`}>{view.site.wss}</span>
+                                <span className="text-sm text-muted-foreground">/ 100</span>
+                            </div>
+                            <p className="mt-1 truncate text-sm font-medium" title={view.site.domain}>{view.site.domain}</p>
+                            <p className="mt-2 text-xs text-muted-foreground">{t(safety.description)}</p>
+                            {weakest && weakest[1] < 80 && (
+                                <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2 text-xs">
+                                    <span className="text-muted-foreground">{t("Weakest area")}</span>
+                                    <span className={`font-medium ${getSafetyConfig(weakest[1]).color}`}>
+                                        {weakestLabel} {weakest[1]}
+                                    </span>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <Card>
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-muted-foreground" />
+                                <h2 className="text-sm font-medium">{t("Website Safety")}</h2>
+                            </div>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {view.syncFailed
+                                    ? t("Could not check this site. Open the dashboard to try again.")
+                                    : t("Navigate to a website to see its safety score")}
+                            </p>
+                        </CardContent>
+                    </Card>
+                )}
+            </main>
+
+            <div className="mt-4 border-t pt-3">
+                <Button onClick={openDashboard} className="w-full">
+                    <LayoutGrid className="h-4 w-4" />
+                    {t("Open Dashboard")}
+                </Button>
+            </div>
+        </div>
+    );
+}

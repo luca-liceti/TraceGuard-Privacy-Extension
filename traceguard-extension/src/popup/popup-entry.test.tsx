@@ -148,4 +148,46 @@ describe('popup entry', () => {
         });
         expect(document.body.textContent).not.toContain('Navigate to a website to see its safety score');
     });
+
+    it('shows the current score and one action that opens its report', async () => {
+        const site: SiteRiskData = {
+            domain: 'action.example',
+            wss: 72,
+            breakdown: { ...BREAKDOWN, tracking: 60 },
+            lastAnalyzed: 2000,
+        };
+        (chrome.runtime.sendMessage as unknown as {
+            mockImplementation: (fn: (message: { type?: string }) => Promise<unknown>) => void;
+        }).mockImplementation((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.resolve({ success: true, currentSite: site })
+                : Promise.resolve({})
+        );
+        const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+
+        try {
+            const entry = await import('./main');
+            unmount = () => act(() => entry.root?.unmount());
+
+            await waitFor(() => expect(document.body.textContent).toContain('action.example'));
+            expect(document.body.textContent).toContain('72');
+            // The weakest detector explains why the score is not 100.
+            expect(document.body.textContent).toContain('Weakest area');
+            expect(document.body.textContent).toContain('Tracking 60');
+
+            // The popup has one clear action: the full report lives behind it.
+            const textButtons = Array.from(document.querySelectorAll('button'))
+                .filter((button) => (button.textContent ?? '').trim().length > 0);
+            expect(textButtons).toHaveLength(1);
+            expect(textButtons[0].textContent).toContain('Open Dashboard');
+
+            await act(async () => { textButtons[0].click(); });
+            expect(chrome.tabs.create).toHaveBeenCalledWith({
+                url: 'chrome-extension://test-id/src/dashboard/index.html#/overview?viewSite=action.example',
+            });
+            expect(close).toHaveBeenCalled();
+        } finally {
+            close.mockRestore();
+        }
+    });
 });
