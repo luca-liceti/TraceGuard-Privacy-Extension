@@ -96,6 +96,8 @@ function policyCaptureErrorMessage(reason: string | undefined, t: (key: string) 
 
 interface SiteDetailsProps {
     currentSite: SiteRiskData | undefined;
+    /** Scheme of the active page when TraceGuard cannot read it, e.g. "file". */
+    restrictedPage?: string;
     /**
      * The popup pins the document to a fixed height, so it owns a single scroll
      * region. A fixed-height nested scroll area inside the policy accordion
@@ -106,7 +108,7 @@ interface SiteDetailsProps {
     variant?: 'sidepanel' | 'popup';
 }
 
-export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsProps) {
+export function SiteDetails({ currentSite, restrictedPage, variant = 'sidepanel' }: SiteDetailsProps) {
     const { t } = useTranslation();
     const settings = useSettings();
     const [policyReport, setPolicyReport] = React.useState<PolicyReportResult | null>(null);
@@ -242,7 +244,9 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                     <CardDescription>
-                        {t("Navigate to a website to see its safety score")}
+                        {restrictedPage
+                            ? t("TraceGuard cannot analyze this page. It only reads http and https pages.")
+                            : t("Navigate to a website to see its safety score")}
                     </CardDescription>
                 </CardContent>
             </Card>

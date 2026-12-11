@@ -117,6 +117,41 @@ describe('background message router', () => {
         expect(stored.state.currentSite).toMatchObject({ domain: 'opened-panel.com', wss: 72 });
     });
 
+    it('reports a restricted page instead of a site', async () => {
+        await import('./index');
+        await chrome.storage.local.set({
+            state: {
+                ups: 100,
+                sitesAnalyzed: 1,
+                trackersDetected: 0,
+                piiEventsCount: 0,
+                currentSite: { domain: 'left-site.com', wss: 50, lastAnalyzed: 1 },
+            },
+        });
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 3, url: 'chrome://settings' } as chrome.tabs.Tab,
+        ]);
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'SYNC_ACTIVE_SITE' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toMatchObject({ success: true, restrictedPage: 'chrome' });
+        const stored = await chrome.storage.local.get('state') as {
+            state: { currentSite?: unknown; restrictedPage?: string };
+        };
+        expect(stored.state.currentSite).toBeUndefined();
+        expect(stored.state.restrictedPage).toBe('chrome');
+    });
+
     it('follows the active tab when another browser window gains focus', async () => {
         await import('./index');
 

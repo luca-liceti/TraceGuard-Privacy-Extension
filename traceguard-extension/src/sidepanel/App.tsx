@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ShieldUser, Lock } from "lucide-react"
 import { useAppState, useCurrentSite } from "@/lib/useStorage"
 import { useAuth } from "@/components/traceguard/auth-provider"
@@ -41,7 +41,7 @@ function HeaderAuthStatus({ t }: { t: any }) {
 /** The worker's answer to the mount-time active-site sync. */
 type SiteSyncState =
     | { status: 'pending' }
-    | { status: 'done'; site: SiteRiskData | undefined }
+    | { status: 'done'; site: SiteRiskData | undefined; restrictedPage?: string }
     | { status: 'failed' };
 
 interface AppProps {
@@ -60,6 +60,8 @@ function App({ variant = 'sidepanel' }: AppProps) {
     const state = useAppState();
     const { site: currentSite, isLoading: isCurrentSiteLoading } = useCurrentSite();
     const [sync, setSync] = useState<SiteSyncState>({ status: 'pending' });
+    const [replyState, setReplyState] = useState<{ domain: string | null; restricted: string | null } | null>(null);
+    const requestedSync = useRef(false);
     const isPopup = variant === 'popup';
 
     // A side panel restored with its window, and a popup opened on a tab that
@@ -68,20 +70,31 @@ function App({ variant = 'sidepanel' }: AppProps) {
     //
     // The stored `state.currentSite` can be a site from the last browser
     // session. Until the reply says which site is active, show neither one.
+    //
+    // Wait for the stored state before asking: the reply is compared with the
+    // site that was on screen when the request went out.
     useEffect(() => {
-        let cancelled = false;
+        if (!state || requestedSync.current) return;
+        requestedSync.current = true;
+        const snapshot = {
+            domain: state.currentSite?.domain ?? null,
+            restricted: state.restrictedPage ?? null,
+        };
         chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE' })
-            .then((response: { success?: boolean; currentSite?: SiteRiskData } | undefined) => {
-                if (cancelled) return;
-                if (response?.success) setSync({ status: 'done', site: response.currentSite });
-                else setSync({ status: 'failed' });
+            .then((response: { success?: boolean; currentSite?: SiteRiskData; restrictedPage?: string } | undefined) => {
+                if (response?.success) {
+                    setReplyState(snapshot);
+                    setSync({ status: 'done', site: response.currentSite, restrictedPage: response.restrictedPage });
+                } else {
+                    setSync({ status: 'failed' });
+                }
             })
             .catch((error) => {
                 logEvent('ui', 'warn', 'active_site_sync_failed', 'Could not ask the worker to sync the active site', { error: String(error) });
-                if (!cancelled) setSync({ status: 'failed' });
+                setSync({ status: 'failed' });
             });
-        return () => { cancelled = true; };
-    }, []);
+    }, [state]);
+
 
     if (!state) {
         return <div className="p-4 text-foreground bg-background"><LoadingSpinner label={t("Loading TraceGuard...")} /></div>;
@@ -90,10 +103,21 @@ function App({ variant = 'sidepanel' }: AppProps) {
     // The reply is the worker's read of the active tab. Until `state` carries
     // that site, show the reply itself, never the stored site it replaced.
     const storedDomain = state.currentSite?.domain;
+    // Once the stored state changes after the reply, the reply must stop
+    // leading the view. The change is either the catch-up write or a later
+    // navigation, and both describe the tab better than the mount-time answer.
+    // Deriving this during render avoids one frame of the old reply.
+    const stateMovedAfterReply = replyState !== null
+        && ((storedDomain ?? null) !== replyState.domain
+            || (state.restrictedPage ?? null) !== replyState.restricted);
     const replySite = sync.status === 'done' ? sync.site : undefined;
+    const replyRestrictedPage = sync.status === 'done' ? sync.restrictedPage : undefined;
     const replyIsAhead = sync.status === 'done'
-        && (replySite?.domain ?? null) !== (storedDomain ?? null);
+        && !stateMovedAfterReply
+        && ((replySite?.domain ?? null) !== (storedDomain ?? null)
+            || (replyRestrictedPage ?? null) !== (state.restrictedPage ?? null));
     const displaySite = replyIsAhead ? replySite : currentSite;
+    const displayRestrictedPage = replyIsAhead ? replyRestrictedPage : state.restrictedPage;
     const isSitePending = sync.status === 'pending' || isCurrentSiteLoading;
 
     return (
@@ -124,7 +148,11 @@ function App({ variant = 'sidepanel' }: AppProps) {
                             </CardContent>
                         </Card>
                     ) : (
-                        <SiteDetails currentSite={displaySite} variant={isPopup ? 'popup' : 'sidepanel'} />
+                        <SiteDetails
+                            currentSite={displaySite}
+                            restrictedPage={displayRestrictedPage}
+                            variant={isPopup ? 'popup' : 'sidepanel'}
+                        />
                     )}
                 </div>
                 <Actions />

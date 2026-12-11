@@ -66,6 +66,27 @@ export function resolveSyncCurrentSite(
     return { changed: true, next: undefined };
 }
 
+/**
+ * Returns the URL scheme when TraceGuard cannot analyze the page, or undefined
+ * for an http(s) page.
+ *
+ * Browser pages, local files, view-source, and developer tools have no content
+ * script, so they have no analysis and no score. The panel uses this to say
+ * "cannot analyze this page" instead of "navigate to a website", which reads as
+ * if the user had not browsed anywhere.
+ */
+export function restrictedSchemeOf(url: string | undefined): string | undefined {
+    if (!url) return undefined;
+    let protocol: string;
+    try {
+        protocol = new URL(url).protocol;
+    } catch {
+        return 'invalid';
+    }
+    if (protocol === 'http:' || protocol === 'https:') return undefined;
+    return protocol.replace(/:$/, '') || 'unknown';
+}
+
 /** What the popup or side panel should show for the active tab. */
 export interface CurrentSiteView {
     /** The site whose details can be shown, or undefined when there is none. */
