@@ -30,11 +30,24 @@ const staleSite: SiteRiskData = {
 };
 
 let unmount: (() => void) | undefined;
+let closeSpy: { mockRestore: () => void } | undefined;
+
+function mockSyncReply(handler: (message: { type?: string }) => Promise<unknown>) {
+    (chrome.runtime.sendMessage as unknown as {
+        mockImplementation: (fn: (message: { type?: string }) => Promise<unknown>) => void;
+    }).mockImplementation(handler);
+}
+
+function findOpenDashboard() {
+    return Array.from(document.querySelectorAll('button'))
+        .find((button) => (button.textContent ?? '').includes('Open Dashboard'));
+}
 
 describe('popup entry', () => {
     beforeEach(async () => {
         vi.resetModules();
         document.body.innerHTML = '<div id="root"></div>';
+        closeSpy = vi.spyOn(window, 'close').mockImplementation(() => {});
         // A vault exists and is unlocked, so the popup renders instead of
         // sending a first-run user to the dashboard tab and closing.
         await chrome.storage.local.set({
@@ -49,6 +62,8 @@ describe('popup entry', () => {
         // or a pending storage promise schedules React work with no window.
         unmount?.();
         unmount = undefined;
+        closeSpy?.mockRestore();
+        closeSpy = undefined;
         document.body.innerHTML = '';
     });
 
@@ -78,9 +93,7 @@ describe('popup entry', () => {
                 },
             });
         });
-        (chrome.runtime.sendMessage as unknown as {
-            mockImplementation: (fn: (message: { type?: string }) => Promise<unknown>) => void;
-        }).mockImplementation((message) =>
+        mockSyncReply((message) =>
             message?.type === 'SYNC_ACTIVE_SITE' ? syncReply : Promise.resolve({})
         );
 
@@ -94,11 +107,25 @@ describe('popup entry', () => {
         await waitFor(() => {
             expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'SYNC_ACTIVE_SITE' });
         });
+        const syncCalls = (chrome.runtime.sendMessage as unknown as {
+            mock: { calls: [message: { type?: string }][] };
+        }).mock.calls.filter(([message]) => message?.type === 'SYNC_ACTIVE_SITE');
+        expect(syncCalls).toHaveLength(1);
 
         // The stored site is from an earlier session. It must not paint while
         // the worker's answer is pending.
         expect(document.body.textContent).not.toContain('stale.example');
         expect(document.body.textContent).toContain('Loading this site');
+
+        // The footer must not deep-link the stored site while the answer is
+        // pending. Until the worker confirms a tab, the dashboard is the target.
+        const pendingAction = findOpenDashboard();
+        expect(pendingAction).toBeTruthy();
+        await act(async () => { pendingAction!.click(); });
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+            url: 'chrome-extension://test-id/src/dashboard/index.html',
+        });
+        expect(closeSpy).toHaveBeenCalled();
 
         await act(async () => { releaseSync(); });
 
@@ -130,11 +157,45 @@ describe('popup entry', () => {
         expect(document.body.textContent).not.toContain('active.example');
     });
 
+    it('shows the error, not a cached site, when the active-site sync fails', async () => {
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        await writeSiteCacheEntry(staleSite, key);
+        await chrome.storage.local.set({
+            state: {
+                ups: 100,
+                sitesAnalyzed: 1,
+                trackersDetected: 0,
+                piiEventsCount: 0,
+                currentSite: staleSite,
+            },
+        });
+        mockSyncReply((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.reject(new Error('worker asleep'))
+                : Promise.resolve({})
+        );
+
+        const entry = await import('./main');
+        unmount = () => act(() => entry.root?.unmount());
+
+        await waitFor(() => {
+            expect(document.body.textContent).toContain('Could not check this site');
+        });
+        expect(document.body.textContent).not.toContain('stale.example');
+
+        const action = findOpenDashboard();
+        expect(action).toBeTruthy();
+        await act(async () => { action!.click(); });
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+            url: 'chrome-extension://test-id/src/dashboard/index.html',
+        });
+        expect(closeSpy).toHaveBeenCalled();
+    });
+
     it('shows the cannot-analyze message for a restricted page', async () => {
         // The worker answers with a scheme and no site.
-        (chrome.runtime.sendMessage as unknown as {
-            mockImplementation: (fn: (message: { type?: string }) => Promise<unknown>) => void;
-        }).mockImplementation((message) =>
+        mockSyncReply((message) =>
             message?.type === 'SYNC_ACTIVE_SITE'
                 ? Promise.resolve({ success: true, currentSite: undefined, restrictedPage: 'file' })
                 : Promise.resolve({})
@@ -147,5 +208,64 @@ describe('popup entry', () => {
             expect(document.body.textContent).toContain('TraceGuard cannot analyze this page');
         });
         expect(document.body.textContent).not.toContain('Navigate to a website to see its safety score');
+    });
+
+    it('shows the empty state when the worker confirms no site', async () => {
+        mockSyncReply((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.resolve({ success: true, currentSite: undefined })
+                : Promise.resolve({})
+        );
+
+        const entry = await import('./main');
+        unmount = () => act(() => entry.root?.unmount());
+
+        await waitFor(() => {
+            expect(document.body.textContent).toContain('Navigate to a website to see its safety score');
+        });
+        expect(document.body.textContent).not.toContain('Could not check this site');
+
+        const action = findOpenDashboard();
+        expect(action).toBeTruthy();
+        await act(async () => { action!.click(); });
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+            url: 'chrome-extension://test-id/src/dashboard/index.html',
+        });
+        expect(closeSpy).toHaveBeenCalled();
+    });
+
+    it('shows the current score and one action that opens its report', async () => {
+        const site: SiteRiskData = {
+            domain: 'action.example',
+            wss: 72,
+            breakdown: { ...BREAKDOWN, tracking: 60 },
+            lastAnalyzed: 2000,
+        };
+        mockSyncReply((message) =>
+            message?.type === 'SYNC_ACTIVE_SITE'
+                ? Promise.resolve({ success: true, currentSite: site })
+                : Promise.resolve({})
+        );
+
+        const entry = await import('./main');
+        unmount = () => act(() => entry.root?.unmount());
+
+        await waitFor(() => expect(document.body.textContent).toContain('action.example'));
+        expect(document.body.textContent).toContain('72');
+        // The weakest detector explains why the score is not 100.
+        expect(document.body.textContent).toContain('Weakest area');
+        expect(document.body.textContent).toContain('Tracking 60');
+
+        // The popup has one clear action: the full report lives behind it.
+        const textButtons = Array.from(document.querySelectorAll('button'))
+            .filter((button) => (button.textContent ?? '').trim().length > 0);
+        expect(textButtons).toHaveLength(1);
+        expect(textButtons[0].textContent).toContain('Open Dashboard');
+
+        await act(async () => { textButtons[0].click(); });
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+            url: 'chrome-extension://test-id/src/dashboard/index.html#/overview?viewSite=action.example',
+        });
+        expect(closeSpy).toHaveBeenCalled();
     });
 });

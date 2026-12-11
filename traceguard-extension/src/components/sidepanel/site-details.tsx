@@ -98,17 +98,9 @@ interface SiteDetailsProps {
     currentSite: SiteRiskData | undefined;
     /** Scheme of the active page when TraceGuard cannot read it, e.g. "file". */
     restrictedPage?: string;
-    /**
-     * The popup pins the document to a fixed height, so it owns a single scroll
-     * region. A fixed-height nested scroll area inside the policy accordion
-     * would swallow the wheel and leave the rest of the list unreachable, so the
-     * popup renders the points inline instead. The side panel is a real
-     * viewport, where a capped list keeps the card compact.
-     */
-    variant?: 'sidepanel' | 'popup';
 }
 
-export function SiteDetails({ currentSite, restrictedPage, variant = 'sidepanel' }: SiteDetailsProps) {
+export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const { t } = useTranslation();
     const settings = useSettings();
     const [policyReport, setPolicyReport] = React.useState<PolicyReportResult | null>(null);
@@ -550,15 +542,9 @@ export function SiteDetails({ currentSite, restrictedPage, variant = 'sidepanel'
                                                             </div>
                                                         )}
                                                         {policyPoints.length > 0 && (
-                                                            variant === 'popup' ? (
-                                                                <div className="mt-2 border-t pt-2 border-muted-foreground/20">
-                                                                    {policyPointsList}
-                                                                </div>
-                                                            ) : (
-                                                                <ScrollArea className="h-52 mt-2 border-t pt-2 border-muted-foreground/20">
-                                                                    {policyPointsList}
-                                                                </ScrollArea>
-                                                            )
+                                                            <ScrollArea className="h-52 mt-2 border-t pt-2 border-muted-foreground/20">
+                                                                {policyPointsList}
+                                                            </ScrollArea>
                                                         )}
                                                     </>
                                                 )}

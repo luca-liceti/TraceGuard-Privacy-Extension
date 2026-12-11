@@ -2,7 +2,7 @@ import React, { useEffect } from 'react'
 import ReactDOM from 'react-dom/client'
 import type { Root as ReactRoot } from 'react-dom/client'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import App from '../sidepanel/App'
+import { PopupApp } from './PopupApp'
 import { AuthProvider } from '@/components/traceguard/auth-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { useSettings } from '@/lib/useStorage'
@@ -47,7 +47,7 @@ function Root() {
             disableTransitionOnChange
         >
             <AuthProvider>
-                <App variant="popup" />
+                <PopupApp />
             </AuthProvider>
         </ThemeProvider>
     );
