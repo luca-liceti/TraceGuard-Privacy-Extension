@@ -1,7 +1,7 @@
 "use client"
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react"
-import { Key, ShieldUser, AlertCircle } from "lucide-react"
+import { Key, ShieldUser, AlertCircle, Lock } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -46,7 +46,8 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-    const { t } = useTranslation();
+  const { t } = useTranslation();
+  const vaultLockWarning = t("The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.")
   const [authState, setAuthState] = useState<AuthState>("loading")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -355,7 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
+                  {vaultLockWarning}
                 </p>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <PendingLabel label={t("Encrypting...")} /> : t("Create Vault")}
@@ -382,9 +383,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <CardTitle className="text-xl">{t("Vault Locked")}</CardTitle>
             <CardDescription>
               {t("Enter your Master Password to access your privacy logs.")}</CardDescription>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
-            </p>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => {
@@ -410,25 +408,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     <span>{error}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
-                    <Key className="mr-2 h-4 w-4" />
-                    {backoffSeconds > 0
-                      ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
-                      : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={loading}
-                    onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html') })}
-                  >
-                    {t("Open dashboard")}
-                  </Button>
-                </div>
+                <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
+                  <Key className="mr-2 h-4 w-4" />
+                  {backoffSeconds > 0
+                    ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
+                    : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}
+                </Button>
               </div>
             </form>
+            <p className="mt-4 flex items-start gap-2 text-[11px] leading-4 text-muted-foreground">
+              <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>{vaultLockWarning}</span>
+            </p>
             <div className="mt-4 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">
               {t("Forgot password?")}{" "}
               <AlertDialog>

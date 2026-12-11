@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.0.2
+
+**What was fixed**
+
+- The toolbar now shows a locked shield icon while the vault is locked, instead of a LOCK text badge.
+- The locked screen no longer shows an Open dashboard button. The dashboard has its own unlock screen.
+- The vault warning is a small footer note on the lock screen, not a large block under the heading.
+
 ## v2.0.1
 
 This release covers everything since v1.25.2. Versions v1.25.7 to v1.25.9 and v2.0.0 were merged but never published, so their notes are included here. It also keeps the existing ToS;DR dataset when the feed is unavailable or the refresh runs too long.

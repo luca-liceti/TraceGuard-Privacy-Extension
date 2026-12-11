@@ -5,7 +5,8 @@
  *
  * Uses chrome.action.setBadgeText and setBadgeBackgroundColor to show a
  * color-coded Website Safety Score (WSS) on the extension toolbar icon for
- * each tab individually.
+ * each tab individually, and swaps the icon for a locked shield while the
+ * vault is locked.
  *
  * Color palette mirrors the thresholds and oklch values in globals.css,
  * expressed as sRGB hex because the badge API accepts CSS color strings:
@@ -43,7 +44,18 @@ const BADGE_TEXT_COLOR = '#ffffff';
 /** Toolbar copy while the vault is locked. */
 const LOCKED_TITLE = 'TraceGuard is locked';
 const UNLOCKED_TITLE = 'TraceGuard';
-const LOCK_BADGE_TEXT = 'LOCK';
+
+/** Action icons. The locked icon is a shield with a padlock. */
+const DEFAULT_ICON_PATHS = {
+    16: 'src/assets/icons/icon-16.png',
+    48: 'src/assets/icons/icon-48.png',
+    128: 'src/assets/icons/icon-128.png',
+};
+const LOCKED_ICON_PATHS = {
+    16: 'src/assets/icons/lock-16.png',
+    48: 'src/assets/icons/lock-48.png',
+    128: 'src/assets/icons/lock-128.png',
+};
 
 function safetyLevelForWss(wss: number): keyof typeof BADGE_COLORS {
     if (wss >= 80) return 'excellent';
@@ -80,8 +92,8 @@ export async function updateTabBadge(tabId: number, wss: number): Promise<void> 
         // Keep the score for the unlock, but never let an analysis replace the
         // lock cue. Page analysis and tab events keep running while locked.
         if (await vaultIsLocked()) {
-            await writeBadge(tabId, LOCK_BADGE_TEXT, BADGE_COLORS.unknown);
-            logEvent('badge', 'debug', 'badge_locked', `Kept the lock badge on tab ${tabId}`, {
+            await writeBadge(tabId, '', BADGE_COLORS.unknown);
+            logEvent('badge', 'debug', 'badge_locked', `Cleared the score badge on locked tab ${tabId}`, {
                 tabId, wss,
             });
             return;
@@ -102,12 +114,6 @@ export async function updateTabBadge(tabId: number, wss: number): Promise<void> 
 export async function clearTabBadge(tabId: number): Promise<void> {
     tabWssCache.delete(tabId);
     try {
-        // A navigation while locked must leave the lock cue in place, not an
-        // empty badge that reads as "no score yet".
-        if (await vaultIsLocked()) {
-            await writeBadge(tabId, LOCK_BADGE_TEXT, BADGE_COLORS.unknown);
-            return;
-        }
         await writeBadge(tabId, '', BADGE_COLORS.unknown);
     } catch (error) {
         // A tab that closes mid-navigation causes a benign "No tab with id" error.
@@ -138,20 +144,22 @@ export function evictTabBadge(tabId: number): void {
 }
 
 /**
- * Puts a lock cue on every open tab, or restores the per-tab score badges.
+ * Swaps the toolbar icon to a locked shield and clears every tab's score badge,
+ * or restores the default icon and the per-tab scores.
  *
- * The badge is set per tab because a tab-specific badge overrides the global
- * default. A score left on a tab after the vault locks would describe a page
- * the extension can no longer read, so every tab gets the same lock cue.
+ * A score left on a tab after the vault locks would describe a page the
+ * extension can no longer read, so every tab gets an empty badge while the
+ * locked icon carries the state.
  */
 export async function setToolbarLocked(locked: boolean): Promise<void> {
     try {
         await chrome.action.setTitle({ title: locked ? LOCKED_TITLE : UNLOCKED_TITLE });
+        await chrome.action.setIcon({ path: locked ? LOCKED_ICON_PATHS : DEFAULT_ICON_PATHS });
         const tabs = await chrome.tabs.query({});
         await Promise.all(tabs.map(async (tab) => {
             if (typeof tab.id !== 'number') return;
             if (locked) {
-                await writeBadge(tab.id, LOCK_BADGE_TEXT, BADGE_COLORS.unknown);
+                await writeBadge(tab.id, '', BADGE_COLORS.unknown);
                 return;
             }
             await reapplyTabBadge(tab.id);

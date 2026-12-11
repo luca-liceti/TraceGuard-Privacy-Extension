@@ -115,6 +115,10 @@ export default defineConfig(({ command }) => {
             src: 'src/assets/disconnect-services.json',
             dest: 'assets'
           },
+          {
+            src: 'src/assets/icons/lock-*.png',
+            dest: 'src/assets/icons'
+          },
           ...tosdrTargets
         ]
       })

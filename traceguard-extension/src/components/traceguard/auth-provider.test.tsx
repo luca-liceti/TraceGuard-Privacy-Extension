@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthProvider } from './auth-provider';
 
@@ -27,10 +27,10 @@ describe('AuthProvider auto-lock', () => {
         await chrome.storage.session.remove('cryptoKeyHex');
 
         await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
-        expect(screen.getByText('The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.')).toBeTruthy();
+        expect(screen.getByText('The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.')).toBeTruthy();
     });
 
-    it('opens the dashboard from the lock screen', async () => {
+    it('does not offer a dashboard shortcut on the lock screen', async () => {
         render(
             <AuthProvider>
                 <div>dashboard-content</div>
@@ -41,11 +41,8 @@ describe('AuthProvider auto-lock', () => {
         await chrome.storage.session.remove('cryptoKeyHex');
         await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Open dashboard' }));
-
-        expect(chrome.tabs.create).toHaveBeenCalledWith({
-            url: chrome.runtime.getURL('src/dashboard/index.html'),
-        });
+        expect(screen.queryByRole('button', { name: 'Open dashboard' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Unlock Vault' })).toBeTruthy();
     });
 
     it('states the lock cost while the user creates the vault', async () => {
@@ -58,6 +55,6 @@ describe('AuthProvider auto-lock', () => {
         );
 
         await waitFor(() => expect(screen.getByText('Create Vault')).toBeTruthy());
-        expect(screen.getByText('The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.')).toBeTruthy();
+        expect(screen.getByText('The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.')).toBeTruthy();
     });
 });

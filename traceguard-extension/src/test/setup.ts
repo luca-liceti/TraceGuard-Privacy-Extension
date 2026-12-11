@@ -23,7 +23,7 @@
  * - chrome.storage.onChanged: addListener(), removeListener()
  * - chrome.runtime: sendMessage(), getURL(), getManifest()
  * - chrome.tabs: query(), sendMessage(), get()
- * - chrome.action: setPopup(), setBadgeText(), setBadgeBackgroundColor()
+ * - chrome.action: setPopup(), setTitle(), setIcon(), setBadgeText(), setBadgeBackgroundColor()
  * - chrome.sidePanel: setPanelBehavior()
  * - chrome.notifications: create(), onClicked
  * 
@@ -154,6 +154,7 @@ const chromeMock = {
     action: {
         setPopup: vi.fn().mockResolvedValue(undefined),
         setTitle: vi.fn().mockResolvedValue(undefined),
+        setIcon: vi.fn().mockResolvedValue(undefined),
         setBadgeText: vi.fn().mockResolvedValue(undefined),
         setBadgeTextColor: vi.fn().mockResolvedValue(undefined),
         setBadgeBackgroundColor: vi.fn().mockResolvedValue(undefined),
