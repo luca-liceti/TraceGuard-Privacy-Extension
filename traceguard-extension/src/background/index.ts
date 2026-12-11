@@ -515,6 +515,38 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 // These functions run when the extension is installed or the browser opens
 // =============================================================================
 
+const LOCKED_VAULT_NOTICE_ID = 'vault-locked-startup';
+const LOCKED_VAULT_NOTICE_SHOWN = 'lockedVaultStartupNoticeShown';
+
+/**
+ * Shows one OS notification at browser start when a vault exists but the
+ * session key is gone. The session flag caps it at one per browser start: a
+ * worker reload during startup must not show it twice. The flag is cleared
+ * when the browser closes, together with the rest of session storage.
+ */
+export async function showLockedVaultStartupNotice(): Promise<void> {
+    try {
+        const [local, session] = await Promise.all([
+            chrome.storage.local.get('cryptoSalt'),
+            chrome.storage.session.get(['cryptoKeyHex', LOCKED_VAULT_NOTICE_SHOWN]),
+        ]);
+        if (!local.cryptoSalt || session.cryptoKeyHex || session[LOCKED_VAULT_NOTICE_SHOWN]) return;
+        await chrome.notifications.create(LOCKED_VAULT_NOTICE_ID, {
+            type: 'basic',
+            iconUrl: 'src/assets/icons/icon-128.png',
+            title: i18n.t('TraceGuard is locked'),
+            message: i18n.t('Unlock TraceGuard to check this tab and save the activity recorded since the browser started.'),
+            priority: 1,
+        });
+        // Only a created notice spends the one-per-start cap, so a failed
+        // notification can be retried rather than silenced for the whole start.
+        await chrome.storage.session.set({ [LOCKED_VAULT_NOTICE_SHOWN]: true });
+        logEvent('startup', 'info', 'locked_vault_notice_shown', 'Showed the locked-vault notice at browser start');
+    } catch (error) {
+        captureError('startup', error, 'locked_vault_notice_failed');
+    }
+}
+
 /**
  * This runs ONCE when you first install the extension, or when the extension is updated.
  * It sets up all the initial data the extension needs to work properly.
@@ -566,6 +598,11 @@ chrome.runtime.onStartup.addListener(async () => {
     // even before the first tab is analyzed. This runs first so a later startup
     // step that fails cannot leave a score on the toolbar.
     await setToolbarLocked(!(await getCryptoKey()));
+
+    // One notice per browser start when a vault exists but the session key is
+    // gone. This runs before the rest of the startup work, so a failure there
+    // cannot suppress the only warning the user gets while the vault is locked.
+    await showLockedVaultStartupNotice();
 
     // Diagnostics are session-scoped. Clear the error list at the stable
     // "browser started" boundary: the service worker restarts far more often,
