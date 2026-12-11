@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthProvider } from './auth-provider';
 
@@ -28,6 +28,24 @@ describe('AuthProvider auto-lock', () => {
 
         await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
         expect(screen.getByText('The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.')).toBeTruthy();
+    });
+
+    it('opens the dashboard from the lock screen', async () => {
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        await waitFor(() => expect(screen.getByText('dashboard-content')).toBeTruthy());
+        await chrome.storage.session.remove('cryptoKeyHex');
+        await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
+
+        fireEvent.click(screen.getByRole('button', { name: 'Open dashboard' }));
+
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+            url: chrome.runtime.getURL('src/dashboard/index.html'),
+        });
     });
 
     it('states the lock cost while the user creates the vault', async () => {
