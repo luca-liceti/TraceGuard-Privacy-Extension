@@ -2,6 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportKey, generateAesKey } from '../lib/crypto';
 import { readSiteEntry, writeSiteCacheEntry } from '../lib/site-cache';
 
+const jobMocks = vi.hoisted(() => ({
+    startSummary: vi.fn(),
+    startPolicy: vi.fn(),
+}));
+
+vi.mock('./ai-jobs', () => ({
+    startSummaryJob: jobMocks.startSummary,
+    startPolicyReportJob: jobMocks.startPolicy,
+}));
+
 type MessageListener = (
     message: unknown,
     sender: chrome.runtime.MessageSender,
@@ -30,6 +40,8 @@ const SCORES = {
 describe('background message router', () => {
     beforeEach(() => {
         vi.resetModules();
+        jobMocks.startSummary.mockReset();
+        jobMocks.startPolicy.mockReset();
     });
 
     it('runs page analysis through the listener and acknowledges it', async () => {
@@ -115,6 +127,41 @@ describe('background message router', () => {
             state: { currentSite?: { domain?: string; wss?: number } };
         };
         expect(stored.state.currentSite).toMatchObject({ domain: 'opened-panel.com', wss: 72 });
+    });
+
+    it('reports a restricted page instead of a site', async () => {
+        await import('./index');
+        await chrome.storage.local.set({
+            state: {
+                ups: 100,
+                sitesAnalyzed: 1,
+                trackersDetected: 0,
+                piiEventsCount: 0,
+                currentSite: { domain: 'left-site.com', wss: 50, lastAnalyzed: 1 },
+            },
+        });
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 3, url: 'chrome://settings' } as chrome.tabs.Tab,
+        ]);
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'SYNC_ACTIVE_SITE' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toMatchObject({ success: true, restrictedPage: 'chrome' });
+        const stored = await chrome.storage.local.get('state') as {
+            state: { currentSite?: unknown; restrictedPage?: string };
+        };
+        expect(stored.state.currentSite).toBeUndefined();
+        expect(stored.state.restrictedPage).toBe('chrome');
     });
 
     it('follows the active tab when another browser window gains focus', async () => {
@@ -233,5 +280,119 @@ describe('background message router', () => {
         expect(stored.piiDetections).toBeUndefined();
         expect(stored.notifications).toBeUndefined();
         expect(stored.state.piiEventsCount).toBe(0);
+    });
+
+    const summaryRequest = {
+        subject: 'site' as const,
+        subjectName: 'example.com',
+        facts: [{ label: 'Site', value: 'example.com' }],
+    };
+
+    it('runs a summary through the worker job', async () => {
+        jobMocks.startSummary.mockResolvedValue({
+            status: 'done',
+            text: 'The site is safe.',
+            model: 'qwen3.5:0.8b',
+            generatedAt: 1000,
+        });
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'START_SUMMARY', request: summaryRequest, model: 'qwen3.5:0.8b' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toMatchObject({ ok: true, entry: { status: 'done', text: 'The site is safe.' } });
+        expect(jobMocks.startSummary).toHaveBeenCalledWith(summaryRequest, 'qwen3.5:0.8b');
+    });
+
+    it('returns a failed summary for the popup to show', async () => {
+        jobMocks.startSummary.mockResolvedValue({
+            status: 'error',
+            error: 'The generated summary was discarded.',
+        });
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'START_SUMMARY', request: summaryRequest, model: 'qwen3.5:0.8b' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toMatchObject({ ok: false, error: 'The generated summary was discarded.' });
+    });
+
+    it('rejects a summary request from a content-script tab', async () => {
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'START_SUMMARY', request: summaryRequest, model: 'qwen3.5:0.8b' },
+                { id: chrome.runtime.id, tab: { id: 7 } } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(false);
+        });
+
+        expect(response).toEqual({ ok: false, error: 'extension-view-required' });
+        expect(jobMocks.startSummary).not.toHaveBeenCalled();
+    });
+
+    it('captures the active policy and runs the report job', async () => {
+        const report = {
+            status: 'provisional',
+            score: 16,
+            grade: 'E',
+            summary: '',
+            evidence: [],
+            points: [],
+            model: 'qwen3.5:9b',
+            promptVersion: 'policy-report-v4',
+            generatedAt: 1000,
+        };
+        jobMocks.startPolicy.mockResolvedValue(report);
+        await chrome.storage.local.set({ settings: { enableLocalPolicyReports: true } });
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 4, url: 'https://example.com/article' } as chrome.tabs.Tab,
+        ]);
+        const page = {
+            ok: true,
+            url: 'https://example.com/privacy-policy',
+            title: 'Privacy Policy',
+            text: 'We collect personal data. '.repeat(30),
+        };
+        (chrome.tabs.sendMessage as unknown as {
+            mockResolvedValue: (value: unknown) => void;
+        }).mockResolvedValue(page);
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'START_POLICY_REPORT', domain: 'example.com', model: 'qwen3.5:9b', documents: [] },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toMatchObject({ ok: true, report: { score: 16, grade: 'E' } });
+        expect(jobMocks.startPolicy).toHaveBeenCalledWith({
+            domain: 'example.com',
+            page: { url: page.url, title: page.title, text: page.text },
+            model: 'qwen3.5:9b',
+        });
     });
 });

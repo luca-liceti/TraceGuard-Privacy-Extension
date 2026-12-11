@@ -35,10 +35,12 @@ import { enforceSiteCacheCap, ensureSiteCacheMigrated, mergeSiteCacheEntries, re
 import { appendRelayedEvents, captureError, installGlobalErrorHandlers, logEvent, setDevMode, setDiagnosticContext } from '../lib/diagnostics';
 import { z } from 'zod';
 import { loadBlacklist, checkReputation, refreshBlacklistFromRemote } from './services/reputation';
-import { SiteRiskData, ScoreHistoryEntry, PIIDetectionEvent, CrossSiteExposure } from '../lib/types';
-import { resolveSyncCurrentSite } from '../lib/site-sync';
+import { SiteRiskData, ScoreHistoryEntry, PIIDetectionEvent, CrossSiteExposure, AppState } from '../lib/types';
+import { resolveSyncCurrentSite, restrictedSchemeOf } from '../lib/site-sync';
 import { checkTosDR, refreshTosdrCatalog } from './tosdr-api';
 import { capturePolicyText, type PolicyCaptureDeps, type PolicyPageReply } from './policy-capture';
+import { startPolicyReportJob, startSummaryJob } from './ai-jobs';
+import { startPolicyReportMessageSchema, startSummaryMessageSchema } from '../lib/ai/job-messages';
 import { extractPolicyDocument } from '../lib/ai/policy-text';
 import { policyCandidates } from '../lib/policy-links';
 import { evaluateNotificationBudget, readShownNotifications } from '../lib/notification-budget';
@@ -53,7 +55,7 @@ import { initNetworkMonitor, setNetworkMonitorEnabled } from './services/network
 import { isLocalUrl } from '../lib/utils';
 import { runDataMigrations } from './services/migrations';
 import i18n from '../lib/i18n';
-import { clearTabBadge, reapplyTabBadge, evictTabBadge } from './badge-icon';
+import { clearTabBadge, reapplyTabBadge, evictTabBadge, setToolbarLocked } from './badge-icon';
 
 // The User Privacy Score chart offers Today / 7-day / 30-day views, so the
 // rolling score history must cover at least a month of visits (one entry is
@@ -159,11 +161,18 @@ async function configureDatabaseRefresh(days: number | undefined) {
 // Keeps the global state in sync with the active tab for the UI (Sidebar/Popup)
 // =============================================================================
 async function syncActiveTabSiteData(tabUrl: string | undefined) {
-    if (!tabUrl || tabUrl.startsWith('chrome://') || tabUrl.startsWith('chrome-extension://') || tabUrl.startsWith('edge://') || tabUrl.startsWith('about:')) {
+    // Any page the content script cannot run on has no analysis. Record the
+    // scheme, so the panel can say "cannot analyze" instead of "navigate to a
+    // website", which is what an empty currentSite otherwise means.
+    const restrictedPage = restrictedSchemeOf(tabUrl);
+    if (!tabUrl || restrictedPage) {
         const currentState = await storage.getState();
-        if (currentState.currentSite) {
-            // Pass only the changed field so concurrent counter writes are never clobbered.
-            await storage.updateState({ currentSite: undefined });
+        const patch: Partial<AppState> = {};
+        if (currentState.currentSite) patch.currentSite = undefined;
+        if (currentState.restrictedPage !== restrictedPage) patch.restrictedPage = restrictedPage;
+        if (Object.keys(patch).length > 0) {
+            // Pass only the changed fields so concurrent counter writes are never clobbered.
+            await storage.updateState(patch);
         }
         return;
     }
@@ -188,8 +197,11 @@ async function syncActiveTabSiteData(tabUrl: string | undefined) {
         // fresher currentSite, so a fresh analysis is never clobbered back to
         // the "not on any website" empty state.
         const resolution = resolveSyncCurrentSite(domain, siteData, currentState.currentSite);
-        if (resolution.changed) {
-            await storage.updateState({ currentSite: resolution.next });
+        const patch: Partial<AppState> = {};
+        if (resolution.changed) patch.currentSite = resolution.next;
+        if (currentState.restrictedPage) patch.restrictedPage = undefined;
+        if (Object.keys(patch).length > 0) {
+            await storage.updateState(patch);
         }
     } catch (error) {
         captureError('background', error, 'tab_tracking_sync_failed');
@@ -219,10 +231,11 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
  * runs after an unlock, because that is the first moment the entries buffered
  * while locked can be read.
  */
-async function syncActiveTabFromFocusedWindow(): Promise<SiteRiskData | undefined> {
+async function syncActiveTabFromFocusedWindow(): Promise<Pick<AppState, 'currentSite' | 'restrictedPage'>> {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     await syncActiveTabSiteData(tab?.url);
-    return (await storage.getState()).currentSite;
+    const state = await storage.getState();
+    return { currentSite: state.currentSite, restrictedPage: state.restrictedPage };
 }
 
 // Chrome fires tabs.onActivated only for a tab change inside one window. Moving
@@ -489,10 +502,50 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     });
 });
 
+// The vault key is the one locked/unlocked signal every context shares. The
+// lock screen removes it and an unlock writes it, so the toolbar follows both,
+// including an auto-lock while no UI is open.
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'session' || !changes.cryptoKeyHex) return;
+    void setToolbarLocked(!changes.cryptoKeyHex.newValue);
+});
+
 // =============================================================================
 // EXTENSION LIFECYCLE EVENTS
 // These functions run when the extension is installed or the browser opens
 // =============================================================================
+
+const LOCKED_VAULT_NOTICE_ID = 'vault-locked-startup';
+const LOCKED_VAULT_NOTICE_SHOWN = 'lockedVaultStartupNoticeShown';
+
+/**
+ * Shows one OS notification at browser start when a vault exists but the
+ * session key is gone. The session flag caps it at one per browser start: a
+ * worker reload during startup must not show it twice. The flag is cleared
+ * when the browser closes, together with the rest of session storage.
+ */
+export async function showLockedVaultStartupNotice(): Promise<void> {
+    try {
+        const [local, session] = await Promise.all([
+            chrome.storage.local.get('cryptoSalt'),
+            chrome.storage.session.get(['cryptoKeyHex', LOCKED_VAULT_NOTICE_SHOWN]),
+        ]);
+        if (!local.cryptoSalt || session.cryptoKeyHex || session[LOCKED_VAULT_NOTICE_SHOWN]) return;
+        await chrome.notifications.create(LOCKED_VAULT_NOTICE_ID, {
+            type: 'basic',
+            iconUrl: 'src/assets/icons/icon-128.png',
+            title: i18n.t('TraceGuard is locked'),
+            message: i18n.t('Unlock TraceGuard to check this tab and save the activity recorded since the browser started.'),
+            priority: 1,
+        });
+        // Only a created notice spends the one-per-start cap, so a failed
+        // notification can be retried rather than silenced for the whole start.
+        await chrome.storage.session.set({ [LOCKED_VAULT_NOTICE_SHOWN]: true });
+        logEvent('startup', 'info', 'locked_vault_notice_shown', 'Showed the locked-vault notice at browser start');
+    } catch (error) {
+        captureError('startup', error, 'locked_vault_notice_failed');
+    }
+}
 
 /**
  * This runs ONCE when you first install the extension, or when the extension is updated.
@@ -530,6 +583,10 @@ chrome.runtime.onInstalled.addListener(async () => {
 
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
+
+    // A browser start has no session key, so the toolbar must say it is locked
+    // even before the first tab is analyzed.
+    await setToolbarLocked(!(await getCryptoKey()));
 });
 
 /**
@@ -537,6 +594,16 @@ chrome.runtime.onInstalled.addListener(async () => {
  * It makes sure the extension is ready to work with fresh data.
  */
 chrome.runtime.onStartup.addListener(async () => {
+    // A browser start has no session key, so the toolbar must say it is locked
+    // even before the first tab is analyzed. This runs first so a later startup
+    // step that fails cannot leave a score on the toolbar.
+    await setToolbarLocked(!(await getCryptoKey()));
+
+    // One notice per browser start when a vault exists but the session key is
+    // gone. This runs before the rest of the startup work, so a failure there
+    // cannot suppress the only warning the user gets while the vault is locked.
+    await showLockedVaultStartupNotice();
+
     // Diagnostics are session-scoped. Clear the error list at the stable
     // "browser started" boundary: the service worker restarts far more often,
     // and clearing on every wake would erase errors before they are read.
@@ -563,6 +630,7 @@ chrome.runtime.onStartup.addListener(async () => {
 
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
+
 });
 
 // =============================================================================
@@ -803,6 +871,74 @@ const policyCaptureDeps: PolicyCaptureDeps = {
 };
 
 /**
+ * Find and read the active site's policy. The standalone capture message and a
+ * policy job use the same rules, so the job owns the whole report.
+ */
+async function capturePolicyForActiveSite(expectedDomain: string, documents: unknown[]): Promise<PolicyPageReply> {
+    try {
+        const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+        const activeTab = tabs[0];
+        if (!activeTab?.id || !activeTab.url) return { ok: false, reason: 'page-unavailable' };
+        let activeUrl: URL;
+        try {
+            activeUrl = new URL(activeTab.url);
+        } catch {
+            return { ok: false, reason: 'page-unavailable' };
+        }
+        if (activeUrl.protocol !== 'https:' && activeUrl.protocol !== 'http:') {
+            return { ok: false, reason: 'page-unavailable' };
+        }
+        if (activeUrl.hostname.toLowerCase() !== expectedDomain.toLowerCase()) {
+            return { ok: false, reason: 'active-site-changed' };
+        }
+
+        // Already on a policy page: read it where it is, no extra tab.
+        try {
+            const current = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
+            if (current?.ok && current.url && current.title && current.text) return current;
+        } catch {
+            // No content script on this page yet; discovery still works.
+        }
+
+        let links: { href: string; text: string }[] = [];
+        try {
+            const found = await chrome.tabs.sendMessage(activeTab.id, { type: 'FIND_POLICY_LINKS' }) as { links?: { href: string; text: string }[] };
+            if (Array.isArray(found?.links)) links = found.links;
+        } catch (error) {
+            logEvent('background', 'warn', 'policy_links_scan_failed', 'Could not scan the page for policy links', {
+                host: activeUrl.hostname,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
+
+        const safeDocuments = documents
+            .filter((document: unknown) => Boolean(document) && typeof document === 'object')
+            .slice(0, 10) as Parameters<typeof policyCandidates>[0]['documents'];
+        const candidates = policyCandidates({ pageUrl: activeUrl.href, documents: safeDocuments, links });
+        if (candidates.length === 0) {
+            logEvent('background', 'info', 'policy_capture_no_candidates', 'No policy link or common path was available to capture', {
+                host: activeUrl.hostname,
+            });
+            return { ok: false, reason: 'no-candidates' };
+        }
+
+        const result = await capturePolicyText(candidates, policyCaptureDeps);
+        logEvent('background', result.ok ? 'info' : 'warn', 'policy_capture_finished', 'Policy capture finished', {
+            host: activeUrl.hostname,
+            ok: result.ok,
+            attempted: result.attempted,
+            reason: result.ok ? null : result.reason,
+        });
+        return result;
+    } catch (error) {
+        logEvent('background', 'warn', 'policy_capture_failed', 'Policy capture failed before reading a page', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+        return { ok: false, reason: 'unavailable' };
+    }
+}
+
+/**
  * This is the main "message center" of the extension.
  * Other parts of the extension (content scripts, popup, dashboard) send messages here,
  * and this function decides what to do with each type of message.
@@ -824,9 +960,40 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // Any message from the extension counts as activity, reset the idle timer.
     armAutoLock();
 
-    if (message.type === 'GET_PRIVACY_POLICY_TEXT') {
-        if (_sender.tab || typeof message.expectedDomain !== 'string') {
-            sendResponse({ ok: false, reason: 'extension-view-required' });
+    // Long local AI jobs start here so closing the popup or panel does not
+    // cancel them. The worker holds the message event open until the job ends.
+    if (message.type === 'START_SUMMARY' || message.type === 'START_POLICY_REPORT') {
+        if (_sender.tab) {
+            sendResponse({ ok: false, error: 'extension-view-required' });
+            return false;
+        }
+        if (message.type === 'START_SUMMARY') {
+            const parsed = startSummaryMessageSchema.safeParse(message);
+            if (!parsed.success) {
+                sendResponse({ ok: false, error: 'invalid-request' });
+                return false;
+            }
+            startSummaryJob(parsed.data.request, parsed.data.model)
+                .then((entry) => {
+                    if (entry.status === 'error') {
+                        sendResponse({ ok: false, error: entry.error, entry });
+                    } else {
+                        sendResponse({ ok: true, entry });
+                    }
+                })
+                .catch((error) => {
+                    const errorMessage = error instanceof Error ? error.message : String(error);
+                    logEvent('background', 'warn', 'ai_summary_message_failed', 'The local summary message failed', {
+                        error: errorMessage,
+                    });
+                    sendResponse({ ok: false, error: errorMessage });
+                });
+            return true;
+        }
+
+        const parsed = startPolicyReportMessageSchema.safeParse(message);
+        if (!parsed.success) {
+            sendResponse({ ok: false, error: 'invalid-request' });
             return false;
         }
         storage.getSettings().then(async (settings) => {
@@ -834,43 +1001,23 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 sendResponse({ ok: false, reason: 'not-enabled' });
                 return;
             }
-            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-            const activeTab = tabs[0];
-            if (!activeTab?.id || !activeTab.url) {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
+            const page = await capturePolicyForActiveSite(parsed.data.domain, parsed.data.documents);
+            if (!page.ok || !page.url || !page.title || !page.text) {
+                sendResponse({ ok: false, reason: page.reason ?? 'unreadable' });
                 return;
             }
-            let activeDomain: string;
-            try {
-                const activeUrl = new URL(activeTab.url);
-                if (activeUrl.protocol !== 'https:' && activeUrl.protocol !== 'http:') {
-                    sendResponse({ ok: false, reason: 'page-unavailable' });
-                    return;
-                }
-                activeDomain = activeUrl.hostname.toLowerCase();
-            } catch {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            if (activeDomain !== message.expectedDomain.toLowerCase()) {
-                sendResponse({ ok: false, reason: 'active-site-changed' });
-                return;
-            }
-            try {
-                const data = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' });
-                sendResponse(data);
-            } catch (error) {
-                logEvent('background', 'warn', 'policy_text_request_failed', 'Could not read policy text from the active tab', {
-                    host: activeDomain,
-                    error: error instanceof Error ? error.message : String(error),
-                });
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-            }
-        }).catch((error) => {
-            logEvent('background', 'warn', 'policy_text_settings_read_failed', 'Could not read local policy report setting', {
-                error: error instanceof Error ? error.message : String(error),
+            const report = await startPolicyReportJob({
+                domain: parsed.data.domain,
+                page: { url: page.url, title: page.title, text: page.text },
+                model: parsed.data.model,
             });
-            sendResponse({ ok: false, reason: 'settings-unavailable' });
+            sendResponse({ ok: true, report });
+        }).catch((error) => {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            logEvent('background', 'warn', 'policy_report_message_failed', 'The local policy report message failed', {
+                error: errorMessage,
+            });
+            sendResponse({ ok: false, error: errorMessage });
         });
         return true;
     }
@@ -878,94 +1025,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -------------------------------------------------------------------------
     // POLICY CAPTURE: find and read a policy the user did not navigate to
     // -------------------------------------------------------------------------
-    if (message.type === 'CAPTURE_PRIVACY_POLICY') {
-        if (_sender.tab || typeof message.expectedDomain !== 'string') {
-            sendResponse({ ok: false, reason: 'extension-view-required' });
-            return false;
-        }
-        storage.getSettings().then(async (settings) => {
-            if (!settings.enableLocalPolicyReports) {
-                sendResponse({ ok: false, reason: 'not-enabled' });
-                return;
-            }
-            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-            const activeTab = tabs[0];
-            if (!activeTab?.id || !activeTab.url) {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            let activeUrl: URL;
-            try {
-                activeUrl = new URL(activeTab.url);
-            } catch {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            if (activeUrl.protocol !== 'https:' && activeUrl.protocol !== 'http:') {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            if (activeUrl.hostname.toLowerCase() !== message.expectedDomain.toLowerCase()) {
-                sendResponse({ ok: false, reason: 'active-site-changed' });
-                return;
-            }
-
-            // Already on a policy page: read it where it is, no extra tab.
-            try {
-                const current = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
-                if (current?.ok && current.url && current.title && current.text) {
-                    sendResponse(current);
-                    return;
-                }
-            } catch {
-                // No content script on this page yet; discovery still works.
-            }
-
-            let links: { href: string; text: string }[] = [];
-            try {
-                const found = await chrome.tabs.sendMessage(activeTab.id, { type: 'FIND_POLICY_LINKS' }) as { links?: { href: string; text: string }[] };
-                if (Array.isArray(found?.links)) links = found.links;
-            } catch (error) {
-                logEvent('background', 'warn', 'policy_links_scan_failed', 'Could not scan the page for policy links', {
-                    host: activeUrl.hostname,
-                    error: error instanceof Error ? error.message : String(error),
-                });
-            }
-
-            const documents = Array.isArray(message.documents)
-                ? message.documents
-                    .filter((document: unknown) => Boolean(document) && typeof document === 'object')
-                    .slice(0, 10)
-                : [];
-            const candidates = policyCandidates({ pageUrl: activeUrl.href, documents, links });
-            if (candidates.length === 0) {
-                logEvent('background', 'info', 'policy_capture_no_candidates', 'No policy link or common path was available to capture', {
-                    host: activeUrl.hostname,
-                });
-                sendResponse({ ok: false, reason: 'no-candidates' });
-                return;
-            }
-
-            const result = await capturePolicyText(candidates, policyCaptureDeps);
-            logEvent('background', result.ok ? 'info' : 'warn', 'policy_capture_finished', 'Policy capture finished', {
-                host: activeUrl.hostname,
-                ok: result.ok,
-                attempted: result.attempted,
-                reason: result.ok ? null : result.reason,
-            });
-            sendResponse(result);
-        }).catch((error) => {
-            logEvent('background', 'warn', 'policy_capture_failed', 'Policy capture failed before reading a page', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            sendResponse({ ok: false, reason: 'unavailable' });
-        });
-        return true;
-    }
-
-    // -------------------------------------------------------------------------
-    // REPUTATION CHECK: Is this website known to be dangerous?
-
     // -------------------------------------------------------------------------
     // REPUTATION CHECK: Is this website known to be dangerous?
     // -------------------------------------------------------------------------
@@ -1105,7 +1164,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -------------------------------------------------------------------------
     if (message.type === 'SYNC_ACTIVE_SITE') {
         syncActiveTabFromFocusedWindow()
-            .then((currentSite) => sendResponse({ success: true, currentSite }))
+            .then((page) => sendResponse({ success: true, ...page }))
             .catch((error) => {
                 captureError('background', error, 'opened_ui_site_sync_failed');
                 sendResponse({ success: false, error: String(error) });
@@ -1130,6 +1189,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             .then(() => syncActiveTabFromFocusedWindow().catch(error => {
                 logEvent('background', 'warn', 'unlock_site_sync_failed', 'Could not refresh the active site after unlock', { error: String(error) });
             }))
+            .then(() => setToolbarLocked(false))
             .then(() => sendResponse({ success: true }))
             .catch(error => {
                 // A failed flush must not leave the unlock request unanswered.

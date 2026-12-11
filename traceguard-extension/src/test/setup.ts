@@ -153,12 +153,18 @@ const chromeMock = {
     },
     action: {
         setPopup: vi.fn().mockResolvedValue(undefined),
+        setTitle: vi.fn().mockResolvedValue(undefined),
         setBadgeText: vi.fn().mockResolvedValue(undefined),
         setBadgeTextColor: vi.fn().mockResolvedValue(undefined),
         setBadgeBackgroundColor: vi.fn().mockResolvedValue(undefined),
     },
     sidePanel: {
         setPanelBehavior: vi.fn().mockResolvedValue(undefined),
+    },
+    offscreen: {
+        createDocument: vi.fn().mockResolvedValue(undefined),
+        closeDocument: vi.fn().mockResolvedValue(undefined),
+        hasDocument: vi.fn().mockResolvedValue(false),
     },
     notifications: {
         create: vi.fn().mockResolvedValue(''),

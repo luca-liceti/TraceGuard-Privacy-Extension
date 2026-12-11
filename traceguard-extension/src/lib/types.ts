@@ -346,6 +346,8 @@ export interface AppState {
     trackersDetected: number;    // Total trackers found across all sites
     piiEventsCount: number;      // How many times you've entered personal info
     currentSite?: SiteRiskData;  // The site you're currently on (if analyzed)
+    /** Scheme of the active page when TraceGuard cannot read it, e.g. "file". */
+    restrictedPage?: string;
 }
 
 // =============================================================================

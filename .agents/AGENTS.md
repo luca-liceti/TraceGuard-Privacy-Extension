@@ -27,6 +27,19 @@
 - Steering must be visible and reversible. An assistant that quietly optimises the user's behaviour is a dark pattern aimed at a good end.
 - When proposing or reviewing a feature, state its classification and act on it: strengthen a persuasion, label a context, leave an entitlement alone, cut a decoration. A persuasion that cannot name a behaviour does not go on the roadmap. See `adr/0010-behaviour-change-as-the-goal.md` and `adr/0011-behaviour-test-boundary.md`.
 
+## UI and UX changes
+
+- **Every UI or UX change, on every extension surface, needs two reviews: an automated test and a visual check.** Neither replaces the other. A passing test shows the behaviour works; a visual check shows the user can see and use it. A change with only one review is unfinished.
+- The test covers the changed behaviour or copy and fails if that change is reverted. Drive the control or state and assert what the user sees or gets, including the name a screen reader reads. For a change that only changes the layout or styling, the test proves the controls and content still work, and the visual check proves the arrangement; do not assert CSS class names.
+- Do the visual check on the real surface. Run `npm run build` in `traceguard-extension/`, open `chrome://extensions`, turn on Developer mode, click **Load unpacked**, and select `traceguard-extension/dist`. Check every affected surface, including:
+  - the popup at 360px;
+  - the side panel at 360px;
+  - the dashboard at 360px and 1280px, opened from the side panel's **Open dashboard** button;
+  - the settings modal from the dashboard at 360px and 1280px;
+  - the in-page toast, the small notice on the page (`src/content/toast.ts`), and the personal-data confirmation card (`src/content/pii-confirm.ts`) on a real page at 360px and 1280px. The card is 340px wide.
+- In each case, check light and dark themes, the changed state, and the states next to it: empty, loading, error, long text, and where Tab lands. Look for cut-off text, overlapping controls, text that is hard to read, a missing outline where Tab is, and a control that leaves the screen.
+- Record both reviews in the pull request for every UI change, including a one-line copy edit: the test command and result, the surfaces, widths, themes and states you checked, and a screenshot of the changed UI in each theme. Attach screenshots to the pull request; never commit them. If the environment cannot show the UI, say so. The change stays unfinished until someone can see it.
+
 ## Branches
 
 - `main` stays shippable and is never touched by work in progress. Releases are cut from `main` by tagging, so a tag on a commit that exists only on `dev` is not a release.

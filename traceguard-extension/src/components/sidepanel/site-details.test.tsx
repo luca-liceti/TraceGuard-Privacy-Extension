@@ -23,12 +23,19 @@ const mocks = vi.hoisted(() => ({
 
 const cache = vi.hoisted(() => ({ report: null as any }));
 
+type SendMessageMock = {
+    mockReset: () => SendMessageMock;
+    mockResolvedValue: (value: unknown) => SendMessageMock;
+    mockImplementation: (fn: (message: any) => Promise<unknown>) => SendMessageMock;
+    mock: { calls: [message: any][] };
+};
+const sendMessage = chrome.runtime.sendMessage as unknown as SendMessageMock;
+
 vi.mock('@/lib/useStorage', () => ({ useSettings: () => mocks.settings }))
 vi.mock('@/lib/ai/policy-report-cache', () => ({
     readCachedPolicyReport: vi.fn(async () => cache.report),
     saveCachedPolicyReport: vi.fn(async () => {}),
 }))
-vi.mock('@/lib/ai/policy-report', () => ({ ratePrivacyPolicyLocally: vi.fn() }))
 vi.mock('@/lib/ai/ollama', () => ({ listRunningOllamaModels: mocks.listRunningOllamaModels }))
 vi.mock('@/lib/diagnostics', () => ({ logEvent: vi.fn() }))
 vi.mock('@/lib/ai/hardware', async () => {
@@ -68,8 +75,8 @@ const unratedSite = {
     },
 } as unknown as SiteRiskData
 
-function renderWithPolicy(variant: 'popup' | 'sidepanel', site: SiteRiskData = siteWithPolicy) {
-    const utils = render(<SiteDetails currentSite={site} variant={variant} />)
+function renderWithPolicy(site: SiteRiskData = siteWithPolicy) {
+    const utils = render(<SiteDetails currentSite={site} />)
     fireEvent.click(screen.getByText('Privacy Policy'))
     return utils
 }
@@ -80,33 +87,33 @@ beforeEach(() => {
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
     mocks.detectHardware.mockClear()
     mocks.listRunningOllamaModels.mockReset().mockResolvedValue(['qwen3.5:9b'])
+    sendMessage.mockReset().mockResolvedValue({})
 })
 
-// The popup pins the document to one scroll region. A fixed-height ScrollArea
-// nested inside the policy accordion traps the wheel there, so the rest of the
-// list is unreachable; the popup must render the points inline instead.
+test('says a restricted page cannot be analyzed', () => {
+    render(<SiteDetails currentSite={undefined} restrictedPage="file" />)
+
+    expect(screen.getByText('TraceGuard cannot analyze this page. It only reads http and https pages.')).toBeInTheDocument()
+    expect(screen.queryByText('Navigate to a website to see its safety score')).toBeNull()
+})
+
+test('keeps the normal empty state on a page TraceGuard can read', () => {
+    render(<SiteDetails currentSite={undefined} />)
+
+    expect(screen.getByText('Navigate to a website to see its safety score')).toBeInTheDocument()
+})
+
 test('clicking the site URL opens its activity log in the dashboard', () => {
     const dashboardUrl = 'chrome-extension://test-id/src/dashboard/index.html#/overview?viewSite=example.com'
 
-    for (const variant of ['popup', 'sidepanel'] as const) {
-        const view = render(<SiteDetails currentSite={siteWithPolicy} variant={variant} />)
-        fireEvent.click(view.getByRole('button', { name: 'View activity log: example.com' }))
+    const view = render(<SiteDetails currentSite={siteWithPolicy} />)
+    fireEvent.click(view.getByRole('button', { name: 'View activity log: example.com' }))
 
-        expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: dashboardUrl })
-        view.unmount()
-    }
+    expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: dashboardUrl })
 })
 
-test('popup renders the policy points without a nested scroll area', () => {
-    const { container } = renderWithPolicy('popup')
-
-    expect(screen.getByText('Shares data with third parties')).toBeInTheDocument()
-    expect(screen.getByText('You can delete your account')).toBeInTheDocument()
-    expect(container.querySelector('[data-radix-scroll-area-viewport]')).toBeNull()
-})
-
-test('side panel keeps the compact, capped policy list', () => {
-    const { container } = renderWithPolicy('sidepanel')
+test('keeps the compact, capped policy list', () => {
+    const { container } = renderWithPolicy()
 
     expect(screen.getByText('Shares data with third parties')).toBeInTheDocument()
     expect(container.querySelector('[data-radix-scroll-area-viewport]')).not.toBeNull()
@@ -116,7 +123,7 @@ test('warns that the summaries-only model cannot hold a policy', async () => {
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:0.8b'
 
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     // The recommendation is detected asynchronously, so await it before asserting the rest.
     expect(await screen.findByText(/This device can run gemma4:12b\./)).toBeInTheDocument()
@@ -128,7 +135,7 @@ test('does not open a policy page for a summaries-only model', async () => {
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:0.8b'
 
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     await waitFor(() => expect(mocks.detectHardware).toHaveBeenCalled())
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled()
@@ -139,7 +146,7 @@ test('does not open a policy page when no model is selected', async () => {
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = undefined
 
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     await waitFor(() => expect(chrome.runtime.sendMessage).not.toHaveBeenCalled())
 })
@@ -149,7 +156,7 @@ test('does not open a policy page when the selected capable model is not loaded'
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
     mocks.listRunningOllamaModels.mockResolvedValue([])
 
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The selected local model is not loaded in Ollama.')
     expect(mocks.listRunningOllamaModels).toHaveBeenCalledTimes(1)
@@ -159,25 +166,26 @@ test('does not open a policy page when the selected capable model is not loaded'
 test('starts the local report without waiting for a click', async () => {
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    sendMessage.mockResolvedValue({ ok: false, reason: 'unreadable' })
 
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     expect(screen.queryByText(/writes summaries but cannot hold a whole policy/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Analyze policy/ })).not.toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('The privacy policy could not be found or read.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The policy page could not be read. It may need a login or interaction, or it may be a PDF. Try again')
     expect(mocks.listRunningOllamaModels).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
 })
 
 test('does not show a ToS;DR report link when there is no actual rating', () => {
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     expect(screen.queryByText('View full report')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /ToS;DR/ })).not.toBeInTheDocument()
 })
 
 test('keeps a real ToS;DR report link for a rated service', () => {
-    renderWithPolicy('sidepanel', siteWithPolicy)
+    renderWithPolicy(siteWithPolicy)
 
     expect(screen.getByText('View full report')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /ToS;DR/ })).toBeInTheDocument()
@@ -187,15 +195,15 @@ test('does not show loading on a rated site while another site report is running
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
     let resolveCapture!: (value: unknown) => void
-    vi.mocked(chrome.runtime.sendMessage).mockImplementation(() => new Promise((resolve) => {
+    sendMessage.mockImplementation(() => new Promise((resolve) => {
         resolveCapture = resolve
     }) as Promise<any>)
     const first = { ...unratedSite, domain: 'unrated.example' }
-    const view = render(<SiteDetails currentSite={first} variant="sidepanel" />)
+    const view = render(<SiteDetails currentSite={first} />)
     fireEvent.click(screen.getByText('Privacy Policy'))
     expect(await screen.findByRole('status')).toBeInTheDocument()
 
-    view.rerender(<SiteDetails currentSite={siteWithPolicy} variant="sidepanel" />)
+    view.rerender(<SiteDetails currentSite={siteWithPolicy} />)
     fireEvent.click(screen.getByText('Privacy Policy'))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByText('C')).toBeInTheDocument()
@@ -203,7 +211,70 @@ test('does not show loading on a rated site while another site report is running
     resolveCapture({ ok: false, reason: 'unreadable' })
     await waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    vi.mocked(chrome.runtime.sendMessage).mockReset().mockResolvedValue(undefined)
+})
+
+test('starts the policy job in the worker and shows its report', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    const report = {
+        status: 'provisional',
+        score: 16,
+        grade: 'E',
+        summary: '',
+        evidence: [],
+        points: [{
+            caseId: 'data-sold',
+            title: 'Your personal data is sold',
+            topic: 'Data sharing',
+            classification: 'blocker',
+            quote: 'We may sell your personal information.',
+        }],
+        model: 'qwen3.5:9b',
+        promptVersion: 'policy-report-v4',
+        generatedAt: 1000,
+    }
+    sendMessage.mockImplementation((message: any) => {
+        if (message?.type === 'START_POLICY_REPORT') {
+            return Promise.resolve({ ok: true, report })
+        }
+        return Promise.resolve({})
+    })
+
+    renderWithPolicy(unratedSite)
+
+    expect(await screen.findByText('Your personal data is sold')).toBeInTheDocument()
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'START_POLICY_REPORT',
+        domain: 'example.com',
+        model: 'qwen3.5:9b',
+        documents: [],
+    }))
+})
+
+test('shows the policy job error', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    sendMessage.mockResolvedValue({
+        ok: false,
+        error: 'The local policy report took too long.',
+    })
+
+    renderWithPolicy(unratedSite)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The local policy report took too long.')
+})
+
+test('shows the capture reason when the policy cannot be found', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    sendMessage.mockResolvedValue({
+        ok: false,
+        reason: 'no-candidates',
+    })
+
+    renderWithPolicy(unratedSite)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No privacy policy link was found on this site. Open the policy page and try again.')
 })
 
 test('shows a site that was already analyzed without running the model again', async () => {
@@ -227,7 +298,7 @@ test('shows a site that was already analyzed without running the model again', a
         generatedAt: Date.now(),
     }
 
-    renderWithPolicy('sidepanel', unratedSite)
+    renderWithPolicy(unratedSite)
 
     expect(await screen.findByText('Your personal data is sold')).toBeInTheDocument()
     expect(screen.getByText(/Generated on this device by qwen3\.5:4b/)).toBeInTheDocument()

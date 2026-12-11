@@ -354,6 +354,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     <span>{error}</span>
                   </div>
                 )}
+                <p className="text-xs text-muted-foreground">
+                  {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
+                </p>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <PendingLabel label={t("Encrypting...")} /> : t("Create Vault")}
                 </Button>
@@ -379,6 +382,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <CardTitle className="text-xl">{t("Vault Locked")}</CardTitle>
             <CardDescription>
               {t("Enter your Master Password to access your privacy logs.")}</CardDescription>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
+            </p>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => {
@@ -404,12 +410,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     <span>{error}</span>
                   </div>
                 )}
-                <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
-                  <Key className="mr-2 h-4 w-4" />
-                  {backoffSeconds > 0
-                    ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
-                    : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}
-                </Button>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
+                    <Key className="mr-2 h-4 w-4" />
+                    {backoffSeconds > 0
+                      ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
+                      : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={loading}
+                    onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html') })}
+                  >
+                    {t("Open dashboard")}
+                  </Button>
+                </div>
               </div>
             </form>
             <div className="mt-4 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">

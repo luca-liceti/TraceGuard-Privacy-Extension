@@ -20,10 +20,9 @@ import { getGradeTextColor } from "@/lib/theme-utils"
 import { SiteRiskData } from "@/lib/types"
 import { stoppedCount } from "@/lib/tracker-status"
 import { useSettings } from "@/lib/useStorage"
-import { preparePrivacyPolicyText } from "@/lib/ai/policy-text"
-import { readCachedPolicyReport, saveCachedPolicyReport } from "@/lib/ai/policy-report-cache"
+import { readCachedPolicyReport } from "@/lib/ai/policy-report-cache"
 import { SUMMARY_ONLY_MODEL, detectHardware, isPolicyCapableModel } from "@/lib/ai/hardware"
-import { ratePrivacyPolicyLocally, type PolicyReportResult } from "@/lib/ai/policy-report"
+import type { PolicyReportResult } from "@/lib/ai/policy-report"
 import { listRunningOllamaModels } from "@/lib/ai/ollama"
 import { logEvent } from "@/lib/diagnostics"
 
@@ -96,23 +95,17 @@ function policyCaptureErrorMessage(reason: string | undefined, t: (key: string) 
 
 interface SiteDetailsProps {
     currentSite: SiteRiskData | undefined;
-    /**
-     * The popup pins the document to a fixed height, so it owns a single scroll
-     * region. A fixed-height nested scroll area inside the policy accordion
-     * would swallow the wheel and leave the rest of the list unreachable, so the
-     * popup renders the points inline instead. The side panel is a real
-     * viewport, where a capped list keeps the card compact.
-     */
-    variant?: 'sidepanel' | 'popup';
+    /** Scheme of the active page when TraceGuard cannot read it, e.g. "file". */
+    restrictedPage?: string;
 }
 
-export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsProps) {
+export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const { t } = useTranslation();
     const settings = useSettings();
     const [policyReport, setPolicyReport] = React.useState<PolicyReportResult | null>(null);
     const [policyReportDomain, setPolicyReportDomain] = React.useState('');
     const [policyReportError, setPolicyReportError] = React.useState<{ domain: string; message: string } | null>(null);
-    const [policyReportOperation, setPolicyReportOperation] = React.useState<{ id: number; domain: string; stage: 'reading' | 'analyzing' } | null>(null);
+    const [policyReportOperation, setPolicyReportOperation] = React.useState<{ id: number; domain: string } | null>(null);
     const policyReportOperationId = React.useRef(0);
     const [recommendedPolicyModel, setRecommendedPolicyModel] = React.useState<string | null>(null);
 
@@ -145,13 +138,12 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
     const visiblePolicyReport = policyReport && policyReportDomain === currentDomain ? policyReport : null;
     const policyGrade = currentSite?.detectionDetails?.policy?.grade ?? visiblePolicyReport?.grade;
     const policyReportBusy = policyReportOperation?.domain === currentDomain;
-    const policyReportStage = policyReportBusy ? policyReportOperation?.stage : undefined;
     const visiblePolicyReportError = policyReportError?.domain === currentDomain ? policyReportError.message : '';
 
     const generatePolicyReport = React.useCallback(async () => {
         if (!currentDomain) return;
         const operationId = ++policyReportOperationId.current;
-        setPolicyReportOperation({ id: operationId, domain: currentDomain, stage: 'reading' });
+        setPolicyReportOperation({ id: operationId, domain: currentDomain });
         setPolicyReportError((previous) => previous?.domain === currentDomain ? null : previous);
         try {
             const model = selectedModel;
@@ -160,28 +152,20 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
             if (!runningModels.includes(model)) {
                 throw new Error(t('The selected local model is not loaded in Ollama. Start it on this device, then try again.'));
             }
-            // The background fetches static policy HTML first, then uses one
-            // inactive tab only when a rendered page is needed as a fallback.
-            const page = await chrome.runtime.sendMessage({
-                type: 'CAPTURE_PRIVACY_POLICY',
-                expectedDomain: currentDomain,
+            // The worker captures the active site's policy and hands the model
+            // call to an offscreen document, so closing the panel cannot cancel it.
+            const response = await chrome.runtime.sendMessage({
+                type: 'START_POLICY_REPORT',
+                domain: currentDomain,
+                model,
                 documents: policyDocuments ?? [],
-            }) as { ok?: boolean; url?: string; title?: string; text?: string; reason?: string };
-            if (!page?.ok || !page.url || !page.title || !page.text) {
-                throw new Error(policyCaptureErrorMessage(page?.reason, t));
+            }) as { ok?: boolean; report?: PolicyReportResult; reason?: string; error?: string } | undefined;
+            if (!response?.ok || !response.report) {
+                if (response?.reason) throw new Error(policyCaptureErrorMessage(response.reason, t));
+                throw new Error(response?.error || t('The local policy report could not be created.'));
             }
-            const pageData = { url: page.url, title: page.title, text: page.text };
-            const prepared = preparePrivacyPolicyText(pageData);
-            if (!prepared.ok) throw new Error(t('The policy page text could not be read safely.'));
-            setPolicyReportOperation((current) => current?.id === operationId
-                ? { ...current, stage: 'analyzing' }
-                : current);
-            const report = await ratePrivacyPolicyLocally({ ...pageData, text: prepared.text, model });
-            setPolicyReport(report);
+            setPolicyReport(response.report);
             setPolicyReportDomain(currentDomain);
-            // A policy rarely changes, so the next visit reads this instead of
-            // asking the model again.
-            void saveCachedPolicyReport(currentDomain, report);
         } catch (error) {
             const message = error instanceof Error ? error.message : t('The local policy report could not be created.');
             setPolicyReportError({ domain: currentDomain, message });
@@ -242,7 +226,9 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                     <CardDescription>
-                        {t("Navigate to a website to see its safety score")}
+                        {restrictedPage
+                            ? t("TraceGuard cannot analyze this page. It only reads http and https pages.")
+                            : t("Navigate to a website to see its safety score")}
                     </CardDescription>
                 </CardContent>
             </Card>
@@ -490,9 +476,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                 {!needsPolicyCapableModel && policyReportBusy && (
                                                                     <p className="text-xs text-muted-foreground">
                                                                         <PendingLabel
-                                                                            label={policyReportStage === 'reading'
-                                                                                ? t('Reading this site\'s privacy policy…')
-                                                                                : t('Analyzing the policy on this device…')}
+                                                                            label={t('Creating the policy report on this device…')}
                                                                         />
                                                                     </p>
                                                                 )}
@@ -546,15 +530,9 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                             </div>
                                                         )}
                                                         {policyPoints.length > 0 && (
-                                                            variant === 'popup' ? (
-                                                                <div className="mt-2 border-t pt-2 border-muted-foreground/20">
-                                                                    {policyPointsList}
-                                                                </div>
-                                                            ) : (
-                                                                <ScrollArea className="h-52 mt-2 border-t pt-2 border-muted-foreground/20">
-                                                                    {policyPointsList}
-                                                                </ScrollArea>
-                                                            )
+                                                            <ScrollArea className="h-52 mt-2 border-t pt-2 border-muted-foreground/20">
+                                                                {policyPointsList}
+                                                            </ScrollArea>
                                                         )}
                                                     </>
                                                 )}

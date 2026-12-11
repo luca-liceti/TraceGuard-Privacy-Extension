@@ -130,6 +130,7 @@ export default defineConfig(({ command }) => {
         input: {
           dashboard: 'src/dashboard/index.html',
           popup: 'src/popup/index.html',
+          offscreen: 'src/offscreen/index.html',
         },
         output: {
           entryFileNames: 'assets/[name]-[hash].js',
