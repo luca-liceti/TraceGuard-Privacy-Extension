@@ -2,6 +2,49 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.0.1
+
+This release covers everything since v1.25.2. Versions v1.25.7 to v1.25.9 and v2.0.0 were merged but never published, so their notes are included here. It also keeps the existing ToS;DR dataset when the feed is unavailable or the refresh runs too long.
+
+**What's new**
+
+- The toolbar popup is now a compact score view for the active site: its score, grade, domain, and weakest detector, with one **Open Dashboard** action. It reads the tab under the popup and never falls back to a cached site while the worker is still checking.
+- Long AI summaries and local policy reports now run in an offscreen document. They finish after the popup or side panel closes, and the popup shows the stored summary and the local policy grade when they are ready.
+- The toolbar shows a **LOCK** badge on every open tab while the vault is locked. Unlocking restores each tab's score.
+- A browser start with a locked vault now shows one notification. The notice appears once per browser start, not on every service-worker wake, so it does not repeat.
+- The lock screen has an **Open dashboard** button beside **Unlock Vault**. It also explains that the vault locks when the browser closes, and that anything recorded while it is locked is lost if the browser closes before you unlock.
+
+**What was fixed**
+
+- The release build keeps the existing ToS;DR dataset when the catalog is rate-limited or the refresh runs too long, so a feed problem cannot block a release.
+- Pages TraceGuard cannot read, such as `file:` and `view-source:` pages, now say so instead of asking you to navigate to a website.
+- A tab change after the popup opens no longer leaves the previous site on screen. The popup follows the next active tab.
+- A summary left running by a stopped service worker no longer blocks the retry button.
+- Spanish, French, and German now cover the new popup, lock, and startup text.
+- The popup and the side panel now re-read the active tab when they open, so they no longer show the site you left. A side panel restored with its window, or a popup opened on a tab that was already active, received no tab event for the site under it.
+- Switching to another browser window and unlocking the vault now refresh the site shown in the panel.
+- The panel no longer shows one site's details under another site's score. The details are read from encrypted storage after the score changes, so the previous site stayed on screen for a moment. A loading line now shows until the new site's details arrive.
+- The bundled phishing blocklist and privacy-policy ratings are refreshed from the public feeds, so known malicious domains and ToS;DR grades match the current data.
+- Updated the routing library to a patched release and removed the unused HTML sanitizer, so the production dependency audit that gates every release passes again. There is no visible change.
+- The weekly digest at the top of Your Footprint now fixes its seven-day window at the moment the page opens. The window used to be recomputed during render, so the week could shift while you were reading it.
+- Spanish, French, and German now translate the weekly digest and the password show and hide controls, so those strings no longer fall back to English.
+- The dashboard sidebar header now shows the full **TraceGuard Dashboard** title. At 18px the string needed 199px in a 200px slot, so any font wider than Inter, or a scrollbar, cut it to **Dashbo** followed by an ellipsis.
+- The **Grade:** label on a site's detail page now has a space before the letter, so it reads **Grade: E** instead of **Grade:E** under Privacy Policy and Connection Security.
+- The weekly digest toast now opens Your Footprint instead of doing nothing when clicked, and its redundant **View digest** button is gone: the whole toast is the control, including with the keyboard. The digest is a **Last 7 days** section at the top of Your Footprint: the personal-info entries by field type, the sites below your safety threshold with their scores, and the tracker companies seen on those sites.
+- Each weekly digest is now kept in the notification list, so it stays readable after the toast has gone. Its entry in the bell opens Your Footprint.
+- The weekly digest toast now stacks its title and summary instead of squeezing them into one row, and its summary uses the right singular or plural wording, so a single site reads "1 site" rather than "1 sites".
+- The phishing blocklist now loads on the first reputation check, not only at install and browser startup. Chrome stops an idle service worker and wakes it for a navigation without firing either event, so the list came back empty and every site, including domains in the bundled feed, read as **Clean**. A domain from `phishlist.json` now scores 0 for reputation.
+- A page served over plain HTTP is capped at 49 (Fair), and a page with no privacy policy at all is capped at 79 (Good). Detector scores alone used to let a fresh HTTP page with a card form reach 93 (**Excellent**).
+- Expected-use exemptions for personal data now require a privacy policy the extension can verify through ToS;DR. A login form on an unrated site no longer exempts a password or 2FA code, which is the shape of a fresh phishing page. The confirmation card appears instead, and trusting the site still adds it to the allow list.
+- Exporting a backup no longer reports **Export Failed**. Chrome reports a download as `in_progress` before `complete`, and the export treated the first state as a failure. It now waits for a terminal state, catches a file that finished before the listener attached, and stops waiting after a minute instead of leaving the dialog stuck.
+- Saving a theme no longer closes Settings. The theme provider was keyed on the saved theme, so every theme change remounted the app and unmounted the open dialog.
+- **Trackers found** now shows the analyzer's raw tracker count. It used to show the weighted number that feeds the tracking score, so a site with 5 trackers could read "Trackers found 25" next to "Known trackers 5".
+- The privacy score no longer dips while the personal-info confirmation card is open. A handover was priced before its verdict, so trusting the site visibly pushed the score back up. Provisional entries are now excluded until the card is answered.
+- A second field typed while the confirmation card is open is now recorded and settled with the same answer instead of being dropped. Declining a card also no longer suppresses later cards for that site, matching the card's promise that TraceGuard keeps warning.
+- The Settings dialog is taller, so a tab's last card is less likely to be cut off at the bottom.
+- A long translated dashboard title now truncates with an ellipsis instead of being cut mid-word, and the password reveal button's accessible label goes through the translation layer.
+- The dashboard now applies the saved theme as soon as settings load. It used to stay light when the saved theme was dark, because the theme provider kept its initial system value.
+
 ## v2.0.0
 
 **What's new**

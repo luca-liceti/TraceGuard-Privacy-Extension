@@ -32,8 +32,8 @@ const https = require('https');
  * moved keeps its previous points and documents and skips the detail request
  * entirely. Only the first build pays the full cost.
  *
- * A page that fails to load aborts the build without writing, so a flaky API
- * can never shrink the dataset.
+ * A page that fails to load keeps the existing dataset and exits successfully,
+ * so a flaky API can never shrink the dataset or block a release.
  *
  * Test knobs (all optional): TOSDR_OUTPUT_DIR, TOSDR_MAX_PAGES,
  * TOSDR_MAX_SERVICES, TOSDR_SHARD_COUNT, TOSDR_REQUEST_DELAY_MS.
@@ -212,8 +212,8 @@ function fetchJson(url, { retries = MAX_RETRIES, timeoutMs = 20000 } = {}) {
 
 /**
  * Walk every page of the catalog. Returns { services, complete }. `complete`
- * is false when a page failed to load, so the caller can refuse to write a
- * dataset that would be missing whole pages.
+ * is false when a page failed to load, so the caller can keep the existing
+ * dataset instead of writing one that would be missing whole pages.
  */
 async function fetchAllServices() {
     const services = [];
@@ -359,10 +359,15 @@ async function buildDatabase() {
 
     const { services, complete } = await fetchAllServices();
     if (!services.length) {
-        throw new Error('ToS;DR catalog returned no services; keeping the existing dataset.');
+        if (fs.existsSync(INDEX_FILE)) {
+            console.warn('ToS;DR catalog returned no services; keeping the existing dataset.');
+            return;
+        }
+        throw new Error('ToS;DR catalog returned no services and there is no existing dataset to keep.');
     }
     if (!complete && !ALLOW_PARTIAL) {
-        throw new Error('ToS;DR catalog was not fully fetched; keeping the existing dataset.');
+        console.warn('ToS;DR catalog was not fully fetched; keeping the existing dataset.');
+        return;
     }
 
     // Every service with a domain is fetched, not only the graded ones. A

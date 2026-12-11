@@ -88,7 +88,11 @@ jobs:
 
     - name: Build ToS;DR database
       working-directory: ./traceguard-extension
-      run: npm run build:tosdr
+      # A full first build takes hours at ToS;DR's rate limit. A release must
+      # not wait on it: keep the dataset already in the repo when the refresh
+      # is slow, and let the scheduled refresh workflow update it later.
+      run: |
+        timeout --kill-after=1m 20m npm run build:tosdr || echo "::warning::ToS;DR refresh did not finish; keeping the existing dataset."
 
     - name: Build extension
       working-directory: ./traceguard-extension
