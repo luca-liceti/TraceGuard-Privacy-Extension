@@ -147,4 +147,25 @@ describe('ratePrivacyPolicyLocally', () => {
             .rejects.toThrow('only from a TraceGuard extension view');
         expect(fetchMock).not.toHaveBeenCalled();
     });
+
+    it('allows the worker origin when window is not defined', async () => {
+        vi.stubGlobal('window', undefined);
+        vi.stubGlobal('self', {
+            location: { origin: 'moz-extension://traceguard', protocol: 'moz-extension:', hostname: 'traceguard' },
+        });
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(selection([{ caseId: 'deletion-right', sentence: 2 }]))
+            .mockResolvedValueOnce(verification([{ caseId: 'deletion-right', verdict: 'supported' }]));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const result = await ratePrivacyPolicyLocally({
+            url: 'https://example.com/privacy-policy',
+            title: 'Privacy Policy',
+            text,
+            model: 'qwen3.5:9b',
+        });
+
+        expect(result.points).toHaveLength(1);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
 });

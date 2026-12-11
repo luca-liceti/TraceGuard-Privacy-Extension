@@ -39,6 +39,8 @@ import { SiteRiskData, ScoreHistoryEntry, PIIDetectionEvent, CrossSiteExposure, 
 import { resolveSyncCurrentSite, restrictedSchemeOf } from '../lib/site-sync';
 import { checkTosDR, refreshTosdrCatalog } from './tosdr-api';
 import { capturePolicyText, type PolicyCaptureDeps, type PolicyPageReply } from './policy-capture';
+import { startPolicyReportJob, startSummaryJob } from './ai-jobs';
+import { startPolicyReportMessageSchema, startSummaryMessageSchema } from '../lib/ai/job-messages';
 import { extractPolicyDocument } from '../lib/ai/policy-text';
 import { policyCandidates } from '../lib/policy-links';
 import { evaluateNotificationBudget, readShownNotifications } from '../lib/notification-budget';
@@ -814,6 +816,74 @@ const policyCaptureDeps: PolicyCaptureDeps = {
 };
 
 /**
+ * Find and read the active site's policy. The standalone capture message and a
+ * policy job use the same rules, so the job owns the whole report.
+ */
+async function capturePolicyForActiveSite(expectedDomain: string, documents: unknown[]): Promise<PolicyPageReply> {
+    try {
+        const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+        const activeTab = tabs[0];
+        if (!activeTab?.id || !activeTab.url) return { ok: false, reason: 'page-unavailable' };
+        let activeUrl: URL;
+        try {
+            activeUrl = new URL(activeTab.url);
+        } catch {
+            return { ok: false, reason: 'page-unavailable' };
+        }
+        if (activeUrl.protocol !== 'https:' && activeUrl.protocol !== 'http:') {
+            return { ok: false, reason: 'page-unavailable' };
+        }
+        if (activeUrl.hostname.toLowerCase() !== expectedDomain.toLowerCase()) {
+            return { ok: false, reason: 'active-site-changed' };
+        }
+
+        // Already on a policy page: read it where it is, no extra tab.
+        try {
+            const current = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
+            if (current?.ok && current.url && current.title && current.text) return current;
+        } catch {
+            // No content script on this page yet; discovery still works.
+        }
+
+        let links: { href: string; text: string }[] = [];
+        try {
+            const found = await chrome.tabs.sendMessage(activeTab.id, { type: 'FIND_POLICY_LINKS' }) as { links?: { href: string; text: string }[] };
+            if (Array.isArray(found?.links)) links = found.links;
+        } catch (error) {
+            logEvent('background', 'warn', 'policy_links_scan_failed', 'Could not scan the page for policy links', {
+                host: activeUrl.hostname,
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
+
+        const safeDocuments = documents
+            .filter((document: unknown) => Boolean(document) && typeof document === 'object')
+            .slice(0, 10) as Parameters<typeof policyCandidates>[0]['documents'];
+        const candidates = policyCandidates({ pageUrl: activeUrl.href, documents: safeDocuments, links });
+        if (candidates.length === 0) {
+            logEvent('background', 'info', 'policy_capture_no_candidates', 'No policy link or common path was available to capture', {
+                host: activeUrl.hostname,
+            });
+            return { ok: false, reason: 'no-candidates' };
+        }
+
+        const result = await capturePolicyText(candidates, policyCaptureDeps);
+        logEvent('background', result.ok ? 'info' : 'warn', 'policy_capture_finished', 'Policy capture finished', {
+            host: activeUrl.hostname,
+            ok: result.ok,
+            attempted: result.attempted,
+            reason: result.ok ? null : result.reason,
+        });
+        return result;
+    } catch (error) {
+        logEvent('background', 'warn', 'policy_capture_failed', 'Policy capture failed before reading a page', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+        return { ok: false, reason: 'unavailable' };
+    }
+}
+
+/**
  * This is the main "message center" of the extension.
  * Other parts of the extension (content scripts, popup, dashboard) send messages here,
  * and this function decides what to do with each type of message.
@@ -835,9 +905,40 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // Any message from the extension counts as activity, reset the idle timer.
     armAutoLock();
 
-    if (message.type === 'GET_PRIVACY_POLICY_TEXT') {
-        if (_sender.tab || typeof message.expectedDomain !== 'string') {
-            sendResponse({ ok: false, reason: 'extension-view-required' });
+    // Long local AI jobs start here so closing the popup or panel does not
+    // cancel them. The worker holds the message event open until the job ends.
+    if (message.type === 'START_SUMMARY' || message.type === 'START_POLICY_REPORT') {
+        if (_sender.tab) {
+            sendResponse({ ok: false, error: 'extension-view-required' });
+            return false;
+        }
+        if (message.type === 'START_SUMMARY') {
+            const parsed = startSummaryMessageSchema.safeParse(message);
+            if (!parsed.success) {
+                sendResponse({ ok: false, error: 'invalid-request' });
+                return false;
+            }
+            startSummaryJob(parsed.data.request, parsed.data.model)
+                .then((entry) => {
+                    if (entry.status === 'error') {
+                        sendResponse({ ok: false, error: entry.error, entry });
+                    } else {
+                        sendResponse({ ok: true, entry });
+                    }
+                })
+                .catch((error) => {
+                    const errorMessage = error instanceof Error ? error.message : String(error);
+                    logEvent('background', 'warn', 'ai_summary_message_failed', 'The local summary message failed', {
+                        error: errorMessage,
+                    });
+                    sendResponse({ ok: false, error: errorMessage });
+                });
+            return true;
+        }
+
+        const parsed = startPolicyReportMessageSchema.safeParse(message);
+        if (!parsed.success) {
+            sendResponse({ ok: false, error: 'invalid-request' });
             return false;
         }
         storage.getSettings().then(async (settings) => {
@@ -845,43 +946,23 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 sendResponse({ ok: false, reason: 'not-enabled' });
                 return;
             }
-            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-            const activeTab = tabs[0];
-            if (!activeTab?.id || !activeTab.url) {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
+            const page = await capturePolicyForActiveSite(parsed.data.domain, parsed.data.documents);
+            if (!page.ok || !page.url || !page.title || !page.text) {
+                sendResponse({ ok: false, reason: page.reason ?? 'unreadable' });
                 return;
             }
-            let activeDomain: string;
-            try {
-                const activeUrl = new URL(activeTab.url);
-                if (activeUrl.protocol !== 'https:' && activeUrl.protocol !== 'http:') {
-                    sendResponse({ ok: false, reason: 'page-unavailable' });
-                    return;
-                }
-                activeDomain = activeUrl.hostname.toLowerCase();
-            } catch {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            if (activeDomain !== message.expectedDomain.toLowerCase()) {
-                sendResponse({ ok: false, reason: 'active-site-changed' });
-                return;
-            }
-            try {
-                const data = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' });
-                sendResponse(data);
-            } catch (error) {
-                logEvent('background', 'warn', 'policy_text_request_failed', 'Could not read policy text from the active tab', {
-                    host: activeDomain,
-                    error: error instanceof Error ? error.message : String(error),
-                });
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-            }
-        }).catch((error) => {
-            logEvent('background', 'warn', 'policy_text_settings_read_failed', 'Could not read local policy report setting', {
-                error: error instanceof Error ? error.message : String(error),
+            const report = await startPolicyReportJob({
+                domain: parsed.data.domain,
+                page: { url: page.url, title: page.title, text: page.text },
+                model: parsed.data.model,
             });
-            sendResponse({ ok: false, reason: 'settings-unavailable' });
+            sendResponse({ ok: true, report });
+        }).catch((error) => {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            logEvent('background', 'warn', 'policy_report_message_failed', 'The local policy report message failed', {
+                error: errorMessage,
+            });
+            sendResponse({ ok: false, error: errorMessage });
         });
         return true;
     }
@@ -889,94 +970,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -------------------------------------------------------------------------
     // POLICY CAPTURE: find and read a policy the user did not navigate to
     // -------------------------------------------------------------------------
-    if (message.type === 'CAPTURE_PRIVACY_POLICY') {
-        if (_sender.tab || typeof message.expectedDomain !== 'string') {
-            sendResponse({ ok: false, reason: 'extension-view-required' });
-            return false;
-        }
-        storage.getSettings().then(async (settings) => {
-            if (!settings.enableLocalPolicyReports) {
-                sendResponse({ ok: false, reason: 'not-enabled' });
-                return;
-            }
-            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-            const activeTab = tabs[0];
-            if (!activeTab?.id || !activeTab.url) {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            let activeUrl: URL;
-            try {
-                activeUrl = new URL(activeTab.url);
-            } catch {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            if (activeUrl.protocol !== 'https:' && activeUrl.protocol !== 'http:') {
-                sendResponse({ ok: false, reason: 'page-unavailable' });
-                return;
-            }
-            if (activeUrl.hostname.toLowerCase() !== message.expectedDomain.toLowerCase()) {
-                sendResponse({ ok: false, reason: 'active-site-changed' });
-                return;
-            }
-
-            // Already on a policy page: read it where it is, no extra tab.
-            try {
-                const current = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
-                if (current?.ok && current.url && current.title && current.text) {
-                    sendResponse(current);
-                    return;
-                }
-            } catch {
-                // No content script on this page yet; discovery still works.
-            }
-
-            let links: { href: string; text: string }[] = [];
-            try {
-                const found = await chrome.tabs.sendMessage(activeTab.id, { type: 'FIND_POLICY_LINKS' }) as { links?: { href: string; text: string }[] };
-                if (Array.isArray(found?.links)) links = found.links;
-            } catch (error) {
-                logEvent('background', 'warn', 'policy_links_scan_failed', 'Could not scan the page for policy links', {
-                    host: activeUrl.hostname,
-                    error: error instanceof Error ? error.message : String(error),
-                });
-            }
-
-            const documents = Array.isArray(message.documents)
-                ? message.documents
-                    .filter((document: unknown) => Boolean(document) && typeof document === 'object')
-                    .slice(0, 10)
-                : [];
-            const candidates = policyCandidates({ pageUrl: activeUrl.href, documents, links });
-            if (candidates.length === 0) {
-                logEvent('background', 'info', 'policy_capture_no_candidates', 'No policy link or common path was available to capture', {
-                    host: activeUrl.hostname,
-                });
-                sendResponse({ ok: false, reason: 'no-candidates' });
-                return;
-            }
-
-            const result = await capturePolicyText(candidates, policyCaptureDeps);
-            logEvent('background', result.ok ? 'info' : 'warn', 'policy_capture_finished', 'Policy capture finished', {
-                host: activeUrl.hostname,
-                ok: result.ok,
-                attempted: result.attempted,
-                reason: result.ok ? null : result.reason,
-            });
-            sendResponse(result);
-        }).catch((error) => {
-            logEvent('background', 'warn', 'policy_capture_failed', 'Policy capture failed before reading a page', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            sendResponse({ ok: false, reason: 'unavailable' });
-        });
-        return true;
-    }
-
-    // -------------------------------------------------------------------------
-    // REPUTATION CHECK: Is this website known to be dangerous?
-
     // -------------------------------------------------------------------------
     // REPUTATION CHECK: Is this website known to be dangerous?
     // -------------------------------------------------------------------------

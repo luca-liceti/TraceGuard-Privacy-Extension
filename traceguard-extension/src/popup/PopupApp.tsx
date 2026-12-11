@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Globe, LayoutGrid, Lock, ShieldUser } from "lucide-react";
-import { useAppState, useCurrentSite } from "@/lib/useStorage";
+import { useAppState, useCurrentSite, useLocalPolicyGrades, useSettings } from "@/lib/useStorage";
 import { useActiveSiteSync } from "@/hooks/use-active-site-sync";
 import { useAuth } from "@/components/traceguard/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/ui/pending";
 import { Toaster } from "@/components/ui/toast";
 import { getSafetyConfig } from "@/lib/risk-utils";
+import { buildSiteSummaryRequest } from "@/lib/ai/facts";
+import { PopupSummary } from "./PopupSummary";
 
 const DETECTOR_LABELS: Record<string, string> = {
     reputation: "Reputation",
@@ -48,7 +50,9 @@ export function PopupApp() {
     const { t } = useTranslation();
     const { lock } = useAuth();
     const state = useAppState();
+    const settings = useSettings();
     const { site: currentSite, isLoading } = useCurrentSite();
+    const localPolicyGrades = useLocalPolicyGrades();
     const view = useActiveSiteSync(state, currentSite, isLoading);
 
     // A cached site is not proof of the active tab. Do not show it or link to
@@ -66,11 +70,18 @@ export function PopupApp() {
         window.close();
     };
 
+    // Prefer the full cached site for the summary facts. The worker's reply can
+    // be slim, and a different fact list would hide the stored summary.
+    const summarySite = confirmedSite && currentSite?.domain === confirmedSite.domain
+        ? currentSite
+        : confirmedSite;
+
     const safety = confirmedSite ? getSafetyConfig(confirmedSite.wss) : null;
     const weakest = confirmedSite
         ? (Object.entries(confirmedSite.breakdown) as [string, number][]).sort((a, b) => a[1] - b[1])[0]
         : undefined;
     const weakestLabel = weakest ? t(DETECTOR_LABELS[weakest[0]] ?? weakest[0]) : "";
+    const localPolicyGrade = confirmedSite ? localPolicyGrades[confirmedSite.domain] : undefined;
 
     return (
         <div className="flex h-full flex-col bg-background p-4 text-foreground">
@@ -92,7 +103,7 @@ export function PopupApp() {
                 </Button>
             </header>
 
-            <main className="min-h-0 flex-1 overflow-y-auto">
+            <main className="min-h-0 flex-1 space-y-3 overflow-y-auto">
                 {view.isPending ? (
                     <Card>
                         <CardContent className="p-4">
@@ -130,12 +141,21 @@ export function PopupApp() {
                                     </span>
                                 </div>
                             )}
+                            {localPolicyGrade && (
+                                <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2 text-xs">
+                                    <span className="text-muted-foreground">{t("Policy grade on this device")}</span>
+                                    <span className="font-medium">{localPolicyGrade}</span>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 ) : (
                     <SafetyStatusCard>
                         {t("Navigate to a website to see its safety score")}
                     </SafetyStatusCard>
+                )}
+                {summarySite && settings?.enableLocalSummaries && (
+                    <PopupSummary request={buildSiteSummaryRequest(summarySite)} />
                 )}
             </main>
 

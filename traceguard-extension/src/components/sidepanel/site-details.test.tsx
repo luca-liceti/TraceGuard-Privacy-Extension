@@ -23,12 +23,19 @@ const mocks = vi.hoisted(() => ({
 
 const cache = vi.hoisted(() => ({ report: null as any }));
 
+type SendMessageMock = {
+    mockReset: () => SendMessageMock;
+    mockResolvedValue: (value: unknown) => SendMessageMock;
+    mockImplementation: (fn: (message: any) => Promise<unknown>) => SendMessageMock;
+    mock: { calls: [message: any][] };
+};
+const sendMessage = chrome.runtime.sendMessage as unknown as SendMessageMock;
+
 vi.mock('@/lib/useStorage', () => ({ useSettings: () => mocks.settings }))
 vi.mock('@/lib/ai/policy-report-cache', () => ({
     readCachedPolicyReport: vi.fn(async () => cache.report),
     saveCachedPolicyReport: vi.fn(async () => {}),
 }))
-vi.mock('@/lib/ai/policy-report', () => ({ ratePrivacyPolicyLocally: vi.fn() }))
 vi.mock('@/lib/ai/ollama', () => ({ listRunningOllamaModels: mocks.listRunningOllamaModels }))
 vi.mock('@/lib/diagnostics', () => ({ logEvent: vi.fn() }))
 vi.mock('@/lib/ai/hardware', async () => {
@@ -80,6 +87,7 @@ beforeEach(() => {
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
     mocks.detectHardware.mockClear()
     mocks.listRunningOllamaModels.mockReset().mockResolvedValue(['qwen3.5:9b'])
+    sendMessage.mockReset().mockResolvedValue({})
 })
 
 test('says a restricted page cannot be analyzed', () => {
@@ -158,12 +166,13 @@ test('does not open a policy page when the selected capable model is not loaded'
 test('starts the local report without waiting for a click', async () => {
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    sendMessage.mockResolvedValue({ ok: false, reason: 'unreadable' })
 
     renderWithPolicy(unratedSite)
 
     expect(screen.queryByText(/writes summaries but cannot hold a whole policy/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Analyze policy/ })).not.toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('The privacy policy could not be found or read.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The policy page could not be read. It may need a login or interaction, or it may be a PDF. Try again')
     expect(mocks.listRunningOllamaModels).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
 })
@@ -186,7 +195,7 @@ test('does not show loading on a rated site while another site report is running
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
     let resolveCapture!: (value: unknown) => void
-    vi.mocked(chrome.runtime.sendMessage).mockImplementation(() => new Promise((resolve) => {
+    sendMessage.mockImplementation(() => new Promise((resolve) => {
         resolveCapture = resolve
     }) as Promise<any>)
     const first = { ...unratedSite, domain: 'unrated.example' }
@@ -202,7 +211,70 @@ test('does not show loading on a rated site while another site report is running
     resolveCapture({ ok: false, reason: 'unreadable' })
     await waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenCalledTimes(1))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    vi.mocked(chrome.runtime.sendMessage).mockReset().mockResolvedValue(undefined)
+})
+
+test('starts the policy job in the worker and shows its report', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    const report = {
+        status: 'provisional',
+        score: 16,
+        grade: 'E',
+        summary: '',
+        evidence: [],
+        points: [{
+            caseId: 'data-sold',
+            title: 'Your personal data is sold',
+            topic: 'Data sharing',
+            classification: 'blocker',
+            quote: 'We may sell your personal information.',
+        }],
+        model: 'qwen3.5:9b',
+        promptVersion: 'policy-report-v4',
+        generatedAt: 1000,
+    }
+    sendMessage.mockImplementation((message: any) => {
+        if (message?.type === 'START_POLICY_REPORT') {
+            return Promise.resolve({ ok: true, report })
+        }
+        return Promise.resolve({})
+    })
+
+    renderWithPolicy(unratedSite)
+
+    expect(await screen.findByText('Your personal data is sold')).toBeInTheDocument()
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'START_POLICY_REPORT',
+        domain: 'example.com',
+        model: 'qwen3.5:9b',
+        documents: [],
+    }))
+})
+
+test('shows the policy job error', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    sendMessage.mockResolvedValue({
+        ok: false,
+        error: 'The local policy report took too long.',
+    })
+
+    renderWithPolicy(unratedSite)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The local policy report took too long.')
+})
+
+test('shows the capture reason when the policy cannot be found', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:9b'
+    sendMessage.mockResolvedValue({
+        ok: false,
+        reason: 'no-candidates',
+    })
+
+    renderWithPolicy(unratedSite)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No privacy policy link was found on this site. Open the policy page and try again.')
 })
 
 test('shows a site that was already analyzed without running the model again', async () => {

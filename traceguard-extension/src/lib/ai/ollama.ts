@@ -24,8 +24,14 @@ const MODEL_LIST_TIMEOUT_MS = 8_000;
 function isTrustedExtensionView(): boolean {
     try {
         const extensionUrl = new URL(chrome.runtime.getURL('manifest.json'));
-        return window.location.protocol === extensionUrl.protocol
-            && window.location.hostname === extensionUrl.hostname;
+        // The service worker has no window, but self.location still names the
+        // extension. A content script keeps its page URL and must not qualify.
+        const currentLocation = typeof window !== 'undefined'
+            ? window.location
+            : typeof self !== 'undefined' ? self.location : undefined;
+        if (!currentLocation) return false;
+        return currentLocation.protocol === extensionUrl.protocol
+            && currentLocation.hostname === extensionUrl.hostname;
     } catch (error) {
         logEvent('ui', 'warn', 'ai_summary_origin_check_failed', 'Could not verify the caller is a TraceGuard extension view', {
             error: error instanceof Error ? error.message : String(error),
