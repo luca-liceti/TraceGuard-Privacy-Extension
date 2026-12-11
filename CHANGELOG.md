@@ -2,6 +2,23 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.0.0
+
+**What's new**
+
+- The toolbar popup is now a compact score view for the active site: its score, grade, domain, and weakest detector, with one **Open Dashboard** action. It reads the tab under the popup and never falls back to a cached site while the worker is still checking.
+- Long AI summaries and local policy reports now run in an offscreen document. They finish after the popup or side panel closes, and the popup shows the stored summary and the local policy grade when they are ready.
+- The toolbar shows a **LOCK** badge on every open tab while the vault is locked. Unlocking restores each tab's score.
+- A browser start with a locked vault now shows one notification. The notice appears once per browser start, not on every service-worker wake, so it does not repeat.
+- The lock screen has an **Open dashboard** button beside **Unlock Vault**. It also explains that the vault locks when the browser closes, and that anything recorded while it is locked is lost if the browser closes before you unlock.
+
+**What was fixed**
+
+- Pages TraceGuard cannot read, such as `file:` and `view-source:` pages, now say so instead of asking you to navigate to a website.
+- A tab change after the popup opens no longer leaves the previous site on screen. The popup follows the next active tab.
+- A summary left running by a stopped service worker no longer blocks the retry button.
+- Spanish, French, and German now cover the new popup, lock, and startup text.
+
 ## v1.25.9
 
 **What was fixed**
