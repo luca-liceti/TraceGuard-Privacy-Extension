@@ -193,6 +193,6 @@ export const de: Record<string, string> = {
   "The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.": "Der Tresor wird gesperrt, wenn der Browser geschlossen wird. Entsperren Sie ihn vor dem Schließen, sonst geht die aufgezeichnete Aktivität verloren.",
   "TraceGuard cannot analyze this page. It only reads http and https pages.": "TraceGuard kann diese Seite nicht analysieren. Es liest nur http- und https-Seiten.",
   "TraceGuard is locked": "TraceGuard ist gesperrt",
-  "Unlock TraceGuard to check this tab and save the activity recorded since the browser started.": "Entsperren Sie TraceGuard, um diesen Tab zu prüfen und die seit dem Browserstart aufgezeichnete Aktivität zu speichern.",
+  "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.": "Entsperren Sie TraceGuard, um die seit dem Browserstart aufgezeichnete Aktivität zu speichern. Wenn Sie den Browser vorher schließen, geht sie verloren.",
   "Weakest area": "Schwächster Bereich",
 };

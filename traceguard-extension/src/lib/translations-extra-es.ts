@@ -193,6 +193,6 @@ export const es = [
   "La bóveda se bloquea cuando se cierra el navegador. Desbloquéala antes de cerrar o la actividad registrada se perderá.",
   "TraceGuard no puede analizar esta página. Solo lee páginas http y https.",
   "TraceGuard está bloqueado",
-  "Desbloquea TraceGuard para comprobar esta pestaña y guardar la actividad registrada desde que se inició el navegador.",
+  "Desbloquea TraceGuard para guardar la actividad registrada desde que se inició el navegador. Si cierras el navegador antes, se perderá.",
   "Área más débil",
 ];

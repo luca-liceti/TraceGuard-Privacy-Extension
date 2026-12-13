@@ -9,6 +9,7 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - The toolbar now shows a locked shield icon while the vault is locked, instead of a LOCK text badge.
 - The locked screen no longer shows an Open dashboard button. The dashboard has its own unlock screen.
 - The vault warning is a small footer note on the lock screen, not a large block under the heading.
+- The browser-start reminder now says that closing the browser before an unlock loses the recorded activity. It also asks the system to keep the reminder on screen until dismissed, and it clears after you unlock.
 
 ## v2.0.1
 

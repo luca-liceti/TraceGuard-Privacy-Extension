@@ -193,6 +193,6 @@ export const translationKeys = [
   "The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.",
   "TraceGuard cannot analyze this page. It only reads http and https pages.",
   "TraceGuard is locked",
-  "Unlock TraceGuard to check this tab and save the activity recorded since the browser started.",
+  "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.",
   "Weakest area",
 ] as const;
