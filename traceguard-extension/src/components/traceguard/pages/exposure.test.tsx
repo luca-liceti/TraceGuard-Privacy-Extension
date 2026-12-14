@@ -1,24 +1,27 @@
 /**
  * =============================================================================
- * FOOTPRINT ALLOW CONTROL
+ * FOOTPRINT LEDGER
  * =============================================================================
  *
- * The allow button on Your Footprint is the one control there that lowers
- * safety, so these tests pin the three things that keep it honest:
+ * The page answers two questions: which sites hold personal data, and which of
+ * those sites need a look. These tests pin the parts that make the answer
+ * trustworthy:
  *
- * 1. It writes the same allow list the settings screen edits, so the two cannot
- *    disagree about which sites are trusted.
- * 2. The row shows the state it is in, and a second click takes it back.
- * 3. Removing takes out the entry that actually vouched for the row. An entry
- *    covers its own subdomains, so `patreon.com` covers `www.patreon.com`, and
- *    dropping the bare host would leave the row still allowed.
+ * 1. The same site appears once, with every kind of data it holds.
+ * 2. The review filter and the domain search narrow the ledger, and the empty
+ *    result is the shared EmptyState.
+ * 3. The allow control writes the same allow list the settings screen edits,
+ *    shows its state, and a second click takes it back.
+ * 4. A tracker company expands to the sites it covered, and each site opens
+ *    the details panel.
  * =============================================================================
  */
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
-import ExposurePage from './exposure'
+import { buildExposureReport } from '@/lib/exposure'
+import ExposurePage, { buildSiteSummaries } from './exposure'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -33,6 +36,17 @@ function site(domain: string, overrides: Record<string, unknown> = {}) {
     }
 }
 
+function trackedSite(domain: string, organization: string) {
+    return site(domain, {
+        enrichedDetails: {
+            trackers: {
+                items: [{ organization, category: 'advertising' }],
+                summary: { total: 1, active: 1, blockedByBrowser: 0, byCategory: {} },
+            },
+        },
+    })
+}
+
 async function seed(options: {
     exposure: Record<string, string[]>
     siteCache?: Record<string, unknown>
@@ -41,7 +55,9 @@ async function seed(options: {
     await chrome.storage.local.set({
         crossSiteExposure: options.exposure,
         piiDetections: [],
-        siteCache: options.siteCache ?? {},
+        // The cache is read from its shards, not the legacy blob. The shard
+        // number only picks a bucket, so one shard is enough for the fixture.
+        'siteCache:v1:00': options.siteCache ?? {},
         settings: { whitelist: options.whitelist ?? [] },
     })
 }
@@ -63,6 +79,32 @@ async function storedWhitelist(): Promise<string[]> {
     const { settings } = await chrome.storage.local.get('settings')
     return (settings as { whitelist?: string[] } | undefined)?.whitelist ?? []
 }
+
+describe('buildSiteSummaries', () => {
+    it('merges every data type into one row per site and keeps the strongest warning', () => {
+        const report = buildExposureReport({
+            exposure: {
+                email: ['once.com', 'safe.com'],
+                password: ['once.com'],
+            },
+            siteCache: {
+                'once.com': site('once.com', { visitCount: 1, wss: 30 }) as never,
+                'safe.com': site('safe.com', { visitCount: 12, wss: 92 }) as never,
+            },
+            now: Date.now(),
+        })
+
+        const summaries = buildSiteSummaries(report)
+
+        expect(summaries).toHaveLength(2)
+        const once = summaries.find(summary => summary.domain === 'once.com')!
+        expect(once.fieldTypes.sort()).toEqual(['email', 'password'])
+        expect(once.surprising).toBe(true)
+        expect(once.reasons).toContain('single-visit')
+        // The site that needs a look leads, even though it holds fewer types.
+        expect(summaries[0].domain).toBe('once.com')
+    })
+})
 
 describe('personal-info count label', () => {
     it('says the count covers only the last 100 entries', async () => {
@@ -102,8 +144,59 @@ describe('footprint summary', () => {
         expect(within(types.parentElement as HTMLElement).getByText('2')).toBeInTheDocument()
 
         // No site is in the cache, so all three entries are flagged as forgotten.
-        const review = within(summary).getByText('Entries to review')
+        const review = within(summary).getByText('Sites to review')
         expect(within(review.parentElement as HTMLElement).getByText('3')).toBeInTheDocument()
+    })
+})
+
+describe('site ledger', () => {
+    it('filters by review state and domain search', async () => {
+        await seed({
+            exposure: {
+                email: ['flagged.com'],
+                password: ['flagged.com', 'safe.com'],
+            },
+            siteCache: {
+                'flagged.com': site('flagged.com', { visitCount: 1, wss: 30 }),
+                'safe.com': site('safe.com', { visitCount: 12, wss: 92 }),
+            },
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
+        expect(within(region).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
+
+        fireEvent.click(within(region).getByRole('radio', { name: /Needs review/ }))
+
+        await waitFor(() => {
+            expect(within(region).queryByRole('button', { name: 'View details: safe.com' })).not.toBeInTheDocument()
+        })
+        expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
+
+        fireEvent.change(within(region).getByRole('textbox', { name: 'Search domains' }), {
+            target: { value: 'nothing' },
+        })
+        expect(await within(region).findByText('No matching sites')).toBeInTheDocument()
+    })
+
+    it('expands a tracker company to the sites it covered', async () => {
+        await seed({
+            exposure: {},
+            siteCache: {
+                'a.com': trackedSite('a.com', 'Google LLC'),
+                'b.com': trackedSite('b.com', 'Google LLC'),
+            },
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        expect(within(region).getByText('Google')).toBeInTheDocument()
+
+        fireEvent.click(within(region).getByRole('button', { name: 'Show sites for Google' }))
+
+        expect(within(region).getByRole('button', { name: 'View details: a.com' })).toBeInTheDocument()
+        expect(within(region).getByRole('button', { name: 'View details: b.com' })).toBeInTheDocument()
     })
 })
 
@@ -133,29 +226,35 @@ describe('allow control on Your Footprint', () => {
         expect(await screen.findByRole('button', { name: 'Allow: once.com' })).toHaveAttribute('aria-pressed', 'false')
     })
 
-    it('does not expand the row it sits on', async () => {
-        // The row is itself a button that expands to show what else the site
-        // holds, so the allow control has to stop the click. Otherwise allowing a
-        // site also opens it, which reads as the click having done two things.
+    it('keeps the row and its data in place when the allow control is used', async () => {
+        // The row is a ledger entry, not a control. Allowing a site must not
+        // remove it, hide its data types, or open the details panel.
         await seed({
             exposure: { email: ['once.com'], password: ['once.com'] },
             siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
         })
         renderPage()
 
-        const [allow] = await screen.findAllByRole('button', { name: 'Allow: once.com' })
+        const allow = await screen.findByRole('button', { name: 'Allow: once.com' })
         await waitFor(() => expect(allow).toBeEnabled())
         fireEvent.click(allow)
 
         await waitFor(async () => expect(await storedWhitelist()).toContain('once.com'))
-        expect(screen.queryByText(/This site also holds/)).toBeNull()
+
+        const region = screen.getByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByRole('button', { name: 'View details: once.com' })).toBeInTheDocument()
+        expect(within(region).getByText('email')).toBeInTheDocument()
+        expect(within(region).getByText('password')).toBeInTheDocument()
+        // The success toast also has role dialog, so look for the site sheet by
+        // its title instead of any dialog.
+        expect(screen.queryByRole('dialog', { name: 'once.com' })).not.toBeInTheDocument()
     })
 
-    it('removes the entry that vouches for the row, not only the bare host', async () => {
+    it('removes every entry that vouches for the row, not only the bare host', async () => {
         await seed({
             exposure: { email: ['www.patreon.com'] },
             siteCache: { 'www.patreon.com': site('www.patreon.com') },
-            whitelist: ['patreon.com'],
+            whitelist: ['patreon.com', 'www.patreon.com'],
         })
         renderPage()
 
@@ -163,8 +262,8 @@ describe('allow control on Your Footprint', () => {
         await waitFor(() => expect(allowed).toBeEnabled())
         fireEvent.click(allowed)
 
-        await waitFor(async () => expect(await storedWhitelist()).not.toContain('patreon.com'))
-        // Nothing is left behind that would still exempt the row.
-        expect(await storedWhitelist()).toEqual([])
+        // Both the parent entry and the exact host have to go. Leaving either
+        // one behind would keep the row allowed after the click.
+        await waitFor(async () => expect(await storedWhitelist()).toEqual([]))
     })
 })

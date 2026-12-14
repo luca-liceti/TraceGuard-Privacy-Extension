@@ -2,6 +2,23 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.3.0
+
+**What's new**
+
+- Your Footprint is rebuilt around a site ledger: one row per site with every kind of data it holds, its current safety score, when it was last seen, and an allow control. Search, data-type, and review filters narrow the list.
+- Your Footprint adds a review status donut, a data-type bar chart, and a tracker company table that expands to the sites each company covered.
+- Rankings & Stats is rebuilt around a page-level time range. It shows four current KPIs, findings over time, findings by detector, the lowest-scoring sites, the safety distribution, and average detector scores.
+- The lowest-scoring sites table keeps the weakest area visible under each site on narrow screens, so the reason stays next to the score.
+
+**What was fixed**
+
+- The review count and the review status donut now count the same sites.
+- Removing a site from the allow list removes every entry that covers it, including a parent domain and an exact host, so the row cannot stay allowed after the click.
+- A detector with no data draws an empty bar instead of a full gray bar that looked like a perfect score.
+- Last analyzed uses the analysis date, not the last visit date.
+- Rankings & Stats shows a loading state while the site cache decrypts instead of zeroed KPIs and an empty-state message.
+
 ## v2.2.1
 
 **What was fixed**

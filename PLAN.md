@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T105: 91 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T106: 92 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -672,7 +672,25 @@ Project completion is not "no more ideas". It is this state:
   `rankings-{360,1280}-{light,dark}.png` in `/tmp/tg-ui` on this machine; not
   committed.
 
-After T105, the project is complete in the only sense that matters: it is stable,
+- `[x]` **T106. Redo the two ledger pages around decisions.** Rebuild Your
+  Footprint and Rankings & Stats so every tile answers a question a user can act
+  on: which sites hold data, which need a look, where findings cluster, and
+  which sites score lowest. Keep the Overview's shadcn card, chart, table, and
+  empty-state language. **DONE:** Your Footprint now has one row per site with
+  its data types, current safety, last seen date, and allow control; a review
+  status donut; a data-type bar chart; and a tracker company table that expands
+  to the sites it covered. Rankings & Stats has a page-level time range, four
+  KPIs, a findings-over-time area chart, a findings-by-detector donut, a
+  lowest-scoring sites table with the weakest area visible on mobile, a safety
+  distribution chart, and a detector averages table. The review KPI and donut
+  now count the same sites. Removing a site from the allow list removes every
+  entry that covers it, a detector with no data draws an empty bar, and Last
+  analyzed uses the analysis date rather than the last visit. Focused tests pass
+  34 tests, `npm run build` exits 0, and `npm run lint` reports 0 errors. Runtime
+  shots at 360px and 1280px in light and dark are in `/tmp/traceguard-visual` on
+  this machine; not committed.
+
+After T106, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
 unfinished one.
 
