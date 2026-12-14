@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 756 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T104: 85 DONE, 16 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T104: 87 DONE, 14 PARTIAL, 0 OPEN, 3 N/A.
 
 ## Where the version stands
 
@@ -140,24 +140,27 @@ the product feel finished.
   secondary action. **Shipped in v2.0.1** (pull request #27), then **reversed in
   `1417197` by the user's request**: the lock screen no longer shows that button,
   because the dashboard has its own unlock screen. Do not re-add it.
-- `[PARTIAL]` **T22. Cap the locked buffer.** Apply the same trim policy as the
+- `[x]` **T22. Cap the locked buffer.** Apply the same trim policy as the
   site cache, log every trim, and show "N visits not saved yet" on the lock
-  screen. **PARTIAL:** `bufferSiteData` in `src/lib/storage.ts` trims to
+  screen. **DONE:** `bufferSiteData` in `src/lib/storage.ts` trims to
   `BUFFERED_SITE_MAX` (500) and `BUFFERED_SITE_BYTES` (4 MB), oldest
   `lastAnalyzed` first, and logs `buffered_site_cache_trimmed` at warn.
   `getBufferedVisitCount` feeds the lock-screen line, covered by tests for 3
   visits, 1 visit, 0, and an unreadable buffer, which shows its own line instead
   of hiding the pending activity. The locked write path, including the trim, has
-  handler tests. The new lines still need the visual check at 360px and 1280px in
-  both themes.
-- `[PARTIAL]` **T23. Keep the ledger line in the PII card while locked.** Read
-  buffered exposure, or say that history is unavailable. **PARTIAL:** chose the
+  handler tests. A Chromium check of the dashboard lock screen at 360px and
+  1280px in light and dark, with 3 buffered visits, shows "3 visits not saved
+  yet" under the lock warning, complete and not cut off. The popup and side
+  panel show the same line at 360px in light.
+- `[x]` **T23. Keep the ledger line in the PII card while locked.** Read
+  buffered exposure, or say that history is unavailable. **DONE:** chose the
   honest fallback. `formatPIILedgerNote` returns "History is unavailable while
   the vault is locked. Unlock to see who else holds this." when locked, instead
   of a partial count from the buffer that would read as complete. `piiLedgerNote`
   reads a plaintext ledger on a fresh install, so only a real vault lock shows
-  the fallback. Unit tests cover locked, plaintext, encrypted, and no-ledger.
-  The card still needs the visual check on a real page.
+  the fallback. Unit tests cover locked, plaintext, encrypted, and no-ledger. A
+  Chromium check on a page at 360px and 1280px in light and dark shows the
+  locked note inside the card, with both buttons fitting and no cut-off.
 - `[x]` **T24. Make notification clicks survive the lock.** Store a pending
   target and open it after unlock. **DONE:** a locked click keeps the id in
   `pendingNotificationTarget` (session storage) and opens the lock screen; the
@@ -246,9 +249,11 @@ the product feel finished.
   Accept a capability declaration, or warn without blocking. **PARTIAL:** the tag
   set is a warning hint only. A 0.8B model can run a report and shows that it may
   be less reliable; `site-details.test.tsx` asserts the `START_POLICY_REPORT`
-  call. The Help copy no longer says the small model cannot run one. The visual
-  check is not done: open the side panel at 360px and 1280px in light and dark,
-  with a 0.8B model, and confirm the warning and the report render correctly.
+  call. The Help copy no longer says the small model cannot run one. A Chromium
+  check at 360px and 1280px in light and dark with qwen3.5:0.8b shows the
+  warning and Open model settings fit, with no cut-off. The report render still
+  needs a completed local report: the check page's HTTP policy link was refused
+  by the HTTPS-only capture rule, so that render was not seen.
 - `[x]` **T39. Label capped counts.** Say "up to the last 100 entries" for
   the personal-info count, or build it from `crossSiteExposure`. **DONE:**
   Your Footprint says "Up to the last 100 entries." beside the count, and
