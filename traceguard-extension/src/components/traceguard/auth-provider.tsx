@@ -111,6 +111,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return
     }
     let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     const load = () => {
       getBufferedVisitCount()
         .then((count) => { if (!cancelled) setBufferedVisits(count) })
@@ -120,15 +121,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           })
         })
     }
+    // A burst of navigations in another tab writes the buffer repeatedly. One
+    // read per burst keeps the decrypt cost down and still ends current.
+    const schedule = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(load, 500)
+    }
     load()
-    // A visit recorded in another tab while this screen is open changes the
-    // count, and that buffer write fires this listener here as well.
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>, namespace: string) => {
-      if (namespace === 'session' && changes.bufferedSiteCache) load()
+      if (namespace === 'session' && changes.bufferedSiteCache) schedule()
     }
     chrome.storage.onChanged.addListener(onChanged)
     return () => {
       cancelled = true
+      if (timer) clearTimeout(timer)
       chrome.storage.onChanged.removeListener(onChanged)
     }
   }, [authState])

@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 660 tests with 6 skipped.
+`npm run test:run` passes 662 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -137,10 +137,11 @@ the product feel finished.
 - `[PARTIAL]` **T22. Cap the locked buffer.** Apply the same trim policy as the
   site cache, log every trim, and show "N visits not saved yet" on the lock
   screen. **PARTIAL:** `bufferSiteData` in `src/lib/storage.ts` trims to
-  `BUFFERED_SITE_MAX` (500), oldest `lastAnalyzed` first, and logs
-  `buffered_site_cache_trimmed` at warn. `getBufferedVisitCount` feeds the
-  lock-screen line, covered by tests for 3 visits, 1 visit, and 0. The new line
-  still needs the visual check at 360px and 1280px in both themes.
+  `BUFFERED_SITE_MAX` (500) and `BUFFERED_SITE_BYTES` (4 MB), oldest
+  `lastAnalyzed` first, and logs `buffered_site_cache_trimmed` at warn.
+  `getBufferedVisitCount` feeds the lock-screen line, covered by tests for 3
+  visits, 1 visit, and 0, and the locked write path has a handler test. The new
+  line still needs the visual check at 360px and 1280px in both themes.
 - `[ ]` **T23. Keep the ledger line in the PII card while locked.** Read buffered
   exposure, or say that history is unavailable. **OPEN:** `formatPIILedgerNote`
   in `background/index.ts` returns nothing when there is no ledger context.
@@ -388,8 +389,9 @@ Project completion is not "no more ideas". It is this state:
 - `[ ]` **T99. The roadmap has no unbuilt promise without a date.** Anything
   undated is removed. **OPEN.**
 - `[ ]` **T100. Docs match code.** `ARCHITECTURE.md`, `README.md`, `PRIVACY.md`,
-  `PRIVACY_AND_PERMISSIONS.md`, and the store listing agree. **OPEN:**
-  `PRIVACY_AND_PERMISSIONS.md` does not exist.
+  `PRIVACY_AND_PERMISSIONS.md`, and the store listing agree. **OPEN:** all five
+  files exist, including `traceguard-extension/PRIVACY_AND_PERMISSIONS.md`;
+  their agreement is not checked.
 - `[PARTIAL]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
   test, one accessibility run. **PARTIAL:** audit and unit tests exist.
 - `[ ]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.

@@ -32,6 +32,7 @@ import {
     bufferSiteData,
     getBufferedVisitCount,
     BUFFERED_SITE_MAX,
+    BUFFERED_SITE_BYTES,
 } from './storage';
 import { deriveKeyFromPassword, generateSalt, exportKey, encryptData, decryptData } from './crypto';
 
@@ -61,6 +62,19 @@ describe('locked-vault site buffer', () => {
         expect(map['s2.example']).toBeUndefined();
         expect(map['s3.example']).toBeDefined();
         expect(map[`s${BUFFERED_SITE_MAX + 2}.example`]).toBeDefined();
+    });
+
+    it('trims by bytes when few records are large', () => {
+        const map: Record<string, any> = {};
+        const padding = 'x'.repeat(200_000);
+        for (let index = 0; index < 30; index += 1) {
+            map[`h${index}.example`] = { ...bufferedSite(`h${index}.example`, index), padding };
+        }
+
+        expect(trimBufferedSiteCache(map)).toBeGreaterThan(0);
+        expect(new TextEncoder().encode(JSON.stringify(map)).length).toBeLessThanOrEqual(BUFFERED_SITE_BYTES);
+        expect(map['h29.example']).toBeDefined();
+        expect(map['h0.example']).toBeUndefined();
     });
 
     it('keeps a buffer below the cap unchanged', () => {

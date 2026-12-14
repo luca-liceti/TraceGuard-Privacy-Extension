@@ -10,7 +10,7 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - The locked screen no longer shows an Open dashboard button. The dashboard has its own unlock screen.
 - The vault warning is a small footer note on the lock screen, not a large block under the heading.
 - The browser-start reminder now says that closing the browser before an unlock loses the recorded activity. It also asks the system to keep the reminder on screen until dismissed, and it clears after you unlock.
-- The locked-vault site buffer now stops at 500 sites and drops the oldest analysis first, instead of growing without a limit toward the 10 MB session quota. The lock screen says how many visits are waiting to be saved, so a long locked session shows what is at risk before you close the browser.
+- The locked-vault site buffer now stops at 500 sites or 4 MB of buffered records, whichever comes first, and drops the oldest analysis first. It used to grow without a limit toward the 10 MB session quota. The lock screen says how many visits are waiting to be saved, so a long locked session shows what is at risk before you close the browser.
 
 ## v2.0.1
 

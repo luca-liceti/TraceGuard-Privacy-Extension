@@ -7,6 +7,7 @@ import {
     siteCacheShardKey,
 } from '../lib/site-cache';
 import { handlePageAnalysis } from './index';
+import { readBuffer, getBufferedVisitCount } from '../lib/storage';
 
 const SCORES = {
     reputation: 100,
@@ -93,6 +94,19 @@ describe('handlePageAnalysis site cache writes', () => {
     it('ignores a malformed payload without writing the cache', async () => {
         await handlePageAnalysis({ type: 'PAGE_ANALYSIS_RESULT', url: 'https://alpha.example.com/' }, sender);
 
+        expect(await readSiteCache(key)).toEqual({});
+    });
+});
+
+describe('handlePageAnalysis while the vault is locked', () => {
+    it('buffers the analysis in session storage instead of the shard', async () => {
+        await chrome.storage.session.remove('cryptoKeyHex');
+
+        await handlePageAnalysis(payload('https://locked.example.com/'), sender);
+
+        const buffered = await readBuffer<Record<string, { visitCount?: number }>>('bufferedSiteCache');
+        expect(buffered?.['locked.example.com']).toMatchObject({ visitCount: 1 });
+        expect(await getBufferedVisitCount()).toBe(1);
         expect(await readSiteCache(key)).toEqual({});
     });
 });

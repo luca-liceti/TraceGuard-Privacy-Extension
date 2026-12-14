@@ -104,29 +104,57 @@ export async function writeBuffer(name: string, value: any): Promise<void> {
 }
 
 /**
- * Domains kept in the locked-vault site buffer. The buffer is one encrypted
- * value in chrome.storage.session, which Chrome caps at 10 MB, so it holds far
- * fewer sites than the 5,000-site cache: 500 full site records, enriched
- * details included, stay well under the quota. A long locked session normally
- * visits far fewer domains than that.
+ * Limits for the locked-vault site buffer. The buffer is one encrypted value in
+ * chrome.storage.session, which Chrome caps at 10 MB for the whole session, so
+ * it is bounded twice: at most 500 sites, and at most 4 MB of JSON before
+ * encryption. A worst-case site record with enriched details is about 134 KB,
+ * so the byte limit is the one that protects the quota; the count limit stops
+ * many small records from making the read-modify-write slow. Base64 adds about
+ * a third, so 4 MB of JSON stores at roughly 5.4 MB and leaves room for the
+ * other buffers and the vault key.
  */
 export const BUFFERED_SITE_MAX = 500;
+export const BUFFERED_SITE_BYTES = 4 * 1024 * 1024;
 
 /**
- * Trims the locked-vault site buffer to `BUFFERED_SITE_MAX`, dropping the site
- * analyzed longest ago first, the same order the site cache cap uses. The trim
- * is logged at warn because the dropped entries were never written to disk and
- * cannot be recovered.
+ * Trims the locked-vault site buffer to both limits, dropping the site analyzed
+ * longest ago first, the same order the site cache cap uses. The trim is logged
+ * at warn because the dropped entries were never written to disk and cannot be
+ * recovered.
  */
 export function trimBufferedSiteCache(map: Record<string, SiteRiskData>): number {
     const entries = Object.entries(map);
-    if (entries.length <= BUFFERED_SITE_MAX) return 0;
+    if (entries.length === 0) return 0;
+
+    // Measure each entry as it is written: quoted domain, colon, value, comma.
+    // The sum overestimates the whole object by at most one comma, so a total
+    // under the budget always serializes under the budget.
+    const encoder = new TextEncoder();
+    const encodedSize = (value: unknown) => encoder.encode(JSON.stringify(value) ?? '').length;
+    const sizes = new Map<string, number>();
+    let totalBytes = 2; // the enclosing braces
+    for (const [domain, site] of entries) {
+        const size = encodedSize(domain) + 1 + encodedSize(site) + 1;
+        sizes.set(domain, size);
+        totalBytes += size;
+    }
+
+    const overCount = Math.max(0, entries.length - BUFFERED_SITE_MAX);
+    if (overCount === 0 && totalBytes <= BUFFERED_SITE_BYTES) return 0;
+
     entries.sort(([, a], [, b]) => Number(a.lastAnalyzed ?? 0) - Number(b.lastAnalyzed ?? 0));
-    const removed = entries.length - BUFFERED_SITE_MAX;
-    for (const [domain] of entries.slice(0, removed)) delete map[domain];
-    logEvent('storage', 'warn', 'buffered_site_cache_trimmed', 'Trimmed the locked-vault site buffer to its cap', {
+    let removed = 0;
+    for (const [domain] of entries) {
+        if (removed >= overCount && totalBytes <= BUFFERED_SITE_BYTES) break;
+        delete map[domain];
+        totalBytes -= sizes.get(domain) ?? 0;
+        removed += 1;
+    }
+    if (removed === 0) return 0;
+    logEvent('storage', 'warn', 'buffered_site_cache_trimmed', 'Trimmed the locked-vault site buffer to its limits', {
         removed,
-        remaining: BUFFERED_SITE_MAX,
+        remaining: entries.length - removed,
+        bytes: totalBytes,
     });
     return removed;
 }
