@@ -42,7 +42,7 @@
  * vault is locked.
  */
 
-import { StorageSchema, UserSettings, AppState } from './types';
+import { StorageSchema, UserSettings, AppState, SiteRiskData } from './types';
 import { encryptData, decryptDataStrict, generateAesKey, exportKey, importKey, DECRYPT_FAILED } from './crypto';
 import { captureError, logEvent } from './diagnostics';
 import { MAX_EXPOSURE_DOMAINS_PER_TYPE, trimExposureDomains } from './exposure';
@@ -101,6 +101,59 @@ export async function readBuffer<T = any>(name: string): Promise<T | null> {
 export async function writeBuffer(name: string, value: any): Promise<void> {
     const key = await getBufferKey();
     await chrome.storage.session.set({ [name]: await encryptData(key, value) });
+}
+
+/**
+ * Domains kept in the locked-vault site buffer. The buffer is one encrypted
+ * value in chrome.storage.session, which Chrome caps at 10 MB, so it holds far
+ * fewer sites than the 5,000-site cache: 500 full site records, enriched
+ * details included, stay well under the quota. A long locked session normally
+ * visits far fewer domains than that.
+ */
+export const BUFFERED_SITE_MAX = 500;
+
+/**
+ * Trims the locked-vault site buffer to `BUFFERED_SITE_MAX`, dropping the site
+ * analyzed longest ago first, the same order the site cache cap uses. The trim
+ * is logged at warn because the dropped entries were never written to disk and
+ * cannot be recovered.
+ */
+export function trimBufferedSiteCache(map: Record<string, SiteRiskData>): number {
+    const entries = Object.entries(map);
+    if (entries.length <= BUFFERED_SITE_MAX) return 0;
+    entries.sort(([, a], [, b]) => Number(a.lastAnalyzed ?? 0) - Number(b.lastAnalyzed ?? 0));
+    const removed = entries.length - BUFFERED_SITE_MAX;
+    for (const [domain] of entries.slice(0, removed)) delete map[domain];
+    logEvent('storage', 'warn', 'buffered_site_cache_trimmed', 'Trimmed the locked-vault site buffer to its cap', {
+        removed,
+        remaining: BUFFERED_SITE_MAX,
+    });
+    return removed;
+}
+
+/** Stores one site analysis while the vault is locked, then trims to the cap. */
+export async function bufferSiteData(site: SiteRiskData): Promise<void> {
+    if (!site?.domain) return;
+    const buffered = (await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache')) || {};
+    buffered[site.domain] = site;
+    trimBufferedSiteCache(buffered);
+    await writeBuffer('bufferedSiteCache', buffered);
+}
+
+/**
+ * Visits recorded since the lock that are not in the encrypted store yet. Sums
+ * the per-site counts, because the buffer holds one record per domain with a
+ * cumulative count rather than one record per visit.
+ */
+export async function getBufferedVisitCount(): Promise<number> {
+    const buffered = await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache');
+    if (!buffered) return 0;
+    let visits = 0;
+    for (const site of Object.values(buffered)) {
+        const count = Number(site?.visitCount);
+        if (Number.isFinite(count) && count > 0) visits += count;
+    }
+    return visits;
 }
 
 // =============================================================================

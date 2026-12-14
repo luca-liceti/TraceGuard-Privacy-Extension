@@ -7,7 +7,7 @@
  * handler testable on its own and stops background/index.ts from growing.
  */
 import { z } from 'zod';
-import { storage, readBuffer, writeBuffer } from '../../lib/storage';
+import { storage, readBuffer, bufferSiteData } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
 import { calculateWSS, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
 import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
@@ -252,9 +252,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
             captureError('storage', new Error('siteCache shard could not be written'), 'site_cache_write_failed');
         }
     } else {
-        const buffered = (await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache')) || {};
-        buffered[domain] = siteData;
-        await writeBuffer('bufferedSiteCache', buffered);
+        await bufferSiteData(siteData);
     }
 
     // Step 5: Update the user's privacy state

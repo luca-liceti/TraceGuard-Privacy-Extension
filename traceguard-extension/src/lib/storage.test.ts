@@ -24,7 +24,15 @@ if (typeof crypto === 'undefined' || !crypto.subtle) {
     global.crypto = nodeCrypto.webcrypto;
 }
 
-import { storage, readBuffer } from './storage';
+import {
+    storage,
+    readBuffer,
+    writeBuffer,
+    trimBufferedSiteCache,
+    bufferSiteData,
+    getBufferedVisitCount,
+    BUFFERED_SITE_MAX,
+} from './storage';
 import { deriveKeyFromPassword, generateSalt, exportKey, encryptData, decryptData } from './crypto';
 
 // Helper: create a real AES-GCM CryptoKey for tests that need encryption
@@ -32,6 +40,67 @@ async function makeKey(): Promise<CryptoKey> {
     const salt = generateSalt();
     return deriveKeyFromPassword('test-password-!@#', salt);
 }
+
+// =============================================================================
+// Locked-vault site buffer (T22)
+// =============================================================================
+describe('locked-vault site buffer', () => {
+    function bufferedSite(domain: string, lastAnalyzed: number, visitCount = 1) {
+        return { domain, wss: 50, breakdown: {}, lastAnalyzed, visitCount } as any;
+    }
+
+    it('trims to the cap and drops the oldest analysis first', () => {
+        const map: Record<string, any> = {};
+        for (let index = 0; index < BUFFERED_SITE_MAX + 3; index += 1) {
+            map[`s${index}.example`] = bufferedSite(`s${index}.example`, index);
+        }
+
+        expect(trimBufferedSiteCache(map)).toBe(3);
+        expect(Object.keys(map)).toHaveLength(BUFFERED_SITE_MAX);
+        expect(map['s0.example']).toBeUndefined();
+        expect(map['s2.example']).toBeUndefined();
+        expect(map['s3.example']).toBeDefined();
+        expect(map[`s${BUFFERED_SITE_MAX + 2}.example`]).toBeDefined();
+    });
+
+    it('keeps a buffer below the cap unchanged', () => {
+        const map = {
+            'a.example': bufferedSite('a.example', 1),
+            'b.example': bufferedSite('b.example', 2),
+        };
+
+        expect(trimBufferedSiteCache(map)).toBe(0);
+        expect(Object.keys(map)).toHaveLength(2);
+    });
+
+    it('stores a site while locked and trims in the same write', async () => {
+        const map: Record<string, any> = {};
+        for (let index = 0; index < BUFFERED_SITE_MAX; index += 1) {
+            map[`s${index}.example`] = bufferedSite(`s${index}.example`, index);
+        }
+        await writeBuffer('bufferedSiteCache', map);
+
+        await bufferSiteData(bufferedSite('new.example', BUFFERED_SITE_MAX + 10));
+
+        const buffered = await readBuffer<Record<string, any>>('bufferedSiteCache');
+        expect(Object.keys(buffered ?? {})).toHaveLength(BUFFERED_SITE_MAX);
+        expect(buffered?.['new.example']).toBeDefined();
+        expect(buffered?.['s0.example']).toBeUndefined();
+    });
+
+    it('counts the visits waiting to be saved', async () => {
+        await writeBuffer('bufferedSiteCache', {
+            'a.example': bufferedSite('a.example', 1, 2),
+            'b.example': bufferedSite('b.example', 2, 3),
+        });
+
+        await expect(getBufferedVisitCount()).resolves.toBe(5);
+    });
+
+    it('reports zero when nothing is buffered', async () => {
+        await expect(getBufferedVisitCount()).resolves.toBe(0);
+    });
+});
 
 // =============================================================================
 // Settings

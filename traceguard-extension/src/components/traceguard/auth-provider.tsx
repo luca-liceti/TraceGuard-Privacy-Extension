@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { deriveKeyFromPassword, generateSalt, exportKey, verifySaltUniqueness } from "@/lib/crypto"
 import { verifyVaultPassword } from "@/lib/vault-password"
-import { storage } from "@/lib/storage"
-import { captureError } from "@/lib/diagnostics"
+import { storage, getBufferedVisitCount } from "@/lib/storage"
+import { captureError, logEvent } from "@/lib/diagnostics"
 import { LoadingScreen } from "@/components/traceguard/loading-screen"
 import { PendingLabel } from "@/components/ui/pending"
 
@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
   const [backoffSeconds, setBackoffSeconds] = useState(0)
+  const [bufferedVisits, setBufferedVisits] = useState(0)
   const failedAttemptsRef = useRef(0)
 
   const checkAuth = async () => {
@@ -101,7 +102,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-
+  // The lock screen says what is waiting to be saved. The count is read here,
+  // not in the worker, because this component renders in the dashboard, the
+  // side panel and the popup, and all three can read session storage.
+  useEffect(() => {
+    if (authState !== "locked") {
+      setBufferedVisits(0)
+      return
+    }
+    let cancelled = false
+    const load = () => {
+      getBufferedVisitCount()
+        .then((count) => { if (!cancelled) setBufferedVisits(count) })
+        .catch((readError) => {
+          logEvent('ui', 'warn', 'buffered_visits_unreadable', 'Could not count the visits waiting in the locked buffer', {
+            error: String(readError),
+          })
+        })
+    }
+    load()
+    // A visit recorded in another tab while this screen is open changes the
+    // count, and that buffer write fires this listener here as well.
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, namespace: string) => {
+      if (namespace === 'session' && changes.bufferedSiteCache) load()
+    }
+    chrome.storage.onChanged.addListener(onChanged)
+    return () => {
+      cancelled = true
+      chrome.storage.onChanged.removeListener(onChanged)
+    }
+  }, [authState])
 
   const setup = async (pwd: string, name: string) => {
     setLoading(true)
@@ -420,6 +450,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>{vaultLockWarning}</span>
             </p>
+            {bufferedVisits > 0 && (
+              <p className="mt-2 text-center text-[11px] leading-4 text-muted-foreground">
+                {bufferedVisits === 1
+                  ? t("1 visit not saved yet")
+                  : t("{{count}} visits not saved yet", { count: bufferedVisits })}
+              </p>
+            )}
             <div className="mt-4 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">
               {t("Forgot password?")}{" "}
               <AlertDialog>

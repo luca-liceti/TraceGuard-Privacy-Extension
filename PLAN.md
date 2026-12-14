@@ -8,8 +8,7 @@ there is lost.
 `ROADMAP.md` says what the product builds next. This file says what is being
 worked on now, in order, and what is already done.
 
-Last updated: December 14, 2026. The checks below ran at commit `72ea6c2` on
-branch `fix/lock-screen-polish`.
+Last updated: December 14, 2026.
 
 The P0 list and most of P1 to P4 were lost from this file when the conversation
 was shortened. They are restored here from the user's copy, with the status of
@@ -25,9 +24,9 @@ each task checked against the code on the date above.
 - **UNKNOWN**: it needs a check outside this repository, such as the Chrome Web
   Store dashboard.
 
-Checks at the commit above: `npm audit --omit=dev --audit-level=high` exits 0,
-`npm run build` (which runs the typecheck) exits 0, and `npm run test:run` passes
-652 tests with 6 skipped.
+Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
+(which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
+`npm run test:run` passes 660 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -135,10 +134,13 @@ the product feel finished.
   secondary action. **Shipped in v2.0.1** (pull request #27), then **reversed in
   `1417197` by the user's request**: the lock screen no longer shows that button,
   because the dashboard has its own unlock screen. Do not re-add it.
-- `[ ]` **T22. Cap the locked buffer.** Apply the same trim policy as the site
-  cache, log every trim, and show "N visits not saved yet" on the lock screen.
-  **OPEN:** `writeBuffer('bufferedSiteCache')` in
-  `background/handlers/page-analysis.ts` has no cap.
+- `[PARTIAL]` **T22. Cap the locked buffer.** Apply the same trim policy as the
+  site cache, log every trim, and show "N visits not saved yet" on the lock
+  screen. **PARTIAL:** `bufferSiteData` in `src/lib/storage.ts` trims to
+  `BUFFERED_SITE_MAX` (500), oldest `lastAnalyzed` first, and logs
+  `buffered_site_cache_trimmed` at warn. `getBufferedVisitCount` feeds the
+  lock-screen line, covered by tests for 3 visits, 1 visit, and 0. The new line
+  still needs the visual check at 360px and 1280px in both themes.
 - `[ ]` **T23. Keep the ledger line in the PII card while locked.** Read buffered
   exposure, or say that history is unavailable. **OPEN:** `formatPIILedgerNote`
   in `background/index.ts` returns nothing when there is no ledger context.
