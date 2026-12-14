@@ -49,6 +49,10 @@
 - CI (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main` and `dev`, so a change is tested on either branch. A pull request into `main` still needs a green run before merge.
 - Full reasoning: record [0009](adr/0009-dev-branch-workflow.md).
 
+## Dev server
+
+- `public/theme-boot.js` is referenced only by an HTML `<script src>`. CRXJS dev rewrites every page script into a module import, and Vite refuses to import a public file, so `vite.config.ts` serves that one request from the public folder. Never import the file from source: the production CSP needs a classic external script before the bundle.
+
 ## Commits
 
 - Commit every change. Do not leave work uncommitted across turns: once a change is done and its typecheck, tests, and build pass, commit it before starting the next thing. You have standing permission to commit without asking each time; commit as the last step of the change, not as a separate request.

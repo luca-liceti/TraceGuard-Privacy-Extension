@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 767 tests with 6 skipped. `npx playwright test` passes
+`npm run test:run` passes 769 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
 Status counts across T1 to T105: 91 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
@@ -491,7 +491,9 @@ the product feel finished.
   the dark page reads class `dark`, `#252525` and "Loading TraceGuard"; the light
   page reads white and the same loading text. The first animation frame of the
   unblocked page has the same class and background. The light and dark images
-  differ by md5. Images: `t74c-first-{360,1280}-{light,dark}.png` in the draft
+  differ by md5. The dev server also serves this public file to CRXJS's module
+  loader, so `npm run dev` no longer shows a Vite error for it. Images:
+  `t74c-first-{360,1280}-{light,dark}.png` in the draft
   screenshot release linked above and `/tmp/tg-shots2` on this machine; not
   committed.
 - `[x]` **T75. Add an accessibility check to CI.** **DONE:**
