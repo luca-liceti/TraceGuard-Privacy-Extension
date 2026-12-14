@@ -1,40 +1,421 @@
 # Working plan
 
-This file is the task list for the current batch of work. Read it before you
-start a turn, and update a task's line in the same commit as the work it
-describes. The chat is not the record: a long conversation gets shortened, and a
-plan that lives only there is lost.
+This file is the task list for the current work. Read it before you start a turn,
+and update a task's line in the same commit as the work it describes. The chat is
+not the record: a long conversation gets shortened, and a plan that lives only
+there is lost.
 
 `ROADMAP.md` says what the product builds next. This file says what is being
-worked on now, in order.
+worked on now, in order, and what is already done.
 
-Last updated: December 14, 2026.
+Last updated: December 14, 2026, at commit `72ea6c2` on branch
+`fix/lock-screen-polish`.
 
-## P1: shipped in v2.0.1
+The P0 list and most of P1 to P4 were lost from this file when the conversation
+was shortened. They are restored here from the user's copy, with the status of
+each task checked against the code on the date above.
 
-| Task | Change | Pull request |
-| --- | --- | --- |
-| T15 | Name pages TraceGuard cannot analyze | #24 |
-| T16 | Give the popup a focused score view | #29 |
-| T17 | Run long AI jobs in the background | #30 |
-| T18 | Show the vault lock state on the toolbar | #25 |
-| T19 | Notify once at browser start when the vault is locked | #28 |
-| T20 | State the cost of the vault lock | #26 |
-| T21 | Open the dashboard from the lock screen | #27 |
+## Status key
 
-The v2.0.1 changelog entry lists the user-facing change for each one.
+- **DONE**: the code or a shipped release does what the task asks. The note names
+  the release, file, or test.
+- **OPEN**: not done.
+- **PARTIAL**: part of it exists. The note says which part.
+- **N/A**: the premise changed or the user reversed the request. The note says why.
+- **UNKNOWN**: it needs a check outside this repository, such as the Chrome Web
+  Store dashboard.
 
-## Done after P1, unreleased in 2.0.2
+Checks at the commit above: `npm audit --omit=dev --audit-level=high` exits 0,
+`npm run build` (which runs the typecheck) exits 0, and `npm run test:run` passes
+652 tests with 6 skipped.
 
-- Lock-screen polish in commit `1417197`: a lock icon on the toolbar, no
-  **Open dashboard** button on the lock screen, and a two-line footer warning.
-- Browser-start unlock reminder in commit `ea078a0`: one notice per browser
-  start, kept on screen until dismissed, cleared after an unlock, and written in
-  the saved language.
+## Where the version stands
 
-## Missing: the rest of P2 and P3
+- `traceguard-extension/package.json` is at 2.0.2. The newest git tag is
+  `v2.0.1`. The top `CHANGELOG.md` section is v2.0.2.
+- So v2.0.2 is written, tested, and committed, but it is not tagged and not on
+  the store. This is the same drift T9 exists to stop.
+- The branch has three untracked files that are not part of this plan:
+  `screenshot-digest-section.png`, `traceguard-extension/src/components/traceguard/empty-state.tsx`,
+  and `traceguard-extension/src/components/traceguard/page-header.tsx`.
 
-The P2 and P3 task list is not written down here yet. It existed only in the
-chat, and the conversation was shortened before it was copied into the
-repository. Restore the task IDs and their text from the user's copy, then work
-them in order.
+## P0: ship the current build
+
+These block every user-visible improvement.
+
+### T1 to T9
+
+- `[x]` **T1. Fix the release audit.** Get `react-router-dom` to 7.18.5 or later
+  and `dompurify` to 3.5.0 or later. Done when
+  `npm audit --omit=dev --audit-level=high` exits 0.
+  **DONE:** router is 7.18.7, `dompurify` is absent from the manifest and the lock
+  file, and the audit exits 0 with "found 0 vulnerabilities".
+- `[N/A]` **T2. Delete dead code.** Remove `src/lib/sanitize.ts` and the
+  `dompurify` dependency if nothing imports it.
+  **N/A for the file, DONE for the dependency:** the dependency is gone.
+  `src/lib/sanitize.ts` is live code: it holds `sanitizeURL`, which
+  `src/components/traceguard/site-details-panel.tsx` imports and
+  `src/lib/sanitize.test.ts` tests. Do not delete it.
+- `[x]` **T3. Run the checks.** `npm run typecheck`, `npm run test:run`,
+  `npm run build`. Done when all three pass. **DONE:** all three exit 0 at
+  `72ea6c2`.
+- `[x]` **T4. Refresh bundled data.** Run `npm run data:refresh` and commit it
+  alone as `chore: refresh bundled feeds`. **DONE:** the blocklist refresh landed
+  in `38ecbe3` and the ratings refresh in `f735fa9`, and both scheduled refresh
+  workflows now keep them current.
+- `[ ]` **T5. Check the live store version.** Open the Chrome Web Store
+  dashboard and compare it to `package.json`, which is 2.0.2. Done when you know
+  the live version number. **UNKNOWN:** not recorded in the repository. Only the
+  store dashboard can answer it.
+- `[x]` **T6. Write the changelog entry.** One new top section in
+  `CHANGELOG.md`, naming the user-facing effect of this build. **DONE:** the
+  v2.0.2 section exists and describes the lock icon, the removed button, the
+  footer warning, and the browser-start reminder.
+- `[ ]` **T7. Tag and release.** Tag `main` and push the tag. Done when the
+  Release workflow is green and the store upload step runs or is skipped for a
+  known reason. **OPEN for 2.0.2:** `v2.0.1` shipped this way; 2.0.2 has no tag.
+- `[ ]` **T8. Verify the release.** Install from the store, not from `dist`, and
+  open the popup on a normal page. Done when the store version matches the tag
+  and the popup shows a score. **UNKNOWN:** not recorded.
+- `[ ]` **T9. Fix the release process.** Every merged fix that ships gets its own
+  tag within one week. Done when `CHANGELOG.md` and `git tag` have the same
+  newest version. **OPEN:** `CHANGELOG.md` says 2.0.2 and the newest tag says
+  v2.0.1. This is the drift the rule forbids.
+
+## P1: v2.0, the trust release
+
+One pull request per item. Each item gets a test. This is the release that makes
+the product feel finished.
+
+### Detection and popup (T10 to T17)
+
+- `[x]` **T10. Sync the active site on open.** Add a `SYNC_ACTIVE_SITE` message,
+  send it from the popup and side panel on mount, and run `syncActiveTabSiteData`
+  in the worker. Done when a restored tab shows its domain without a tab switch.
+  **DONE in v1.25.9:** the popup and panel re-read the active tab when they open.
+- `[x]` **T11. Sync after unlock.** Run the same reconcile after
+  `flushBufferedTelemetry` finishes in `UNLOCK_VAULT`. **DONE in v1.25.9:**
+  unlocking refreshes the site shown in the panel.
+- `[x]` **T12. Track window changes.** Add `chrome.windows.onFocusChanged` in the
+  worker. Done when switching Chrome windows updates the panel. **DONE in
+  v1.25.9.**
+- `[x]` **T13. Add a loading state.** `useCurrentSite` says "loading", not "no
+  website", and uses the slim `state.currentSite` for the first paint. Done when
+  a valid cached page never flashes "Navigate to a website". **DONE in v1.25.9.**
+- `[x]` **T14. Guard stale data.** Return a site only when `site.domain === domain`,
+  reset on a domain change, and show read errors. Done when switching tabs never
+  shows the previous site's details. **DONE in v1.25.9.**
+- `[x]` **T15. Handle every restricted scheme.** Cover `file://`,
+  `view-source:`, `chrome-search://`, and `devtools://`, with a separate "cannot
+  analyze this page" message. **DONE in v2.0.1** (pull request #24).
+- `[x]` **T16. Give the popup its own layout.** Stop importing
+  `../sidepanel/App` in `src/popup/main.tsx`. Done when the popup fits 360px and
+  has one clear action. **DONE in v2.0.1** (pull request #29).
+- `[x]` **T17. Move long AI jobs off the popup.** Run summaries and policy
+  reports in the worker or an offscreen document, and show the stored result in
+  the popup. Done when closing the popup does not cancel a running job. **DONE in
+  v2.0.1** (pull request #30).
+
+### Vault and the "I forgot" loop (T18 to T25)
+
+- `[x]` **T18. Show the locked state on the toolbar.** Set
+  `chrome.action.setTitle` and a locked badge color, updated on lock, unlock, and
+  startup. Done when a locked extension never shows a score badge without a lock
+  cue. **DONE in v2.0.1** (pull request #25). **v2.0.2** replaced the LOCK text
+  badge with a locked shield icon.
+- `[x]` **T19. Add one startup notice.** On `onStartup`, when a vault exists and
+  no key is present, show one notification, at most once per browser start.
+  **DONE in v2.0.1** (pull request #28), corrected in `ea078a0` so the notice
+  stays on screen until dismissed.
+- `[x]` **T20. Disclose the lock cost.** One line in setup and one on the lock
+  screen: the vault locks when the browser closes, and unsaved activity is lost.
+  **DONE in v2.0.1** (pull request #26), now a two-line footer note in v2.0.2.
+- `[N/A]` **T21. Add "Open dashboard" to the lock screen**, beside Unlock as a
+  secondary action. **Shipped in v2.0.1** (pull request #27), then **reversed in
+  `1417197` by the user's request**: the lock screen no longer shows that button,
+  because the dashboard has its own unlock screen. Do not re-add it.
+- `[ ]` **T22. Cap the locked buffer.** Apply the same trim policy as the site
+  cache, log every trim, and show "N visits not saved yet" on the lock screen.
+  **OPEN:** `writeBuffer('bufferedSiteCache')` in
+  `background/handlers/page-analysis.ts` has no cap.
+- `[ ]` **T23. Keep the ledger line in the PII card while locked.** Read buffered
+  exposure, or say that history is unavailable. **OPEN:** `formatPIILedgerNote`
+  in `background/index.ts` returns nothing when there is no ledger context.
+- `[ ]` **T24. Make notification clicks survive the lock.** Store a pending
+  target and open it after unlock. **OPEN:** no pending-target storage exists.
+- `[ ]` **T25. Measure the buffer quota.** Confirm a long locked session does not
+  hit the 10 MB session limit silently. **OPEN:** no measurement or test.
+
+### The PII warning (T26 to T29)
+
+- `[ ]` **T26. Stop the page from hiding the PII card.** Put the card in a
+  top-layer `dialog.showModal()` inside the closed shadow root, and restore the
+  host's display with a `MutationObserver`. **OPEN:** `src/content/pii-confirm.ts`
+  has the closed shadow root only.
+- `[ ]` **T27. Apply the same fix to the toast.** `src/content/toast.ts` has the
+  same weakness. **OPEN.**
+- `[ ]` **T28. Add a fallback for critical warnings.** If the page removes the
+  host, use a system notification or the side panel. **OPEN.**
+- `[ ]` **T29. Add a hostile-page test.** A test page hides the host with CSS and
+  removes it, and the warning must still reach the user. Done when the test fails
+  on today's code and passes after the fix. **OPEN.**
+
+### Summaries (T30 to T41)
+
+- `[x]` **T30. Remove the policy sentinel from facts.** Do not emit policy 50 or
+  100 in `src/lib/ai/facts.ts`. Emit "not rated by ToS;DR, excluded from the
+  score", or omit it. **DONE:** facts carry the grade only.
+- `[ ]` **T31. Fix the Overview bands.** Count unrated sites separately, not as
+  "below 60". **OPEN:** `detectorBands` in `src/lib/ai/facts.ts` counts every
+  score below 60 as a concern.
+- `[ ]` **T32. Rewrite the prompt.** Three sentences: the headline finding, the
+  evidence, and one thing the user can check. Cut the generic implication
+  sentence. **OPEN:** `buildSummaryPrompt` in `src/lib/ai/ollama.ts` asks for
+  four or five sentences and keeps the implications sentence.
+- `[ ]` **T33. Trim the Overview input.** About eight ranked facts: three
+  headline numbers, two worst sites, one positive, one pattern. **OPEN:**
+  `buildLogSummaryRequest` sends about 24 facts.
+- `[ ]` **T34. Use a fresh timeout per attempt.** Create a new `AbortController`
+  for each try. **OPEN:** one controller in `ollama.ts` is shared by the retry
+  loop.
+- `[x]` **T35. Preflight the model.** Check `/api/ps` or `/api/tags` before the
+  request, and map each failure to a plain message. **DONE:** both checks exist
+  in `ollama.ts` and `ollama.test.ts` covers them.
+- `[PARTIAL]` **T36. Widen the fact guard.** Allow common nouns and the detector
+  vocabulary, and keep the number, domain, and named-entity checks strict.
+  **PARTIAL:** `COMMON_SENTENCE_WORDS` has 38 words plus fact words; there is no
+  general common-noun or detector list.
+- `[x]` **T37. Store the last summary.** Add its age and a facts hash, show it
+  until the facts change, and add Refresh. **DONE:** `summary-store.ts` keeps
+  `factsKey` and `generatedAt`, and the summary card has **Refresh summary**.
+- `[ ]` **T38. Fix `isPolicyCapableModel`.** Stop hard-coding three tags. Accept
+  a capability declaration, or warn without blocking. **OPEN:**
+  `POLICY_CAPABLE_MODELS` in `src/lib/ai/hardware.ts` is a set of three tags.
+- `[ ]` **T39. Label capped counts.** Say "up to the last 100 entries" for the
+  personal-info count, or build it from `crossSiteExposure`. **OPEN.**
+- `[ ]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail behind a
+  Help link. **OPEN:** `PolicyReportError` strings are plain English and shown
+  raw.
+- `[ ]` **T41. Run the quality test.** 30 summaries, at most 3 discarded, at most
+  3 that add nothing new, all under 60 words. Done when the numbers are recorded
+  in the pull request. **OPEN:** no such test.
+
+### Policy report (T42 to T55)
+
+- `[ ]` **T42. Rebuild the calibration harness.** Use the shipped `POLICY_CASES`
+  pipeline and ToS;DR-graded samples. Record per-grade agreement, blocker recall,
+  and the rate of A/B on D/E sites. Set a pass threshold. Done when a committed
+  result exists and Gate B is closed or the feature is marked failed. **OPEN:**
+  `ROADMAP.md` still calls Gate B unanswered.
+- `[ ]` **T43. Re-key the cache.** Use policy URL, normalized content hash,
+  model, and prompt version. **OPEN:** the key is the domain only.
+- `[ ]` **T44. Encrypt the cache.** Store it with the vault key, or move the
+  domain inside an encrypted report. **OPEN:** it is plaintext in
+  `chrome.storage.local`.
+- `[ ]` **T45. Include the cache in user data.** Add it to export, to Clear
+  Activity Logs, and to the `ARCHITECTURE.md` storage table. **OPEN:**
+  `IMPORTABLE_VAULT_KEYS` in `export.ts` lacks `localPolicyReports`.
+- `[ ]` **T46. Reuse reports across sites.** One report per content hash, with
+  several domains pointing at it. **OPEN.**
+- `[ ]` **T47. Refetch at the TTL and compare hashes.** Re-run the model only
+  when the content changed. **OPEN:** expiry deletes the report.
+- `[ ]` **T48. Show the limits.** Age, policy URL, "read X of Y sentences",
+  computed score, case weights, model, and prompt version. **OPEN:** the result
+  holds only model, prompt version, and generation time.
+- `[ ]` **T49. Remove the free-text summary.** It is unvalidated and never
+  shown. **OPEN.**
+- `[ ]` **T50. Fix the case cap.** Remove `MAX_POINTS = 10`, or show which cases
+  were cut and why the score changed. **OPEN:** `policy-report.ts` applies the
+  cap.
+- `[ ]` **T51. Show evidence in the open.** Replace the title tooltip with
+  expandable quotes and a link to the policy. **OPEN:** the row still sets
+  `title={point.quote}`.
+- `[x]` **T52. Retry after failure.** Clear `attemptedDomains` when a report
+  fails. **DONE:** **Try again** clears it in `site-details.tsx`.
+- `[ ]` **T53. Fix the silent catches.** Use `logEvent` in
+  `policy-report-cache.ts` instead of empty catch blocks. **OPEN:** the catches
+  hold a comment only.
+- `[ ]` **T54. Review the grade presentation.** Do not show a report letter next
+  to a detector that still scores 50 unrated without saying it is separate.
+  **OPEN.**
+- `[x]` **T55. Decide the score link.** Keep the report display only until
+  calibration passes. **DONE:** no scoring module reads the report cache, and the
+  copy states it never changes the score.
+
+### Security (T56 to T65)
+
+- `[ ]` **T56. Bind analysis to the sender.** `PAGE_ANALYSIS_RESULT` must use
+  `sender.url` or `sender.tab.url`, not `message.url`. **OPEN:**
+  `handlePageAnalysis` uses `message.url`, and its test still writes with an
+  empty sender.
+- `[PARTIAL]` **T57. Restrict privileged messages.** Reject allowlist, unlock,
+  settings, and PII confirm messages that come from a content-script tab.
+  **PARTIAL:** only the two AI job messages reject `_sender.tab`.
+- `[ ]` **T58. Validate payloads.** Scores must be 0 to 100, and
+  `detectionDetails` must match the expected shape. **OPEN:** it is
+  `z.record(z.string(), z.any())`.
+- `[PARTIAL]` **T59. Share one private-host check.** Use it in `fetchPage` and
+  `openTab`, and cover 169.254.0.0/16, IPv6 ULA, link-local, 0.0.0.0, CGNAT,
+  non-http(s) URLs, and URLs with credentials. **PARTIAL:** `isPrivateHost` covers
+  loopback, link-local, ULA, and 0.0.0.0; `openTab` checks nothing; CGNAT and
+  credentials are missing.
+- `[ ]` **T60. Stop opening page-supplied links in a normal tab.** Remove the
+  rendered-tab fallback, or open such links without cookies. **OPEN:** the
+  fallback creates a normal tab.
+- `[PARTIAL]` **T61. Validate imports.** Check each `siteCache` and `tosdr_cache`
+  entry, strip `policy.source` and `grade`, cap counts, and make plaintext import
+  an explicit, confirmed choice. **PARTIAL:** only the shard maps are checked.
+- `[ ]` **T62. Use strict decryption on export.** Abort with a clear error
+  instead of writing `{}` or `[]`. **OPEN:** `export.ts` writes the empty value.
+- `[ ]` **T63. Try removing the tabs permission.** Check every `chrome.tabs`
+  call first, test in Chrome and one other Chromium browser. Done when the
+  install warning no longer asks to read browsing history, or you document why it
+  must stay. **OPEN:** `tabs` is still in the manifest.
+- `[ ]` **T64. Narrow `connect-src`.** Keep arbitrary HTTPS for policy pages and
+  limit `http:`. **OPEN:** it allows `http://localhost:11434 http: https:`.
+- `[ ]` **T65. Fix the typing claim.** Do not read `target.value.length`. Fire on
+  the first input event, or reword the claim. **OPEN:** `pii-detector.ts` still
+  reads it.
+
+### UI and accessibility (T66 to T75)
+
+- `[PARTIAL]` **T66. Add text color tokens.** Success, warning, alert, and
+  destructive need darker text variants, and `--ring` needs to be darker. Target
+  4.5:1 for normal text and 3:1 for large text and focus rings. **PARTIAL:** the
+  base tokens exist in `globals.css`; there are no text variants and no measured
+  contrast.
+- `[ ]` **T67. Name every icon button.** Bell, lock, search, time range, dialog
+  close. Route them through `t()`. **OPEN:** the bell trigger has no accessible
+  name.
+- `[ ]` **T68. Confirm destructive actions.** Delete log and Clear notifications
+  need an `AlertDialog` or an undo toast. **OPEN.**
+- `[ ]` **T69. Fix the per-notification delete.** Add `focus-visible:opacity-100`
+  and an `aria-label`, and remove the nested button. **OPEN:** it is hover only,
+  and a `Button` sits inside a `DropdownMenuItem`.
+- `[ ]` **T70. Announce form errors.** Add `role="alert"`, `aria-invalid`, and
+  `aria-describedby` on setup and unlock. **OPEN.**
+- `[PARTIAL]` **T71. Fix table semantics.** Keep rows as rows, and add an expand
+  button with `aria-expanded` and `aria-controls`. **PARTIAL:** `aria-expanded`
+  exists in `data-table.tsx`; `aria-controls` does not.
+- `[ ]` **T72. Raise metadata text.** Move 10px labels to 11px or 12px.
+  **OPEN:** 21 `text-[10px]` classes remain.
+- `[ ]` **T73. Label the score bar.** Add `aria-label` and `aria-valuetext`.
+  **OPEN.**
+- `[PARTIAL]` **T74. Fix the loader.** Read the saved theme before paint, and
+  respect `prefers-reduced-motion`. **PARTIAL:** the reduced-motion block exists;
+  the theme is applied after mount.
+- `[ ]` **T75. Add an accessibility check to CI.** One axe run over five routes
+  and two panels. **OPEN:** `ci.yml` has no axe step.
+
+### Support and docs (T76 to T83)
+
+- `[ ]` **T76. Wire the diagnostics copy.** Add one icon-only copy button to
+  Settings > About. **OPEN, and it needs a decision first:** `.agents/AGENTS.md`
+  says About deliberately has no copy or clear control, because Diagnostics is
+  one toggle. Settle the rule, then build it.
+- `[ ]` **T77. Add an issue template.** One bug form with the diagnostics report
+  field. **OPEN:** there is no `.github/ISSUE_TEMPLATE`.
+- `[ ]` **T78. Update `ARCHITECTURE.md`.** Five routes, not three; add
+  `localPolicyReports` to the storage table; correct the AI section. **OPEN:** it
+  lists three routes.
+- `[ ]` **T79. Update `ROADMAP.md`.** Mark shipped work as shipped, remove the
+  promises being cut, and record the A1 re-measure. **OPEN.**
+- `[PARTIAL]` **T80. Update `README.md`.** Match the real feature set and the
+  real limits. **PARTIAL:** it names the local policy report and the
+  cookie-bearing tab fallback; the limits are not all checked.
+- `[ ]` **T81. Track compliance files.** Move the store questionnaire and listing
+  copy out of the ignored `docs/`, or unignore that path. **OPEN:** `.gitignore`
+  ignores `docs/`.
+- `[ ]` **T82. Add three onboarding lines.** What it scores, what it never sees,
+  when it locks. **OPEN.**
+- `[ ]` **T83. Audit every empty state.** Ledger empty, no site, restricted page,
+  locked vault, analysis failed. **OPEN.**
+
+## P2: cut and decide (do during P1, before v2.0 is tagged)
+
+- `[ ]` **T84. Drop the bundled WebGPU model.** Remove it from `ROADMAP.md` and
+  supersede ADR 0016 with the reason: 437 MB, not built, and a 0.8B model is
+  weaker than the Ollama model that already exists. **OPEN:** `ROADMAP.md` still
+  plans it and ADR 0016 stands.
+- `[ ]` **T85. Cut the query box.** Record that the two user questions are
+  answerable with filters over `visitCount` and `crossSiteExposure`. **OPEN:**
+  the query-box gate is still open in `ROADMAP.md`.
+- `[ ]` **T86. Cut or scope the lifetime counters.** Remove "Trackers Detected"
+  and "Fingerprinting Attempts", or make them "last 30 days" with an action.
+  **OPEN:** `section-cards.tsx` still shows both.
+- `[ ]` **T87. Re-measure the ledger.** Export a fresh record, run
+  `buildExposureReport`, and write the holder count and any new finding in
+  `ROADMAP.md`. **OPEN.**
+- `[ ]` **T88. Freeze feature work.** No new detector, page, language, or model
+  until v2.0 is tagged. **OPEN:** no freeze note in the repository.
+
+## P3: prove it works (v2.0 exit)
+
+- `[ ]` **T89. Cold-open test.** 20 of 20 popup opens show the right domain and
+  score. **OPEN:** not recorded.
+- `[ ]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
+  labels in popup, panel, and dashboard. **OPEN:** not recorded.
+- `[ ]` **T91. Add one Playwright smoke test.** Load the extension, open a page,
+  open the popup, assert the domain and score. Repeat 20 times. **OPEN:** there is
+  no Playwright test.
+- `[PARTIAL]` **T92. Locked-state test.** After a browser restart, the lock is
+  visible without opening the extension. **PARTIAL:** the locked toolbar exists
+  since v2.0.1, but the restart check is not recorded.
+- `[ ]` **T93. Warning test.** A hostile page cannot hide the PII card. **OPEN:**
+  depends on T26 and T29.
+- `[ ]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
+  the P1 targets. **OPEN:** depends on T41 and T42.
+- `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
+  production audit all pass. **PARTIAL:** audit, typecheck, unit tests, and build
+  pass; there is no E2E and no axe run.
+- `[ ]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
+  build. **OPEN for 2.0.2 and later:** the v2.0.0 tag exists, but the store has
+  not verified since.
+- `[ ]` **T97. Review the store listing.** New screenshots, updated description,
+  and privacy answers that match `PRIVACY.md`. **OPEN.**
+
+## P4: completion and maintenance
+
+Project completion is not "no more ideas". It is this state:
+
+- `[ ]` **T98. Every written gate is closed or deleted.** A1 re-measure, Gate A2,
+  Gate A3, Gate B. No open gate older than one release. **OPEN.**
+- `[ ]` **T99. The roadmap has no unbuilt promise without a date.** Anything
+  undated is removed. **OPEN.**
+- `[ ]` **T100. Docs match code.** `ARCHITECTURE.md`, `README.md`, `PRIVACY.md`,
+  `PRIVACY_AND_PERMISSIONS.md`, and the store listing agree. **OPEN:**
+  `PRIVACY_AND_PERMISSIONS.md` does not exist.
+- `[PARTIAL]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
+  test, one accessibility run. **PARTIAL:** audit and unit tests exist.
+- `[ ]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
+  **OPEN.**
+- `[ ]` **T103. Set a release cadence.** One patch release per month if there is a
+  fix, and one data refresh per week, automated. **PARTIAL:** the refresh
+  workflows exist; the patch cadence is not written down.
+- `[ ]` **T104. New work needs evidence.** A feature enters the roadmap only with
+  a named behaviour, a gate, and a kill criterion. **OPEN.**
+
+After T104, the project is complete in the only sense that matters: it is stable,
+honest, documented, and maintained. New features are a new project, not an
+unfinished one.
+
+## Order summary
+
+- P0: fix the audit, refresh data, tag, verify the store (T1 to T9).
+- P1: detection, vault, PII card, summaries, policy report, security, a11y, docs
+  (T10 to T83).
+- P2: cut the unbuilt promises and freeze scope (T84 to T88).
+- P3: prove the exit criteria and tag v2.0.0 (T89 to T97).
+- P4: close the gates and move to maintenance (T98 to T104).
+
+## Open conflicts to settle
+
+- **T9 is live.** The changelog is at 2.0.2 and the newest tag is v2.0.1. The
+  shortest fix is to tag the two committed lock-screen fixes, after T5 says what
+  the store holds.
+- **T21 is reversed.** The v2.0.2 lock-screen polish removed the
+  **Open dashboard** button on purpose. Keep the task closed.
+- **T76 is blocked by a rule.** `.agents/AGENTS.md` forbids a copy control in
+  About. Change the rule or drop T76.
+- **T2 changed shape.** `src/lib/sanitize.ts` is the URL sanitizer, not a
+  DOMPurify wrapper. It stays.
