@@ -75,19 +75,23 @@ module.exports = {
     			},
     			destructive: {
     				DEFAULT: 'oklch(var(--destructive-ch) / <alpha-value>)',
-    				foreground: 'var(--destructive-foreground)'
+    				foreground: 'var(--destructive-foreground)',
+    				text: 'var(--destructive-text)'
     			},
     			success: {
     				DEFAULT: 'oklch(var(--success-ch) / <alpha-value>)',
-    				foreground: 'var(--success-foreground)'
+    				foreground: 'var(--success-foreground)',
+    				text: 'var(--success-text)'
     			},
     			warning: {
     				DEFAULT: 'oklch(var(--warning-ch) / <alpha-value>)',
-    				foreground: 'var(--warning-foreground)'
+    				foreground: 'var(--warning-foreground)',
+    				text: 'var(--warning-text)'
     			},
     			alert: {
     				DEFAULT: 'oklch(var(--alert-ch) / <alpha-value>)',
-    				foreground: 'var(--alert-foreground)'
+    				foreground: 'var(--alert-foreground)',
+    				text: 'var(--alert-text)'
     			},
     			border: 'var(--border)',
     			input: 'var(--input)',

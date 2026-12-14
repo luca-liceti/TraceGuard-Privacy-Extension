@@ -32,6 +32,16 @@ import { captureError } from "@/lib/diagnostics"
 import { storage } from "@/lib/storage"
 import { downloadJson } from "@/lib/export"
 import { ExportDataDialog } from "@/components/traceguard/export-data-dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 import {
   DropdownMenu,
@@ -262,33 +272,29 @@ function GroupedTableBody({
         const isExpanded = expandedDomains.has(group.domain)
         const isMulti = group.visitCount > 1
         const s = group.summary
+        const listId = `visit-list-${encodeURIComponent(group.domain)}`
 
         return (
           <React.Fragment key={group.domain}>
             {/* ── Parent / Summary Row ─────────────────────────────────── */}
-            <TableRow
-              className={`transition-colors ${isMulti ? "cursor-pointer hover:bg-muted/60" : ""}`}
-              onClick={() => isMulti && onToggle(group.domain)}
-              onKeyDown={(e) => {
-                if (isMulti && (e.key === "Enter" || e.key === " ")) {
-                  e.preventDefault()
-                  onToggle(group.domain)
-                }
-              }}
-              tabIndex={isMulti ? 0 : undefined}
-              role={isMulti ? "button" : undefined}
-              aria-expanded={isMulti ? isExpanded : undefined}
-            >
+            <TableRow className={`transition-colors ${isMulti ? "hover:bg-muted/60" : ""}`}>
               {/* Domain cell with expand toggle */}
               <TableCell>
                 <div className="flex items-center gap-2">
                   {isMulti ? (
-                    <span
-                      className="flex-shrink-0 text-muted-foreground transition-transform duration-200"
-                      style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)", display: "inline-block" }}
+                    <button
+                      type="button"
+                      aria-label={`${isExpanded ? t("Collapse visits for") : t("Expand visits for")} ${s.domain}`}
+                      aria-expanded={isExpanded}
+                      aria-controls={listId}
+                      onClick={() => onToggle(group.domain)}
+                      className="flex-shrink-0 rounded text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <ChevronRightIcon className="size-3.5" />
-                    </span>
+                      <ChevronRightIcon
+                        className="size-3.5 transition-transform duration-200"
+                        style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}
+                      />
+                    </button>
                   ) : (
                     <span className="flex-shrink-0 w-3.5" />
                   )}
@@ -311,7 +317,7 @@ function GroupedTableBody({
                   {isMulti && (
                     <Badge
                       variant="secondary"
-                      className="ml-1 text-[10px] px-1.5 py-0 h-4 font-mono tabular-nums bg-muted text-muted-foreground"
+                      className="ml-1 text-[11px] px-1.5 py-0 h-4 font-mono tabular-nums bg-muted text-muted-foreground"
                     >
                       ×{group.visitCount}
                     </Badge>
@@ -342,7 +348,7 @@ function GroupedTableBody({
                   <div className="flex items-center gap-1">
                     <span>{s.trackers}</span>
                     {isMulti && s.trackers > 0 && (
-                      <span className="text-[10px] text-muted-foreground">{t("max")}</span>
+                      <span className="text-[11px] text-muted-foreground">{t("max")}</span>
                     )}
                   </div>
                 </SectionLink>
@@ -354,7 +360,7 @@ function GroupedTableBody({
                   <div className="flex items-center gap-1">
                     <span>{s.cookies}</span>
                     {isMulti && s.cookies > 0 && (
-                      <span className="text-[10px] text-muted-foreground">{t("max")}</span>
+                      <span className="text-[11px] text-muted-foreground">{t("max")}</span>
                     )}
                   </div>
                 </SectionLink>
@@ -449,6 +455,7 @@ function GroupedTableBody({
             {isMulti && isExpanded && group.visits.map((visit, idx) => (
               <TableRow
                 key={visit.id ?? `${visit.domain}-${visit.timestamp}`}
+                id={idx === 0 ? listId : undefined}
                 className="bg-muted/20 hover:bg-muted/40 transition-colors"
               >
                 {/* Domain cell with indent + left border accent */}
@@ -464,7 +471,7 @@ function GroupedTableBody({
                       {visit.domain}
                     </button>
                     {idx === 0 && (
-                      <Badge className="text-[10px] px-1.5 py-0 h-4 font-medium bg-primary/15 text-primary border-primary/30 hover:bg-primary/15">
+                      <Badge className="text-[11px] px-1.5 py-0 h-4 font-medium bg-primary/15 text-primary border-primary/30 hover:bg-primary/15">
                         {t("Latest")}
                       </Badge>
                     )}
@@ -651,6 +658,7 @@ export function DataTable({
   }
 
   const [exportDataOpen, setExportDataOpen] = React.useState(false)
+  const [pendingDelete, setPendingDelete] = React.useState<SiteVisit | null>(null)
   const { openSiteDetails } = useSiteDetails()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -778,7 +786,7 @@ export function DataTable({
               onToggle={toggleDomain}
               onViewDetails={handleViewDetails}
               onExportLog={handleExportSingleLog}
-              onDeleteLog={handleDeleteLog}
+              onDeleteLog={setPendingDelete}
               t={t}
             />
           </TableBody>
@@ -855,6 +863,33 @@ export function DataTable({
           </div>
         </div>
       </div>
+
+      {/* Deleting a log is permanent, so it asks before it writes. */}
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null) }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Delete this log?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("This removes the visit from this device. It cannot be undone.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const visit = pendingDelete
+                setPendingDelete(null)
+                if (visit) void handleDeleteLog(visit)
+              }}
+            >
+              {t("Delete log")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </ErrorBoundary>
   )

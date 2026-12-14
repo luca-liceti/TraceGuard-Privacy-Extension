@@ -144,7 +144,7 @@ export function findCase(id: string): PolicyCase | undefined {
 }
 
 /** How much a selected case moves the score away from the neutral 50. */
-const CASE_WEIGHT: Record<CaseClassification, number> = {
+export const CASE_WEIGHTS: Record<CaseClassification, number> = {
     good: 8,
     bad: -10,
     blocker: -20,
@@ -159,7 +159,7 @@ const CASE_WEIGHT: Record<CaseClassification, number> = {
  * same grade, and the grade can be explained line by line in the panel.
  */
 export function scoreFromCases(points: readonly { classification: CaseClassification }[]): number {
-    const raw = 50 + points.reduce((total, point) => total + CASE_WEIGHT[point.classification], 0);
+    const raw = 50 + points.reduce((total, point) => total + CASE_WEIGHTS[point.classification], 0);
     return Math.max(0, Math.min(100, raw));
 }
 

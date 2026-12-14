@@ -23,7 +23,11 @@ export const POLICY_REPORT_VRAM_GB = 10;
 
 const POLICY_CAPABLE_MODELS = new Set([FUNCTIONAL_MODEL, BETTER_MODEL, OUTSTANDING_MODEL]);
 
-/** Whether a selected Ollama model is one of the policy-report-capable recommendations. */
+/**
+ * Whether a model is one of the recommended sizes for a policy report. This is
+ * a hint for the warning in the UI, never a gate: a smaller model may still run
+ * the report, with a warning that it can be less reliable.
+ */
 export function isPolicyCapableModel(model: string): boolean {
     return POLICY_CAPABLE_MODELS.has(model.trim());
 }

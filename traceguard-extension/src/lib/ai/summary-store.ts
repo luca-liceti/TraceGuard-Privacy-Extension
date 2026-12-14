@@ -9,7 +9,7 @@ export const SUMMARY_STORE_KEY = 'localSummaries';
 export const SUMMARY_STORE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** A worker that stops mid-job cannot write a final state. Do not spin forever. */
 export const SUMMARY_JOB_STALE_MS = 4 * 60 * 1000;
-const MAX_ENTRIES = 100;
+export const MAX_ENTRIES = 100;
 
 export type StoredSummaryStatus = 'running' | 'done' | 'error';
 

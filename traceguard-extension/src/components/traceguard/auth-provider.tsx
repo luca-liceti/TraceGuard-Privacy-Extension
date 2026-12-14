@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { deriveKeyFromPassword, generateSalt, exportKey, verifySaltUniqueness } from "@/lib/crypto"
 import { verifyVaultPassword } from "@/lib/vault-password"
-import { storage } from "@/lib/storage"
-import { captureError } from "@/lib/diagnostics"
+import { storage, getBufferedVisitCount } from "@/lib/storage"
+import { captureError, logEvent } from "@/lib/diagnostics"
 import { LoadingScreen } from "@/components/traceguard/loading-screen"
 import { PendingLabel } from "@/components/ui/pending"
 
@@ -29,6 +29,9 @@ import PrivacyPolicyPage from "@/components/traceguard/pages/privacy-policy"
 import { useTranslation } from "react-i18next";
 
 type AuthState = "loading" | "setup" | "locked" | "unlocked"
+
+const SETUP_ERROR_ID = "setup-error"
+const UNLOCK_ERROR_ID = "unlock-error"
 
 interface AuthContextType {
   authState: AuthState
@@ -46,7 +49,8 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-    const { t } = useTranslation();
+  const { t } = useTranslation();
+  const vaultLockWarning = t("The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.")
   const [authState, setAuthState] = useState<AuthState>("loading")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -55,6 +59,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
   const [backoffSeconds, setBackoffSeconds] = useState(0)
+  // null means the buffer exists but cannot be read, which must not look like
+  // an empty buffer: both would otherwise hide the pending activity.
+  const [bufferedVisits, setBufferedVisits] = useState<number | null>(0)
   const failedAttemptsRef = useRef(0)
 
   const checkAuth = async () => {
@@ -100,7 +107,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-
+  // The lock screen says what is waiting to be saved. The count is read here,
+  // not in the worker, because this component renders in the dashboard, the
+  // side panel and the popup, and all three can read session storage.
+  useEffect(() => {
+    if (authState !== "locked") {
+      setBufferedVisits(0)
+      return
+    }
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const load = () => {
+      getBufferedVisitCount()
+        .then((count) => { if (!cancelled) setBufferedVisits(count) })
+        .catch((readError) => {
+          if (!cancelled) setBufferedVisits(null)
+          logEvent('ui', 'warn', 'buffered_visits_unreadable', 'Could not count the visits waiting in the locked buffer', {
+            error: String(readError),
+          })
+        })
+    }
+    // A burst of navigations in another tab writes the buffer repeatedly. One
+    // read per burst keeps the decrypt cost down and still ends current.
+    const schedule = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(load, 500)
+    }
+    load()
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, namespace: string) => {
+      if (namespace === 'session' && changes.bufferedSiteCache) schedule()
+    }
+    chrome.storage.onChanged.addListener(onChanged)
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+      chrome.storage.onChanged.removeListener(onChanged)
+    }
+  }, [authState])
 
   const setup = async (pwd: string, name: string) => {
     setLoading(true)
@@ -288,6 +331,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
               setup(password, userName.trim())
             }}>
+              <ul className="mb-5 grid gap-1 text-xs text-muted-foreground">
+                <li>{t("TraceGuard scores privacy signals for each site.")}</li>
+                <li>{t("It records the type of a form field, never the value you type.")}</li>
+                <li>{t("The vault locks when the browser closes or after your auto-lock timeout.")}</li>
+              </ul>
               <div className="grid gap-6">
                 <div className="grid gap-2">
                   <Label htmlFor="setup-name">{t("What should we call you?")}</Label>
@@ -298,6 +346,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
                     disabled={loading}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
                 </div>
@@ -309,6 +359,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
                   {password.length > 0 && (() => {
@@ -345,17 +397,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     disabled={loading}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
                 </div>
                 {error && (
-                  <div className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertCircle className="h-4 w-4" />
+                  <div id={SETUP_ERROR_ID} role="alert" className="flex items-center gap-2 text-sm text-destructive-text">
+                    <AlertCircle className="h-4 w-4" aria-hidden="true" />
                     <span>{error}</span>
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
+                  {vaultLockWarning}
                 </p>
                 <Button type="submit" className="w-full" disabled={loading}>
                   {loading ? <PendingLabel label={t("Encrypting...")} /> : t("Create Vault")}
@@ -382,9 +436,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <CardTitle className="text-xl">{t("Vault Locked")}</CardTitle>
             <CardDescription>
               {t("Enter your Master Password to access your privacy logs.")}</CardDescription>
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("The vault locks when the browser closes. Anything recorded while it is locked is lost if the browser closes before you unlock.")}
-            </p>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => {
@@ -401,34 +452,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
                     autoFocus
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? UNLOCK_ERROR_ID : undefined}
                     required
                   />
                 </div>
                 {error && (
-                  <div className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertCircle className="h-4 w-4" />
+                  <div id={UNLOCK_ERROR_ID} role="alert" className="flex items-center gap-2 text-sm text-destructive-text">
+                    <AlertCircle className="h-4 w-4" aria-hidden="true" />
                     <span>{error}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
-                    <Key className="mr-2 h-4 w-4" />
-                    {backoffSeconds > 0
-                      ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
-                      : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={loading}
-                    onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html') })}
-                  >
-                    {t("Open dashboard")}
-                  </Button>
-                </div>
+                <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
+                  <Key className="mr-2 h-4 w-4" />
+                  {backoffSeconds > 0
+                    ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
+                    : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}
+                </Button>
               </div>
             </form>
+            {bufferedVisits !== 0 && (
+              <p className="mt-2 text-center text-[11px] leading-4 text-muted-foreground">
+                {bufferedVisits === null
+                  ? t("The visits waiting to be saved could not be read.")
+                  : bufferedVisits === 1
+                    ? t("1 visit not saved yet")
+                    : t("{{count}} visits not saved yet", { count: bufferedVisits })}
+              </p>
+            )}
             <div className="mt-4 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">
               {t("Forgot password?")}{" "}
               <AlertDialog>

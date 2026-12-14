@@ -23,11 +23,18 @@ Unlike traditional blockers that operate silently, TraceGuard provides transpare
 - **Modern Dashboard**: An interactive, responsive control center built with React, Vite, Tailwind CSS, and shadcn/ui.
 - **Local-First**: Core analysis runs on-device, with no accounts or telemetry. Optional AI uses your local Ollama server; optional policy reports fetch policy pages from the sites being checked. Sensitive data is encrypted behind a master password (the "vault").
 
+## Limits
+
+- The personal-info journal keeps at most 100 entries. The cross-site record keeps at most 500 domains per data type and trims the oldest first.
+- A local summary is asked for under 45 words and rejected over 60, with one retry. A policy report is kept for seven days and is reused only when its policy text, model, and prompt version match.
+- Local policy reports fetch public HTTPS pages only, with no cookies and no browser tab. A page that cannot be read produces no report.
+- An imported backup must be valid. A plaintext backup needs an explicit confirmation before it is restored.
+
 ## What TraceGuard does not do
 
 - **It does not block anything.** TraceGuard observes and scores. It has no blocking permission, and a request recorded as blocked was blocked by your browser or by another extension.
 - **It never sees what you type.** It records the type of field you interacted with, never the value, and it records on the first keystroke, so an abandoned form looks the same as a submitted one.
-- **It has no account, backend, or telemetry.** Optional ToS;DR lookups reveal the requested site domain to ToS;DR. When Local Policy Reports is enabled, TraceGuard requests policy pages directly from those sites; the static fetch omits cookies, but a rendered-tab fallback may use your browser session and send applicable cookies. Policy text and selected summary facts go only to Ollama on your device.
+- **It has no account, backend, or telemetry.** Optional ToS;DR lookups reveal the requested site domain to ToS;DR. When Local Policy Reports is enabled, TraceGuard fetches public HTTPS policy pages directly from those sites without cookies, never in a browser tab. Policy text and selected summary facts go only to Ollama on your device.
 - **It cannot see what a site did with your data afterwards**, or whether you reuse passwords.
 
 ## Screenshots
@@ -112,5 +119,6 @@ The `docs/` folder is deliberately not versioned. It holds local working materia
 We welcome contributions of all kinds, from bug fixes to new detectors! To get started:
 1. Please read our contribution guidelines in [CONTRIBUTING.md](CONTRIBUTING.md).
 2. Run `npm run typecheck` and `npm run test:run` (or `npm run build`) to verify your changes before submitting a pull request.
+3. Run `npm run test:e2e` to load the built extension in Chromium and open the popup 20 times. The first run needs `npx playwright install chromium` to download the browser.
 
 *Together, we can create a safer, more transparent web.*

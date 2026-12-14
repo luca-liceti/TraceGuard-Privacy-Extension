@@ -130,7 +130,7 @@ function SettingItem({
                 <p className={`${descriptionClassName ?? "text-sm"} text-muted-foreground break-words`}>{description}</p>
             )}
             {note && (
-                <p className="text-sm text-warning break-words">{note}</p>
+                <p className="text-sm text-warning-text break-words">{note}</p>
             )}
         </>
     )
@@ -141,7 +141,7 @@ function SettingItem({
                 <div className="col-start-1 row-start-1 min-w-0"><Label htmlFor={controlId} className="text-base font-medium">{label}</Label></div>
                 <div className="col-start-1 row-start-2 min-w-0 space-y-0.5">
                     {description && <p className={`${descriptionClassName ?? "text-sm"} text-muted-foreground break-words`}>{description}</p>}
-                    {note && <p className="text-sm text-warning break-words">{note}</p>}
+                    {note && <p className="text-sm text-warning-text break-words">{note}</p>}
                 </div>
                 <div className="col-start-2 row-span-2 row-start-1 self-center">{children}</div>
             </div>
@@ -585,7 +585,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -607,7 +607,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -696,7 +696,7 @@ export function SettingsModal() {
                         </SettingItem>
                         <SettingItem
                             label={t("Local Policy Reports")}
-                            description={t("When enabled and no saved report exists, TraceGuard automatically checks unrated sites shown in the popup or side panel if a policy-capable Ollama model is loaded. It fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If browser rendering is needed, one inactive tab may open as a fallback using your normal session, may send applicable cookies, and may appear in history. Up to 30,000 characters and the page address go only to Ollama on this device. Reports are provisional and do not change the site's score.")}
+                            description={t("When enabled and no saved report exists, TraceGuard automatically checks unrated sites shown in the popup or side panel if a policy-capable Ollama model is loaded. It fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If browser rendering is needed, no report is created. Up to 30,000 characters and the page address go only to Ollama on this device. Reports are provisional and do not change the site's score.")}
                             controlId="local-policy-report-toggle"
                             controlOnMobileTop
                         >
@@ -811,7 +811,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1195,7 +1195,7 @@ export function SettingsModal() {
                         </div>
                         <Separator />
                         <p className="text-sm text-muted-foreground">
-                            {t("TraceGuard stores site-analysis results, personal-info entry events, and privacy scores on this device. Local AI summaries send selected site and score details to Ollama on this device. When Local Policy Reports is enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard first fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If their static HTML cannot be read, it may briefly open one inactive tab as a fallback, using the browser's normal session and possibly sending applicable cookies or appearing in history. Policy text and its page address are sent only to Ollama on this device. Separately, the scheduled ToS;DR catalog refresh and signed threat-feed refresh download public data and do not include sites you visit. If Live Rating Lookup is on, TraceGuard sends a site's domain to ToS;DR when its local rating is missing or over a week old.")}
+                            {t("TraceGuard stores site-analysis results, personal-info entry events, and privacy scores on this device. Local AI summaries send selected site and score details to Ollama on this device. When Local Policy Reports is enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard first fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If their static HTML cannot be read, no report is created. Policy text and its page address are sent only to Ollama on this device. Separately, the scheduled ToS;DR catalog refresh and signed threat-feed refresh download public data and do not include sites you visit. If Live Rating Lookup is on, TraceGuard sends a site's domain to ToS;DR when its local rating is missing or over a week old.")}
                         </p>
                     </div>
 

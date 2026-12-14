@@ -7,9 +7,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/ai/ollama', () => ({ summarizeWithOllama: mocks.summarize }));
-vi.mock('@/lib/ai/policy-report', () => ({ ratePrivacyPolicyLocally: mocks.ratePolicy }));
+vi.mock('@/lib/ai/policy-report', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/lib/ai/policy-report')>();
+    return { ...actual, ratePrivacyPolicyLocally: mocks.ratePolicy };
+});
 vi.mock('@/lib/diagnostics', () => ({ logEvent: vi.fn() }));
 
+import { exportKey, generateAesKey } from '@/lib/crypto';
 import { readCachedPolicyReport } from '@/lib/ai/policy-report-cache';
 import { readStoredSummary, summaryStoreKey } from '@/lib/ai/summary-store';
 
@@ -23,11 +27,14 @@ const report = {
     status: 'provisional',
     score: 16,
     grade: 'E',
-    summary: '',
     evidence: [],
     points: [],
     model: 'qwen3.5:9b',
-    promptVersion: 'policy-report-v4',
+    promptVersion: 'policy-report-v5',
+    policyUrl: 'https://example.com/privacy-policy',
+    contentHash: 'f'.repeat(64),
+    sentencesRead: 10,
+    sentencesTotal: 10,
     generatedAt: 1000,
 };
 
@@ -47,8 +54,10 @@ beforeAll(async () => {
 
 beforeEach(async () => {
     vi.clearAllMocks();
-    await chrome.storage.session.set({ localSummaries: {} });
-    await chrome.storage.local.set({ localPolicyReports: {} });
+    await chrome.storage.local.clear();
+    await chrome.storage.session.remove(['localSummaries', 'cryptoKeyHex']);
+    const key = await generateAesKey();
+    await chrome.storage.session.set({ localSummaries: {}, cryptoKeyHex: await exportKey(key) });
 });
 
 describe('offscreen AI jobs', () => {

@@ -24,14 +24,214 @@ if (typeof crypto === 'undefined' || !crypto.subtle) {
     global.crypto = nodeCrypto.webcrypto;
 }
 
-import { storage, readBuffer } from './storage';
+import {
+    storage,
+    readBuffer,
+    writeBuffer,
+    trimBufferedSiteCache,
+    bufferSiteData,
+    getBufferedVisitCount,
+    BUFFERED_SITE_MAX,
+    BUFFERED_SITE_BYTES,
+    BUFFERED_LOG_MAX,
+    BUFFERED_LOG_BYTES,
+    trimBufferedDetectorLogs,
+} from './storage';
 import { deriveKeyFromPassword, generateSalt, exportKey, encryptData, decryptData } from './crypto';
+import { MAX_EVENTS, MAX_FIELD_CHARS } from './diagnostics';
+import { MAX_ENTRIES } from './ai/summary-store';
 
 // Helper: create a real AES-GCM CryptoKey for tests that need encryption
 async function makeKey(): Promise<CryptoKey> {
     const salt = generateSalt();
     return deriveKeyFromPassword('test-password-!@#', salt);
 }
+
+// =============================================================================
+// Locked-vault site buffer (T22)
+// =============================================================================
+describe('locked-vault site buffer', () => {
+    function bufferedSite(domain: string, lastAnalyzed: number, visitCount = 1) {
+        return { domain, wss: 50, breakdown: {}, lastAnalyzed, visitCount } as any;
+    }
+
+    it('trims to the cap and drops the oldest analysis first', () => {
+        const map: Record<string, any> = {};
+        for (let index = 0; index < BUFFERED_SITE_MAX + 3; index += 1) {
+            map[`s${index}.example`] = bufferedSite(`s${index}.example`, index);
+        }
+
+        expect(trimBufferedSiteCache(map)).toBe(3);
+        expect(Object.keys(map)).toHaveLength(BUFFERED_SITE_MAX);
+        expect(map['s0.example']).toBeUndefined();
+        expect(map['s2.example']).toBeUndefined();
+        expect(map['s3.example']).toBeDefined();
+        expect(map[`s${BUFFERED_SITE_MAX + 2}.example`]).toBeDefined();
+    });
+
+    it('trims by bytes when few records are large', () => {
+        const map: Record<string, any> = {};
+        const padding = 'x'.repeat(200_000);
+        for (let index = 0; index < 30; index += 1) {
+            map[`h${index}.example`] = { ...bufferedSite(`h${index}.example`, index), padding };
+        }
+
+        expect(trimBufferedSiteCache(map)).toBeGreaterThan(0);
+        expect(new TextEncoder().encode(JSON.stringify(map)).length).toBeLessThanOrEqual(BUFFERED_SITE_BYTES);
+        expect(map['h29.example']).toBeDefined();
+        expect(map['h0.example']).toBeUndefined();
+    });
+
+    it('keeps a full buffer and the other session data under the session quota (T25)', async () => {
+        const map: Record<string, any> = {};
+        const padding = 'x'.repeat(10_000);
+        let index = 0;
+        let approxBytes = 2;
+        while (approxBytes < BUFFERED_SITE_BYTES - 20_000 && index < 1000) {
+            const domain = `q${index}.example`;
+            const site = { ...bufferedSite(domain, index), padding };
+            map[domain] = site;
+            approxBytes += JSON.stringify(site).length + domain.length + 6;
+            index += 1;
+        }
+        expect(index).toBeGreaterThan(300);
+        expect(trimBufferedSiteCache(map)).toBe(0);
+
+        await writeBuffer('bufferedSiteCache', map);
+        const stored = (await chrome.storage.session.get('bufferedSiteCache')).bufferedSiteCache as string;
+        expect(typeof stored).toBe('string');
+        // Base64 text is one byte per character. The 10 MB session quota is
+        // shared by every buffer, so this proves the site buffer cannot fill it
+        // on its own.
+        expect(stored.length).toBeLessThan(6 * 1024 * 1024);
+
+        // Measure the others at the caps their writers enforce today: the
+        // diagnostic event cap with each field clipped to the field limit, and
+        // the stored summary cap with the 32-fact request limit per key.
+        const fields = Object.fromEntries(Array.from({ length: 8 }, (_, field) => [`field${field}`, 'v'.repeat(MAX_FIELD_CHARS)]));
+        await chrome.storage.session.set({
+            diagnosticEvents: Array.from({ length: MAX_EVENTS }, (_, index) => ({
+                id: `${index}-${'e'.repeat(24)}`,
+                timestamp: Date.now(),
+                level: 'warn',
+                area: 'ui',
+                event: 'some_event',
+                message: 'm'.repeat(MAX_FIELD_CHARS),
+                data: fields,
+            })),
+        });
+
+        const facts = Array.from({ length: 32 }, (_, index) => ({
+            label: `Fact ${index} ${'l'.repeat(90)}`,
+            value: 'v'.repeat(300),
+        }));
+        const factsKey = JSON.stringify(facts);
+        await chrome.storage.session.set({
+            localSummaries: Object.fromEntries(Array.from({ length: MAX_ENTRIES }, (_, index) => [
+                `site:site-${index}.example`,
+                {
+                    status: 'done',
+                    factsKey,
+                    subject: 'site',
+                    subjectName: `site-${index}.example`,
+                    model: 'qwen3.5:0.8b',
+                    startedAt: Date.now(),
+                    text: 's'.repeat(1_200),
+                    generatedAt: Date.now(),
+                },
+            ])),
+        });
+
+        // The detector log buffer has its own writer and its own cap. The
+        // journal must exist as ciphertext, or a locked write lands in the
+        // plaintext journal instead of the buffer.
+        await chrome.storage.local.set({ detectorLogs: 'encrypted-journal' });
+        await storage.addDetectorLogs(Array.from({ length: 5_000 }, (_, index) => ({
+            detector: 'cookies' as const,
+            domain: `log-${index}.example`,
+            score: 50,
+            details: {},
+            message: 'm'.repeat(300),
+        })), null);
+
+        const session = await chrome.storage.session.get(null);
+        const totalChars = Object.values(session).reduce<number>((sum, value) => sum + JSON.stringify(value).length, 0);
+        // Chrome allows 10 MB for the whole session area. Every stored value
+        // here is JSON or base64, so one character is one byte.
+        expect(totalChars).toBeLessThan(10 * 1024 * 1024);
+    }, 20_000);
+
+    it('trims the locked detector log buffer to both limits and keeps the newest', () => {
+        const logs = Array.from({ length: BUFFERED_LOG_MAX + 20 }, (_, index) => ({
+            id: String(index),
+            timestamp: index,
+            detector: 'cookies' as const,
+            domain: `s${index}.example`,
+            score: 50,
+            details: {},
+            message: 'm',
+        }));
+
+        expect(trimBufferedDetectorLogs(logs)).toBe(20);
+        expect(logs).toHaveLength(BUFFERED_LOG_MAX);
+        expect(logs[0].id).toBe('20');
+        expect(logs[logs.length - 1].id).toBe(String(BUFFERED_LOG_MAX + 19));
+    });
+
+    it('trims the locked detector log buffer by bytes when records are large', () => {
+        const logs = Array.from({ length: 100 }, (_, index) => ({
+            id: String(index),
+            timestamp: index,
+            detector: 'cookies' as const,
+            domain: `s${index}.example`,
+            score: 50,
+            details: {},
+            message: 'm'.repeat(20_000),
+        }));
+
+        expect(trimBufferedDetectorLogs(logs)).toBeGreaterThan(0);
+        expect(new TextEncoder().encode(JSON.stringify(logs)).length).toBeLessThanOrEqual(BUFFERED_LOG_BYTES);
+        expect(logs[logs.length - 1].id).toBe('99');
+    });
+
+    it('keeps a buffer below the cap unchanged', () => {
+        const map = {
+            'a.example': bufferedSite('a.example', 1),
+            'b.example': bufferedSite('b.example', 2),
+        };
+
+        expect(trimBufferedSiteCache(map)).toBe(0);
+        expect(Object.keys(map)).toHaveLength(2);
+    });
+
+    it('stores a site while locked and trims in the same write', async () => {
+        const map: Record<string, any> = {};
+        for (let index = 0; index < BUFFERED_SITE_MAX; index += 1) {
+            map[`s${index}.example`] = bufferedSite(`s${index}.example`, index);
+        }
+        await writeBuffer('bufferedSiteCache', map);
+
+        await bufferSiteData(bufferedSite('new.example', BUFFERED_SITE_MAX + 10));
+
+        const buffered = await readBuffer<Record<string, any>>('bufferedSiteCache');
+        expect(Object.keys(buffered ?? {})).toHaveLength(BUFFERED_SITE_MAX);
+        expect(buffered?.['new.example']).toBeDefined();
+        expect(buffered?.['s0.example']).toBeUndefined();
+    });
+
+    it('counts the visits waiting to be saved', async () => {
+        await writeBuffer('bufferedSiteCache', {
+            'a.example': bufferedSite('a.example', 1, 2),
+            'b.example': bufferedSite('b.example', 2, 3),
+        });
+
+        await expect(getBufferedVisitCount()).resolves.toBe(5);
+    });
+
+    it('reports zero when nothing is buffered', async () => {
+        await expect(getBufferedVisitCount()).resolves.toBe(0);
+    });
+});
 
 // =============================================================================
 // Settings
@@ -423,6 +623,15 @@ describe('storage clear/reset paths', () => {
         const res = await chrome.storage.local.get(['detectorLogs', 'piiDetections']);
         expect(res.detectorLogs).toBeUndefined();
         expect(res.piiDetections).toBeUndefined();
+    });
+
+    it('clearActivityLogs removes generated policy reports', async () => {
+        await chrome.storage.local.set({ localPolicyReports: 'ciphertext' });
+
+        await storage.clearActivityLogs();
+
+        const { localPolicyReports } = await chrome.storage.local.get('localPolicyReports');
+        expect(localPolicyReports).toBeUndefined();
     });
 
     it('clearActivityLogs also removes the error log', async () => {

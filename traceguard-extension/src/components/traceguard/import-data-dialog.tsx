@@ -31,12 +31,14 @@ export function ImportDataDialog({
     const [fileName, setFileName] = useState("")
     const [error, setError] = useState("")
     const [importing, setImporting] = useState(false)
+    const [allowPlaintext, setAllowPlaintext] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const reset = () => {
         setPassword("")
         setFileName("")
         setError("")
+        setAllowPlaintext(false)
     }
 
     const handleFile = async (file: File | undefined) => {
@@ -51,7 +53,11 @@ export function ImportDataDialog({
         setImporting(true)
         try {
             const text = await file.text()
-            const restored = await importAllData(text, password.length > 0 ? password : null)
+            const restored = await importAllData(
+                text,
+                password.length > 0 ? password : null,
+                { allowPlaintext },
+            )
             toast.add({
                 type: "success",
                 title: t("Data Imported"),
@@ -97,6 +103,17 @@ export function ImportDataDialog({
                         />
                     </div>
 
+                    <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                        <input
+                            type="checkbox"
+                            checked={allowPlaintext}
+                            onChange={(e) => setAllowPlaintext(e.target.checked)}
+                            disabled={importing}
+                            className="mt-0.5"
+                        />
+                        <span>{t("This file is not encrypted. Import its data anyway.")}</span>
+                    </label>
+
                     <div className="grid gap-2">
                         <Label htmlFor="import-password">{t("Backup password (if encrypted)")}</Label>
                         <Input
@@ -110,7 +127,7 @@ export function ImportDataDialog({
                     </div>
 
                     {fileName && <p className="text-sm text-muted-foreground">{t("Selected:")} {fileName}</p>}
-                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    {error && <p className="text-sm text-destructive-text">{error}</p>}
                 </div>
 
                 <DialogFooter>

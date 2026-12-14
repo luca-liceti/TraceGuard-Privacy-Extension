@@ -23,7 +23,7 @@
  * - chrome.storage.onChanged: addListener(), removeListener()
  * - chrome.runtime: sendMessage(), getURL(), getManifest()
  * - chrome.tabs: query(), sendMessage(), get()
- * - chrome.action: setPopup(), setBadgeText(), setBadgeBackgroundColor()
+ * - chrome.action: setPopup(), setTitle(), setIcon(), setBadgeText(), setBadgeBackgroundColor()
  * - chrome.sidePanel: setPanelBehavior()
  * - chrome.notifications: create(), onClicked
  * 
@@ -57,11 +57,11 @@ function notifyChanged(changes: Record<string, chrome.storage.StorageChange>, ar
 const chromeMock = {
     storage: {
         local: {
-            get: vi.fn(async (keys?: string | string[] | null) => {
-                if (keys == null) return { ..._localStore };
-                const keyArr = Array.isArray(keys) ? keys : [keys];
-                const result: Record<string, any> = {};
-                for (const k of keyArr) result[k] = _localStore[k];
+            get: vi.fn(async (keys?: string | string[] | null, callback?: (items: Record<string, any>) => void) => {
+                const result: Record<string, any> = keys == null
+                    ? { ..._localStore }
+                    : Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((k) => [k, _localStore[k]]));
+                if (typeof callback === 'function') callback(result);
                 return result;
             }),
             set: vi.fn(async (items: Record<string, any>) => {
@@ -154,6 +154,7 @@ const chromeMock = {
     action: {
         setPopup: vi.fn().mockResolvedValue(undefined),
         setTitle: vi.fn().mockResolvedValue(undefined),
+        setIcon: vi.fn().mockResolvedValue(undefined),
         setBadgeText: vi.fn().mockResolvedValue(undefined),
         setBadgeTextColor: vi.fn().mockResolvedValue(undefined),
         setBadgeBackgroundColor: vi.fn().mockResolvedValue(undefined),
@@ -168,6 +169,7 @@ const chromeMock = {
     },
     notifications: {
         create: vi.fn().mockResolvedValue(''),
+        clear: vi.fn().mockResolvedValue(true),
         onClicked: {
             addListener: vi.fn(),
             removeListener: vi.fn(),

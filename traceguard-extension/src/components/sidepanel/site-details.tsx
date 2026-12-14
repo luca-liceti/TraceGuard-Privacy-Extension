@@ -109,8 +109,10 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const policyReportOperationId = React.useRef(0);
     const [recommendedPolicyModel, setRecommendedPolicyModel] = React.useState<string | null>(null);
 
-    // The summary default cannot hold a policy. Detect the machine only when the
-    // warning applies, so a correctly configured user pays nothing for it.
+    // A small summary model may produce a weaker policy report. It is a
+    // warning, not a gate: the user can still run the report and judge it.
+    // Detect the machine only when the warning applies, so a correctly
+    // configured user pays nothing for it.
     const selectedModel = settings?.localSummaryModel ?? SUMMARY_ONLY_MODEL;
     const needsPolicyCapableModel = !isPolicyCapableModel(selectedModel);
     React.useEffect(() => {
@@ -136,9 +138,14 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     // A report belongs to the site it was made for; switching sites must not
     // show the previous site's grade or points.
     const visiblePolicyReport = policyReport && policyReportDomain === currentDomain ? policyReport : null;
-    const policyGrade = currentSite?.detectionDetails?.policy?.grade ?? visiblePolicyReport?.grade;
+    // The header is the detector grade only. A local report has its own grade
+    // in the report block, so it must not replace this dash or letter.
+    const policyGrade = currentSite?.detectionDetails?.policy?.grade;
     const policyReportBusy = policyReportOperation?.domain === currentDomain;
     const visiblePolicyReportError = policyReportError?.domain === currentDomain ? policyReportError.message : '';
+    // The origin detail is a setup instruction, not a failure headline. Keep it
+    // behind Help so the alert stays readable and the next step is clear.
+    const policyErrorNeedsOriginHelp = visiblePolicyReportError.includes('OLLAMA_ORIGINS');
 
     const generatePolicyReport = React.useCallback(async () => {
         if (!currentDomain) return;
@@ -147,7 +154,6 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
         setPolicyReportError((previous) => previous?.domain === currentDomain ? null : previous);
         try {
             const model = selectedModel;
-            if (!isPolicyCapableModel(model)) return;
             const runningModels = await listRunningOllamaModels();
             if (!runningModels.includes(model)) {
                 throw new Error(t('The selected local model is not loaded in Ollama. Start it on this device, then try again.'));
@@ -194,7 +200,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const attemptedDomains = React.useRef(new Set<string>());
     React.useEffect(() => {
         if (!currentDomain || !settings?.enableLocalPolicyReports || !settings.localSummaryModel) return;
-        if (policyIsRated || needsPolicyCapableModel) return;
+        if (policyIsRated) return;
         // One analysis at a time; the site that arrives mid-run waits for it.
         if (policyReportOperation) return;
         if (attemptedDomains.current.has(currentDomain)) return;
@@ -391,7 +397,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                         <div className="flex flex-wrap justify-end gap-1">
                                                             {currentSite?.detectionDetails?.input?.types && currentSite.detectionDetails.input.types.length > 0 ? (
                                                                 currentSite.detectionDetails.input.types.map(type => (
-                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[10px] font-medium rounded border border-border/50 capitalize">
+                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[11px] font-medium rounded border border-border/50 capitalize">
                                                                         {t(type)}
                                                                     </span>
                                                                 ))
@@ -456,11 +462,11 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
                                                                         <div className="space-y-1">
                                                                             <p className="text-xs leading-tight">
-                                                                                {t('{{model}} writes summaries but cannot hold a whole policy.', { model: selectedModel })}
+                                                                                {t('{{model}} is below the size recommended for a policy report. The report may be less reliable.', { model: selectedModel })}
                                                                                 {' '}
                                                                                 {recommendedPolicyModel && recommendedPolicyModel !== SUMMARY_ONLY_MODEL
                                                                                     ? t('This device can run {{model}}.', { model: recommendedPolicyModel })
-                                                                                    : t('Choose a larger model in Settings.')}
+                                                                                    : t('A larger model in Settings may give a better report.')}
                                                                             </p>
                                                                             <Button
                                                                                 variant="outline"
@@ -473,16 +479,28 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         </div>
                                                                     </div>
                                                                 )}
-                                                                {!needsPolicyCapableModel && policyReportBusy && (
+                                                                {policyReportBusy && (
                                                                     <p className="text-xs text-muted-foreground">
                                                                         <PendingLabel
                                                                             label={t('Creating the policy report on this device…')}
                                                                         />
                                                                     </p>
                                                                 )}
-                                                                {!needsPolicyCapableModel && visiblePolicyReportError && (
-                                                                    <p role="alert" className="text-xs text-destructive">
-                                                                        {visiblePolicyReportError}{' '}
+                                                                {visiblePolicyReportError && (
+                                                                    <div role="alert" className="text-xs text-destructive">
+                                                                        {policyErrorNeedsOriginHelp
+                                                                            ? t('Ollama refused this extension. Allow the extension in OLLAMA_ORIGINS, then try again.')
+                                                                            : visiblePolicyReportError}{' '}
+                                                                        {policyErrorNeedsOriginHelp && (
+                                                                            <details className="inline-block">
+                                                                                <summary className="cursor-pointer underline">
+                                                                                    {t('Help')}
+                                                                                </summary>
+                                                                                <span className="mt-1 block text-muted-foreground">
+                                                                                    {visiblePolicyReportError}
+                                                                                </span>
+                                                                            </details>
+                                                                        )}{' '}
                                                                         <button
                                                                             type="button"
                                                                             className="underline"
@@ -493,36 +511,71 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         >
                                                                             {t('Try again')}
                                                                         </button>
-                                                                    </p>
+                                                                    </div>
                                                                 )}
                                                                 {visiblePolicyReport && (
-                                                                    <div aria-live="polite">
-                                                                        {visiblePolicyReport.points.map((point) => {
-                                                                            const Icon = point.classification === 'blocker'
-                                                                                ? XCircle
-                                                                                : point.classification === 'bad'
-                                                                                    ? ThumbsDown
-                                                                                    : point.classification === 'good'
-                                                                                        ? CircleCheck
-                                                                                        : Info;
-                                                                            const tone = point.classification === 'blocker'
-                                                                                ? SAFETY_CONFIGS.critical.color
-                                                                                : point.classification === 'bad'
-                                                                                    ? SAFETY_CONFIGS.poor.color
-                                                                                    : point.classification === 'good'
-                                                                                        ? SAFETY_CONFIGS.excellent.color
-                                                                                        : 'text-muted-foreground';
-                                                                            return (
-                                                                                <div key={point.caseId} title={point.quote} className="flex gap-2 items-start py-1">
-                                                                                    <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
-                                                                                    <span className="text-xs">{point.title}</span>
-                                                                                </div>
-                                                                            );
-                                                                        })}
-                                                                        <p className="pt-1 text-[10px] text-muted-foreground">
-                                                                            {t('No ToS;DR rating. Generated on this device by {{model}} · {{date}}.', {
+                                                                    <div aria-live="polite" className="space-y-1">
+                                                                        <div className="flex items-center justify-between gap-2">
+                                                                            <span className="text-xs font-medium">{t('Policy report grade')}</span>
+                                                                            <span className="text-xs font-semibold">
+                                                                                {visiblePolicyReport.score}/100 · {visiblePolicyReport.grade}
+                                                                            </span>
+                                                                        </div>
+                                                                        <p className="text-[11px] text-muted-foreground">
+                                                                            {t('Computed from the selected cases. Each good case adds 8, each bad case subtracts 10, and a blocker subtracts 20, starting at 50.')}
+                                                                        </p>
+                                                                        <p className="text-[11px] text-muted-foreground">
+                                                                            {t('This report does not change the site score.')}
+                                                                        </p>
+                                                                        <ul className="space-y-1">
+                                                                            {visiblePolicyReport.points.map((point) => {
+                                                                                const Icon = point.classification === 'blocker'
+                                                                                    ? XCircle
+                                                                                    : point.classification === 'bad'
+                                                                                        ? ThumbsDown
+                                                                                        : point.classification === 'good'
+                                                                                            ? CircleCheck
+                                                                                            : Info;
+                                                                                const tone = point.classification === 'blocker'
+                                                                                    ? SAFETY_CONFIGS.critical.color
+                                                                                    : point.classification === 'bad'
+                                                                                        ? SAFETY_CONFIGS.poor.color
+                                                                                        : point.classification === 'good'
+                                                                                            ? SAFETY_CONFIGS.excellent.color
+                                                                                            : 'text-muted-foreground';
+                                                                                return (
+                                                                                    <li key={point.caseId}>
+                                                                                        <details>
+                                                                                            <summary className="flex cursor-pointer list-none items-start gap-2 py-1">
+                                                                                                <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
+                                                                                                <span className="text-xs underline decoration-dotted">{point.title}</span>
+                                                                                            </summary>
+                                                                                            <blockquote className="ml-6 border-l-2 pl-2 text-[11px] text-muted-foreground">
+                                                                                                “{point.quote}”
+                                                                                            </blockquote>
+                                                                                            <a
+                                                                                                href={visiblePolicyReport.policyUrl}
+                                                                                                target="_blank"
+                                                                                                rel="noopener noreferrer"
+                                                                                                className="ml-6 text-[11px] underline text-muted-foreground"
+                                                                                            >
+                                                                                                {t('Open the policy')}
+                                                                                            </a>
+                                                                                        </details>
+                                                                                    </li>
+                                                                                );
+                                                                            })}
+                                                                        </ul>
+                                                                        <p className="pt-1 text-[11px] text-muted-foreground break-all">
+                                                                                    {visiblePolicyReport.policyUrl}
+                                                                        </p>
+                                                                        <p className="text-[11px] text-muted-foreground">
+                                                                            {t('Read {{read}} of {{total}} numbered sentences. Generated on this device by {{model}} · {{date}} · {{version}}.', {
+                                                                                read: visiblePolicyReport.sentencesRead,
+                                                                                total: visiblePolicyReport.sentencesTotal,
                                                                                 model: visiblePolicyReport.model,
                                                                                 date: new Date(visiblePolicyReport.generatedAt).toLocaleDateString(),
+                                                                                version: visiblePolicyReport.promptVersion,
                                                                             })}
                                                                         </p>
                                                                     </div>

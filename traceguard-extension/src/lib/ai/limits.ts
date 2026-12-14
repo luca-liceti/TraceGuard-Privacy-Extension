@@ -18,6 +18,21 @@ export const MAX_SUMMARY_CHARS = 1_200;
 export const SUMMARY_CHAR_TARGET = 1_000;
 
 /**
+ * The quality bar from T41: every accepted audit is under 60 words. The fact
+ * guard rejects a longer reply so a small model cannot pass by ignoring the
+ * limit.
+ */
+export const MAX_SUMMARY_WORDS = 60;
+
+/**
+ * The smaller target the prompt asks for. A small model tends to land close to
+ * the number it is given: with a 60-word ask, most accepted audits sat at 55 to
+ * 60 words and five of thirty runs overshot the hard bound. Asking for 45
+ * leaves headroom for that overshoot without changing what is accepted.
+ */
+export const SUMMARY_WORD_TARGET = 45;
+
+/**
  * Context requested for a summary. The prompt is capped at 9,000 characters
  * (about 2,500 tokens) plus 768 output tokens, and Ollama defaults to 4K below
  * 24 GiB of VRAM, which leaves no headroom for a long Overview.

@@ -22,7 +22,7 @@ export const POLICY_PATH_PROBES = [
 
 /** Probing is the last resort, so it stays bounded. */
 export const MAX_POLICY_PROBES = 8;
-/** Opening a tab per candidate is expensive, so only the strongest few are tried. */
+/** Fetching every candidate is expensive, so only the strongest few are tried. */
 export const MAX_POLICY_CANDIDATES = 4;
 
 export interface RawPolicyLink {
@@ -31,7 +31,7 @@ export interface RawPolicyLink {
 }
 
 /**
- * True for loopback, link-local, and private hosts.
+ * True for loopback, link-local, CGNAT, and private hosts.
  *
  * A page-controlled candidate must never make the worker fetch a local or LAN
  * address, so page links are also restricted to the page's registrable site.
@@ -42,7 +42,23 @@ export function isPrivateHost(hostname: string): boolean {
     if (!host) return true;
     if (host === 'localhost' || host.endsWith('.localhost')) return true;
     if (host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.home.arpa')) return true;
-    if (host === '0.0.0.0' || host === '::1') return true;
+    if (host === '0.0.0.0' || host === '::1' || host === '::') return true;
+
+    // An IPv4-mapped IPv6 address reaches the same host. The URL parser
+    // normalizes ::ffff:127.0.0.1 to ::ffff:7f00:1, so parse both forms.
+    if (host.startsWith('::ffff:')) {
+        const mapped = host.slice('::ffff:'.length);
+        const dotted = mapped.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+        if (dotted) return isPrivateHost(dotted[1]);
+        const hex = mapped.split(':');
+        if (hex.length === 2 && hex.every(part => /^[0-9a-f]{1,4}$/.test(part))) {
+            const high = parseInt(hex[0], 16);
+            const low = parseInt(hex[1], 16);
+            return isPrivateHost(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+        }
+        // An unusual mapped form is treated as private rather than guessed.
+        return true;
+    }
 
     if (host.includes(':')) {
         const first = host.split(':')[0];
@@ -58,9 +74,28 @@ export function isPrivateHost(hostname: string): boolean {
     return a === 0
         || a === 10
         || a === 127
+        || (a === 100 && b >= 64 && b <= 127) // 100.64.0.0/10, carrier NAT
         || (a === 169 && b === 254)
         || (a === 172 && b >= 16 && b <= 31)
         || (a === 192 && b === 168);
+}
+
+/**
+ * The one URL rule for policy pages: HTTPS only, no credentials, and no
+ * private host. The extension service worker runs with host permissions, so
+ * this is what stops a page-supplied link from making it read a LAN address or
+ * a URL that carries a user name and password.
+ */
+export function isAllowedPolicyUrl(value: string): boolean {
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        return false;
+    }
+    if (url.protocol !== 'https:') return false;
+    if (url.username || url.password) return false;
+    return !isPrivateHost(url.hostname);
 }
 
 /**
@@ -115,7 +150,7 @@ export function rankPolicyLinks(raw: readonly RawPolicyLink[], pageUrl: string):
         } catch {
             return;
         }
-        if (candidate.protocol !== 'https:' && candidate.protocol !== 'http:') return;
+        if (!isAllowedPolicyUrl(candidate.href)) return;
         if (isSamePageAnchor(candidate, page)) return;
         // A PDF policy cannot be read by a content script, so it is not a candidate.
         if (/\.(?:pdf|docx?|zip)$/i.test(candidate.pathname)) return;
@@ -170,8 +205,7 @@ export function documentUrls(documents: readonly { url?: unknown }[] | undefined
         } catch {
             continue;
         }
-        if (candidate.protocol !== 'https:' && candidate.protocol !== 'http:') continue;
-        if (isPrivateHost(candidate.hostname)) continue;
+        if (!isAllowedPolicyUrl(candidate.href)) continue;
         const key = `${candidate.origin}${candidate.pathname}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -188,7 +222,10 @@ export function probeUrls(pageUrl: string): string[] {
     } catch {
         return [];
     }
-    return POLICY_PATH_PROBES.slice(0, MAX_POLICY_PROBES).map(path => `${page.origin}${path}`);
+    // Probe over HTTPS even when the page was served over HTTP. A policy
+    // fetched over plain HTTP can be altered in transit.
+    const origin = page.protocol === 'https:' ? page.origin : page.origin.replace(/^http:/, 'https:');
+    return POLICY_PATH_PROBES.slice(0, MAX_POLICY_PROBES).map(path => `${origin}${path}`);
 }
 
 /** Assemble the capture order: ToS;DR documents, then ranked anchors, then probes. */

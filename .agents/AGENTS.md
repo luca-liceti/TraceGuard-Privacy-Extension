@@ -49,6 +49,10 @@
 - CI (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main` and `dev`, so a change is tested on either branch. A pull request into `main` still needs a green run before merge.
 - Full reasoning: record [0009](adr/0009-dev-branch-workflow.md).
 
+## Dev server
+
+- `public/theme-boot.js` is referenced only by an HTML `<script src>`. CRXJS dev rewrites every page script into a module import, and Vite refuses to import a public file, so `vite.config.ts` serves that one request from the public folder. Never import the file from source: the production CSP needs a classic external script before the bundle.
+
 ## Commits
 
 - Commit every change. Do not leave work uncommitted across turns: once a change is done and its typecheck, tests, and build pass, commit it before starting the next thing. You have standing permission to commit without asking each time; commit as the last step of the change, not as a separate request.
@@ -88,6 +92,12 @@
 - Keep the precise details. Simple is not vague: name the file, the function, and the exact behaviour, then describe it in words a reader new to the code can follow.
 - When something is only partly done, say which parts are done and which are not, rather than describing it as finished.
 - When presenting options or asking the user to choose, always name the option you recommend and give the reason in one sentence. A list of options with no recommendation leaves the decision unfinished.
+
+## Plans
+
+- A new roadmap item needs a named behaviour, a gate, and a kill criterion before it is added. Work
+  that cannot name all three is not a roadmap item.
+- The task list for current work is `PLAN.md` at the repository root. Read it before starting work, and update the task's line in the same commit as the work. A plan that lives only in the chat is lost when the conversation is shortened, so write it down before starting the first task.
 
 ## Keeping these rules current
 

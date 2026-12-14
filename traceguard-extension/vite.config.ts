@@ -23,7 +23,7 @@
  * TO DEV: Run `npm run dev` - starts a dev server with hot reload
  * =============================================================================
  */
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { crx } from '@crxjs/vite-plugin'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
@@ -31,8 +31,35 @@ import path from 'path'
 import fs from 'fs'
 import rawManifest from './manifest.json'
 import pkg from './package.json'
+import { isThemeBootImport } from './src/lib/theme-boot-dev'
 
 const DEV_SERVER_PORT = 5173
+
+/**
+ * CRXJS rewrites every script in a page into a module import. That includes
+ * `public/theme-boot.js`, and Vite refuses to import a public file. Serve the
+ * one dev request straight from the public folder; the production build still
+ * loads it as a classic script before the bundle.
+ */
+function serveThemeBootInDev(): Plugin {
+  return {
+    name: 'traceguard-theme-boot-dev',
+    apply: 'serve',
+    configureServer(server) {
+      const file = path.resolve(server.config.publicDir, 'theme-boot.js')
+      const code = fs.readFileSync(file, 'utf8')
+      server.middlewares.use((req, res, next) => {
+        if (!isThemeBootImport(req.url, req.method)) {
+          next()
+          return
+        }
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-cache')
+        res.end(code)
+      })
+    },
+  }
+}
 
 // CRXJS serves the extension from the Vite dev server while developing, and the
 // background worker proxies the popup's own request there. The packaged manifest
@@ -93,6 +120,7 @@ export default defineConfig(({ command }) => {
     plugins: [
       react(),
       crx({ manifest }),
+      serveThemeBootInDev(),
       viteStaticCopy({
         targets: [
           {
@@ -114,6 +142,10 @@ export default defineConfig(({ command }) => {
           {
             src: 'src/assets/disconnect-services.json',
             dest: 'assets'
+          },
+          {
+            src: 'src/assets/icons/lock-*.png',
+            dest: 'src/assets/icons'
           },
           ...tosdrTargets
         ]

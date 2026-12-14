@@ -1,127 +1,109 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SummaryRequest } from './types';
+import { deriveKeyFromPassword } from '../crypto';
+import { preparePrivacyPolicyText } from './policy-text';
+import { hashPolicyContent, POLICY_REPORT_PROMPT_VERSION, type PolicyReportResult } from './policy-report';
+import { readCachedPolicyReport } from './policy-report-cache';
 
-const mocks = vi.hoisted(() => ({
-    summarize: vi.fn(),
-    ratePolicy: vi.fn(),
-    savePolicy: vi.fn(),
-}));
+vi.mock('./policy-report', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('./policy-report')>();
+    return { ...actual, ratePrivacyPolicyLocally: vi.fn() };
+});
 
-vi.mock('./ollama', () => ({ summarizeWithOllama: mocks.summarize }));
-vi.mock('./policy-report', () => ({ ratePrivacyPolicyLocally: mocks.ratePolicy }));
-vi.mock('./policy-report-cache', () => ({ saveCachedPolicyReport: mocks.savePolicy }));
+import { ratePrivacyPolicyLocally } from './policy-report';
+import { startPolicyReportJob } from './background-jobs';
 
-import { startPolicyReportJob, startSummaryJob } from './background-jobs';
-import { readStoredSummary, summaryStoreKey } from './summary-store';
+const policyText = `Privacy Policy\n${'We collect personal data to provide our services. You may request deletion of your information. '.repeat(12)}`;
 
-const request: SummaryRequest = {
-    subject: 'site',
-    subjectName: 'example.com',
-    facts: [{ label: 'Website Safety Score', value: '72 out of 100' }],
-};
+async function unlock(): Promise<void> {
+    const key = await deriveKeyFromPassword('test-password', new Uint8Array(16));
+    const raw = await crypto.subtle.exportKey('raw', key);
+    const hex = Array.from(new Uint8Array(raw), byte => byte.toString(16).padStart(2, '0')).join('');
+    await chrome.storage.session.set({ cryptoKeyHex: hex });
+}
 
-const policyPage = {
-    url: 'https://example.com/privacy-policy',
-    title: 'Privacy Policy',
-    text: 'We collect personal data. '.repeat(30),
-};
+async function makeReport(domain: string): Promise<PolicyReportResult> {
+    const prepared = preparePrivacyPolicyText({
+        url: `https://${domain}/privacy`,
+        title: 'Privacy Policy',
+        text: policyText,
+    });
+    return {
+        status: 'provisional',
+        score: 58,
+        grade: 'C',
+        evidence: ['You may request deletion of your information.'],
+        points: [{
+            caseId: 'deletion-right',
+            title: 'You can delete your account and your data',
+            topic: 'Your rights',
+            classification: 'good',
+            quote: 'You may request deletion of your information.',
+        }],
+        model: 'qwen3.5:9b',
+        promptVersion: POLICY_REPORT_PROMPT_VERSION,
+        policyUrl: `https://${domain}/privacy`,
+        contentHash: await hashPolicyContent(prepared.ok ? prepared.text : policyText),
+        sentencesRead: 10,
+        sentencesTotal: 10,
+        generatedAt: Date.now(),
+    };
+}
 
-const report = {
-    status: 'provisional',
-    score: 16,
-    grade: 'E',
-    summary: '',
-    evidence: [],
-    points: [],
-    model: 'qwen3.5:9b',
-    promptVersion: 'policy-report-v4',
-    generatedAt: 1000,
-};
-
-beforeEach(() => {
+beforeEach(async () => {
     vi.clearAllMocks();
+    await chrome.storage.local.clear();
+    await chrome.storage.session.remove('cryptoKeyHex');
+    await unlock();
 });
 
-describe('startSummaryJob', () => {
-    it('stores the running state, then the result', async () => {
-        mocks.summarize.mockResolvedValue({
-            text: 'The site is safe.',
-            model: 'qwen3.5:0.8b',
-            generatedAt: 2000,
+describe('policy report jobs', () => {
+    it('reuses the report for the same policy text on another site without calling the model', async () => {
+        const firstReport = await makeReport('first.example');
+        vi.mocked(ratePrivacyPolicyLocally).mockResolvedValue(firstReport);
+
+        const first = await startPolicyReportJob({
+            domain: 'first.example',
+            page: { url: 'https://first.example/privacy', title: 'Privacy Policy', text: policyText },
+            model: 'qwen3.5:9b',
         });
+        expect(first.score).toBe(58);
+        expect(ratePrivacyPolicyLocally).toHaveBeenCalledTimes(1);
 
-        const result = await startSummaryJob(request, 'qwen3.5:0.8b');
-
-        expect(result).toMatchObject({
-            status: 'done',
-            text: 'The site is safe.',
-            model: 'qwen3.5:0.8b',
-            generatedAt: 2000,
-        });
-        const stored = await readStoredSummary(summaryStoreKey(request));
-        expect(stored).toMatchObject({ status: 'done', text: 'The site is safe.' });
-    });
-
-    it('stores a failed result instead of leaving it running', async () => {
-        mocks.summarize.mockRejectedValue(new Error('The generated summary was discarded.'));
-
-        const result = await startSummaryJob(request, 'qwen3.5:0.8b');
-
-        expect(result).toMatchObject({
-            status: 'error',
-            error: 'The generated summary was discarded.',
-        });
-        const stored = await readStoredSummary(summaryStoreKey(request));
-        expect(stored).toMatchObject({ status: 'error' });
-    });
-
-    it('shares one running job for the same subject', async () => {
-        let finish!: (value: unknown) => void;
-        mocks.summarize.mockReturnValue(new Promise((resolve) => {
-            finish = resolve;
-        }));
-        const dedupeRequest = { ...request, subjectName: 'dedupe.example' };
-
-        const first = startSummaryJob(dedupeRequest, 'qwen3.5:0.8b');
-        const second = startSummaryJob(dedupeRequest, 'qwen3.5:0.8b');
-
-        expect(first).toBe(second);
-        await vi.waitFor(() => expect(mocks.summarize).toHaveBeenCalledTimes(1));
-
-        finish({ text: 'One result.', model: 'qwen3.5:0.8b', generatedAt: 2000 });
-        await first;
-    });
-});
-
-describe('startPolicyReportJob', () => {
-    it('rates the page and writes the shared cache', async () => {
-        mocks.ratePolicy.mockResolvedValue(report);
-
-        const result = await startPolicyReportJob({
-            domain: 'example.com',
-            page: policyPage,
+        // The second site serves the same policy text under its own URL.
+        const second = await startPolicyReportJob({
+            domain: 'second.example',
+            page: { url: 'https://second.example/legal/privacy', title: 'Privacy', text: policyText },
             model: 'qwen3.5:9b',
         });
 
-        expect(result).toBe(report);
-        expect(mocks.ratePolicy).toHaveBeenCalledWith({ ...policyPage, model: 'qwen3.5:9b' });
-        expect(mocks.savePolicy).toHaveBeenCalledWith('example.com', report);
+        expect(second.contentHash).toBe(firstReport.contentHash);
+        expect(ratePrivacyPolicyLocally).toHaveBeenCalledTimes(1);
+        expect(await readCachedPolicyReport('second.example')).toMatchObject({
+            contentHash: firstReport.contentHash,
+        });
     });
 
-    it('shares one running job for the same domain', async () => {
-        let finish!: (value: unknown) => void;
-        mocks.ratePolicy.mockReturnValue(new Promise((resolve) => {
-            finish = resolve;
-        }));
+    it('runs the model again when the policy text changed', async () => {
+        vi.mocked(ratePrivacyPolicyLocally).mockImplementation(async (input) => {
+            const hash = await hashPolicyContent(input.text);
+            return { ...(await makeReport('changed.example')), contentHash: hash };
+        });
 
-        const input = { domain: 'dedupe.example', page: policyPage, model: 'qwen3.5:9b' };
-        const first = startPolicyReportJob(input);
-        const second = startPolicyReportJob(input);
+        await startPolicyReportJob({
+            domain: 'changed.example',
+            page: { url: 'https://changed.example/privacy', title: 'Privacy Policy', text: policyText },
+            model: 'qwen3.5:9b',
+        });
+        await startPolicyReportJob({
+            domain: 'changed.example',
+            page: {
+                url: 'https://changed.example/privacy',
+                title: 'Privacy Policy',
+                text: `${policyText} We also share data with advertising partners for measurement.`,
+            },
+            model: 'qwen3.5:9b',
+        });
 
-        expect(first).toBe(second);
-        expect(mocks.ratePolicy).toHaveBeenCalledTimes(1);
-
-        finish(report);
-        await first;
+        expect(ratePrivacyPolicyLocally).toHaveBeenCalledTimes(2);
     });
 });

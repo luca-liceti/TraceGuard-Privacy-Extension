@@ -14,7 +14,7 @@
  *    dropping the bare host would leave the row still allowed.
  * =============================================================================
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
@@ -64,6 +64,49 @@ async function storedWhitelist(): Promise<string[]> {
     return (settings as { whitelist?: string[] } | undefined)?.whitelist ?? []
 }
 
+describe('personal-info count label', () => {
+    it('says the count covers only the last 100 entries', async () => {
+        await seed({
+            exposure: { email: ['once.com'] },
+            siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
+        })
+        await chrome.storage.local.set({
+            piiDetections: [{
+                timestamp: Date.now(),
+                site: 'once.com',
+                fieldType: 'email',
+                sensitivity: 'MEDIUM',
+                siteWSS: 80,
+                scoreImpact: -1,
+            }],
+        })
+        renderPage()
+
+        expect(await screen.findByText('Up to the last 100 entries.')).toBeInTheDocument()
+    })
+})
+
+describe('footprint summary', () => {
+    it('counts sites, data types, and entries that need a review', async () => {
+        await seed({
+            exposure: { email: ['a.com', 'b.com'], card: ['c.com'] },
+        })
+        renderPage()
+
+        const summary = await screen.findByRole('region', { name: 'Footprint summary' })
+
+        const sites = within(summary).getByText('Sites that received data')
+        expect(within(sites.parentElement as HTMLElement).getByText('3')).toBeInTheDocument()
+
+        const types = within(summary).getByText('Data types handed over')
+        expect(within(types.parentElement as HTMLElement).getByText('2')).toBeInTheDocument()
+
+        // No site is in the cache, so all three entries are flagged as forgotten.
+        const review = within(summary).getByText('Entries to review')
+        expect(within(review.parentElement as HTMLElement).getByText('3')).toBeInTheDocument()
+    })
+})
+
 describe('allow control on Your Footprint', () => {
     it('allows a site from its row, and a second click takes it back', async () => {
         await seed({
@@ -75,6 +118,8 @@ describe('allow control on Your Footprint', () => {
         expect(screen.queryByText('Allowing a site exempts it from the handover penalty. Nothing is deleted.')).not.toBeInTheDocument()
         const allow = await screen.findByRole('button', { name: 'Allow: once.com' })
         expect(allow).toHaveAttribute('aria-pressed', 'false')
+        // The control waits for the stored allow list before it accepts a click.
+        await waitFor(() => expect(allow).toBeEnabled())
         fireEvent.click(allow)
 
         await waitFor(async () => expect(await storedWhitelist()).toContain('once.com'))
@@ -99,6 +144,7 @@ describe('allow control on Your Footprint', () => {
         renderPage()
 
         const [allow] = await screen.findAllByRole('button', { name: 'Allow: once.com' })
+        await waitFor(() => expect(allow).toBeEnabled())
         fireEvent.click(allow)
 
         await waitFor(async () => expect(await storedWhitelist()).toContain('once.com'))
@@ -114,6 +160,7 @@ describe('allow control on Your Footprint', () => {
         renderPage()
 
         const allowed = await screen.findByRole('button', { name: 'Remove from allow list: www.patreon.com' })
+        await waitFor(() => expect(allowed).toBeEnabled())
         fireEvent.click(allowed)
 
         await waitFor(async () => expect(await storedWhitelist()).not.toContain('patreon.com'))

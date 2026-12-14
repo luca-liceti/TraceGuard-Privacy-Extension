@@ -42,7 +42,7 @@
  * vault is locked.
  */
 
-import { StorageSchema, UserSettings, AppState } from './types';
+import { StorageSchema, UserSettings, AppState, SiteRiskData } from './types';
 import { encryptData, decryptDataStrict, generateAesKey, exportKey, importKey, DECRYPT_FAILED } from './crypto';
 import { captureError, logEvent } from './diagnostics';
 import { MAX_EXPOSURE_DOMAINS_PER_TYPE, trimExposureDomains } from './exposure';
@@ -101,6 +101,135 @@ export async function readBuffer<T = any>(name: string): Promise<T | null> {
 export async function writeBuffer(name: string, value: any): Promise<void> {
     const key = await getBufferKey();
     await chrome.storage.session.set({ [name]: await encryptData(key, value) });
+}
+
+/**
+ * Limits for the locked-vault site buffer. The buffer is one encrypted value in
+ * chrome.storage.session, which Chrome caps at 10 MB for the whole session, so
+ * it is bounded twice: at most 500 sites, and at most 4 MB of JSON before
+ * encryption. A worst-case site record with enriched details is about 134 KB,
+ * so the byte limit is the one that protects the quota; the count limit stops
+ * many small records from making the read-modify-write slow. Base64 adds about
+ * a third, so 4 MB of JSON stores at roughly 5.4 MB and leaves room for the
+ * other buffers and the vault key.
+ */
+export const BUFFERED_SITE_MAX = 500;
+export const BUFFERED_SITE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Trims the locked-vault site buffer to both limits, dropping the site analyzed
+ * longest ago first, the same order the site cache cap uses. The trim is logged
+ * at warn because the dropped entries were never written to disk and cannot be
+ * recovered.
+ */
+export function trimBufferedSiteCache(map: Record<string, SiteRiskData>): number {
+    const entries = Object.entries(map);
+    if (entries.length === 0) return 0;
+
+    // Measure each entry as it is written: quoted domain, colon, value, comma.
+    // The sum overestimates the whole object by at most one comma, so a total
+    // under the budget always serializes under the budget.
+    const encoder = new TextEncoder();
+    const encodedSize = (value: unknown) => encoder.encode(JSON.stringify(value) ?? '').length;
+    const sizes = new Map<string, number>();
+    let totalBytes = 2; // the enclosing braces
+    for (const [domain, site] of entries) {
+        const size = encodedSize(domain) + 1 + encodedSize(site) + 1;
+        sizes.set(domain, size);
+        totalBytes += size;
+    }
+
+    const overCount = Math.max(0, entries.length - BUFFERED_SITE_MAX);
+    if (overCount === 0 && totalBytes <= BUFFERED_SITE_BYTES) return 0;
+
+    entries.sort(([, a], [, b]) => Number(a.lastAnalyzed ?? 0) - Number(b.lastAnalyzed ?? 0));
+    let removed = 0;
+    for (const [domain] of entries) {
+        if (removed >= overCount && totalBytes <= BUFFERED_SITE_BYTES) break;
+        delete map[domain];
+        totalBytes -= sizes.get(domain) ?? 0;
+        removed += 1;
+    }
+    if (removed === 0) return 0;
+    logEvent('storage', 'warn', 'buffered_site_cache_trimmed', 'Trimmed the locked-vault site buffer to its limits', {
+        removed,
+        remaining: entries.length - removed,
+        bytes: totalBytes,
+    });
+    return removed;
+}
+
+/**
+ * Limits for the locked-vault detector log buffer. The flush path keeps at
+ * most 5,000 logs, but that journal is read back only after an unlock, and the
+ * session area is shared with the site buffer and every other writer. Without
+ * a bound here, a long locked session grew this buffer for every navigation
+ * and could reach the 10 MB quota silently. Base64 adds about a third, so the
+ * 512 KB JSON budget stores at roughly 0.7 MB and keeps the measured total
+ * under the quota even when every other writer is at its cap.
+ */
+export const BUFFERED_LOG_MAX = 1_000;
+export const BUFFERED_LOG_BYTES = 512 * 1024;
+
+/**
+ * Trims the locked-vault detector log buffer, dropping the oldest entries
+ * first, the same order the flush and the site buffer use. The trim is logged
+ * at warn because the dropped entries were never written to disk. The newest
+ * entry is always kept, so the current page's findings survive even if one
+ * record is larger than the whole budget.
+ */
+export function trimBufferedDetectorLogs(logs: import('./types').DetectorLogEntry[]): number {
+    if (logs.length === 0) return 0;
+    const encoder = new TextEncoder();
+    const sizeOf = (entry: unknown) => encoder.encode(JSON.stringify(entry) ?? '').length;
+
+    const overCount = Math.max(0, logs.length - BUFFERED_LOG_MAX);
+    const totalBytes = logs.reduce((sum, entry) => sum + sizeOf(entry) + 1, 2);
+    if (overCount === 0 && totalBytes <= BUFFERED_LOG_BYTES) return 0;
+
+    // Walk from the newest entry and keep what fits both limits.
+    let keptBytes = 2;
+    let kept = 0;
+    for (let index = logs.length - 1; index >= 0 && kept < BUFFERED_LOG_MAX; index -= 1) {
+        const size = sizeOf(logs[index]) + 1;
+        if (kept > 0 && keptBytes + size > BUFFERED_LOG_BYTES) break;
+        keptBytes += size;
+        kept += 1;
+    }
+    const removed = logs.length - kept;
+    if (removed === 0) return 0;
+    logs.splice(0, removed);
+    logEvent('storage', 'warn', 'buffered_detector_logs_trimmed', 'Trimmed the locked-vault detector log buffer to its limits', {
+        removed,
+        remaining: logs.length,
+        bytes: keptBytes,
+    });
+    return removed;
+}
+
+/** Stores one site analysis while the vault is locked, then trims to the cap. */
+export async function bufferSiteData(site: SiteRiskData): Promise<void> {
+    if (!site?.domain) return;
+    const buffered = (await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache')) || {};
+    buffered[site.domain] = site;
+    trimBufferedSiteCache(buffered);
+    await writeBuffer('bufferedSiteCache', buffered);
+}
+
+/**
+ * Visits recorded since the lock that are not in the encrypted store yet. Sums
+ * the per-site counts, because the buffer holds one record per domain with a
+ * cumulative count rather than one record per visit.
+ */
+export async function getBufferedVisitCount(): Promise<number> {
+    const buffered = await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache');
+    if (!buffered) return 0;
+    let visits = 0;
+    for (const site of Object.values(buffered)) {
+        const count = Number(site?.visitCount);
+        if (Number.isFinite(count) && count > 0) visits += count;
+    }
+    return visits;
 }
 
 // =============================================================================
@@ -172,7 +301,9 @@ async function persistDetectorLogs(
             id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             timestamp: Date.now()
         }));
-        await writeBuffer('bufferedDetectorLogs', [...buffered, ...stamped]);
+        const combined = [...buffered, ...stamped];
+        trimBufferedDetectorLogs(combined);
+        await writeBuffer('bufferedDetectorLogs', combined);
         return;
     } else {
         logs = (raw || []) as import('./types').DetectorLogEntry[];
@@ -457,6 +588,9 @@ export const storage = {
             'logs',
             'detectorLogs',
             'errorLog',
+            // Generated policy reports are part of the activity record the
+            // dialog promises to delete.
+            'localPolicyReports',
         ]);
         await chrome.storage.session.remove([
             'bufferedDetectorLogs',

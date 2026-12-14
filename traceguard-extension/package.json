@@ -1,6 +1,6 @@
 {
   "name": "traceguard-extension",
-  "version": "2.0.1",
+  "version": "2.2.0",
   "description": "Real-time privacy scoring and tracking alerts Chrome extension with WSS/UPS metrics",
   "main": "index.js",
   "scripts": {
@@ -17,6 +17,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "pretest:e2e": "npm run build",
+    "test:e2e": "playwright test",
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives",
     "typecheck": "tsc --noEmit"
   },
@@ -69,6 +71,7 @@
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "2.7.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.9.1",
@@ -82,6 +85,7 @@
     "@vitejs/plugin-react": "^5.1.1",
     "@vitest/coverage-v8": "^4.1.11",
     "autoprefixer": "^10.4.22",
+    "axe-core": "^4.14.1",
     "chrome-webstore-upload-cli": "^4.0.1",
     "eslint": "^8.57.0",
     "eslint-plugin-react-hooks": "^7.1.1",

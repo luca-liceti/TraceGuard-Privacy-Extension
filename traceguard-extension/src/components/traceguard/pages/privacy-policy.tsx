@@ -25,7 +25,7 @@ export default function PrivacyPolicyPage() {
         </p>
 
         <p>
-          {t("Local Policy Reports are off by default. When enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard fetches up to four policy pages without cookies or site credentials; each policy host receives an ordinary request and can observe network metadata, including your IP address. If fetched HTML has no readable policy text, one inactive tab may open briefly as a fallback using your browser session. It may send applicable cookies and appear in history, and is closed after reading. Up to 30,000 characters of policy text and its page address are sent only to Ollama on this device. The report is saved locally for seven days, is provisional, and does not change the site's score. Turning the feature off deletes saved reports.")}
+          {t("Local Policy Reports are off by default. When enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard fetches up to four policy pages without cookies or site credentials; each policy host receives an ordinary request and can observe network metadata, including your IP address. If fetched HTML has no readable policy text, no report is created. Up to 30,000 characters of policy text and its page address are sent only to Ollama on this device. The report is saved locally for seven days, is provisional, and does not change the site's score. Turning the feature off deletes saved reports.")}
         </p>
 
         <p>

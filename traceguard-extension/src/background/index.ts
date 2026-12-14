@@ -42,7 +42,7 @@ import { capturePolicyText, type PolicyCaptureDeps, type PolicyPageReply } from 
 import { startPolicyReportJob, startSummaryJob } from './ai-jobs';
 import { startPolicyReportMessageSchema, startSummaryMessageSchema } from '../lib/ai/job-messages';
 import { extractPolicyDocument } from '../lib/ai/policy-text';
-import { policyCandidates } from '../lib/policy-links';
+import { isAllowedPolicyUrl, policyCandidates } from '../lib/policy-links';
 import { evaluateNotificationBudget, readShownNotifications } from '../lib/notification-budget';
 import { buildPIILedgerContext, calculatePIIPenalty, evaluatePIIEntry, PIIEntryDecision, type PIILedgerContext } from '../lib/pii';
 import { scoreUps, buildHandovers, handoverBaseWeight } from '../lib/ups';
@@ -56,6 +56,7 @@ import { isLocalUrl } from '../lib/utils';
 import { runDataMigrations } from './services/migrations';
 import i18n from '../lib/i18n';
 import { clearTabBadge, reapplyTabBadge, evictTabBadge, setToolbarLocked } from './badge-icon';
+import { clearLockedVaultStartupNotice, showLockedVaultStartupNotice } from './startup-notice';
 
 // The User Privacy Score chart offers Today / 7-day / 30-day views, so the
 // rolling score history must cover at least a month of visits (one entry is
@@ -120,27 +121,85 @@ async function createNotification(
     }
 }
 
-chrome.notifications.onClicked.addListener(async (notificationId) => {
+const PENDING_NOTIFICATION_TARGET = 'pendingNotificationTarget';
+const DASHBOARD_URL = 'src/dashboard/index.html';
+
+/**
+ * Opens what a notification click points at. Returns 'locked' when the list is
+ * encrypted and the vault is closed, so the caller can keep the click for the
+ * unlock instead of losing it to the dashboard home page.
+ */
+async function openNotificationTarget(notificationId: string): Promise<'opened' | 'not-found' | 'locked'> {
     // Notifications are stored encrypted whenever the vault has been set up,
-    // so decrypt before looking up the clicked id. Without this, every click
-    // would fall through to the generic dashboard.
+    // so decrypt before looking up the clicked id.
     const key = await getCryptoKey();
     const result = await chrome.storage.local.get('notifications');
     const raw = result.notifications;
     let notifications: any[] = [];
     if (typeof raw === 'string') {
-        if (key) notifications = (await decryptData<any[]>(key, raw)) || [];
+        if (!key) return 'locked';
+        notifications = (await decryptData<any[]>(key, raw)) || [];
     } else {
         notifications = Array.isArray(raw) ? raw : [];
     }
     const notification = notifications.find((n: any) => n.id === notificationId);
-    
-    if (notification && notification.actionUrl) {
-        chrome.tabs.create({ url: chrome.runtime.getURL(`src/dashboard/index.html#${notification.actionUrl}`) });
-    } else {
-        chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html') });
+    if (!notification) return 'not-found';
+    const path = notification.actionUrl;
+    chrome.tabs.create({ url: chrome.runtime.getURL(path ? `${DASHBOARD_URL}#${path}` : DASHBOARD_URL) });
+    return 'opened';
+}
+
+chrome.notifications.onClicked.addListener(async (notificationId) => {
+    try {
+        const result = await openNotificationTarget(notificationId);
+        if (result === 'opened') return;
+        if (result === 'locked') {
+            // The click cannot be resolved until the list is readable. Keep the
+            // id, and show the lock screen now so the click has a visible result.
+            await chrome.storage.session.set({ [PENDING_NOTIFICATION_TARGET]: notificationId });
+        }
+        chrome.tabs.create({ url: chrome.runtime.getURL(DASHBOARD_URL) });
+    } catch (error) {
+        logEvent('background', 'warn', 'notification_click_failed', 'Could not open the clicked notification', {
+            error: String(error),
+        });
+        chrome.tabs.create({ url: chrome.runtime.getURL(DASHBOARD_URL) });
     }
 });
+
+/**
+ * The card's last line of defence. A page can delete any DOM node, so when it
+ * deletes the card's host, the warning moves to a system notification the page
+ * cannot reach. The entry itself is already penalized by the blocked handler.
+ */
+async function notifyBlockedPiiCard(domain: string): Promise<void> {
+    try {
+        await chrome.notifications.create('pii-card-blocked', {
+            type: 'basic',
+            iconUrl: 'src/assets/icons/icon-128.png',
+            title: i18n.t('TraceGuard warning blocked'),
+            message: i18n.t('A page hid a warning about personal info on {{domain}}. Treat the site as unsafe and open the dashboard.', { domain }),
+            priority: 2,
+            requireInteraction: true,
+        });
+    } catch (error) {
+        captureError('pii', error, 'pii_card_blocked_notice_failed');
+    }
+}
+
+/**
+ * Completes a click that happened while the vault was locked. The unlock has
+ * just flushed the buffer, so the notification list can be decrypted now.
+ */
+async function openPendingNotificationTarget(): Promise<void> {
+    const stored = await chrome.storage.session.get(PENDING_NOTIFICATION_TARGET);
+    const id = stored[PENDING_NOTIFICATION_TARGET];
+    if (typeof id !== 'string' || !id) return;
+    const result = await openNotificationTarget(id);
+    // 'locked' keeps the target for the next unlock. 'not-found' clears it:
+    // the lock screen already opened for this click, so a second tab is noise.
+    if (result !== 'locked') await chrome.storage.session.remove(PENDING_NOTIFICATION_TARGET);
+}
 
 const DATABASE_REFRESH_ALARM = 'databaseRefresh';
 const CLEANUP_ALARM = 'cleanupLogs';
@@ -508,44 +567,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'session' || !changes.cryptoKeyHex) return;
     void setToolbarLocked(!changes.cryptoKeyHex.newValue);
+    if (changes.cryptoKeyHex.newValue) void clearLockedVaultStartupNotice();
 });
 
 // =============================================================================
 // EXTENSION LIFECYCLE EVENTS
 // These functions run when the extension is installed or the browser opens
 // =============================================================================
-
-const LOCKED_VAULT_NOTICE_ID = 'vault-locked-startup';
-const LOCKED_VAULT_NOTICE_SHOWN = 'lockedVaultStartupNoticeShown';
-
-/**
- * Shows one OS notification at browser start when a vault exists but the
- * session key is gone. The session flag caps it at one per browser start: a
- * worker reload during startup must not show it twice. The flag is cleared
- * when the browser closes, together with the rest of session storage.
- */
-export async function showLockedVaultStartupNotice(): Promise<void> {
-    try {
-        const [local, session] = await Promise.all([
-            chrome.storage.local.get('cryptoSalt'),
-            chrome.storage.session.get(['cryptoKeyHex', LOCKED_VAULT_NOTICE_SHOWN]),
-        ]);
-        if (!local.cryptoSalt || session.cryptoKeyHex || session[LOCKED_VAULT_NOTICE_SHOWN]) return;
-        await chrome.notifications.create(LOCKED_VAULT_NOTICE_ID, {
-            type: 'basic',
-            iconUrl: 'src/assets/icons/icon-128.png',
-            title: i18n.t('TraceGuard is locked'),
-            message: i18n.t('Unlock TraceGuard to check this tab and save the activity recorded since the browser started.'),
-            priority: 1,
-        });
-        // Only a created notice spends the one-per-start cap, so a failed
-        // notification can be retried rather than silenced for the whole start.
-        await chrome.storage.session.set({ [LOCKED_VAULT_NOTICE_SHOWN]: true });
-        logEvent('startup', 'info', 'locked_vault_notice_shown', 'Showed the locked-vault notice at browser start');
-    } catch (error) {
-        captureError('startup', error, 'locked_vault_notice_failed');
-    }
-}
 
 /**
  * This runs ONCE when you first install the extension, or when the extension is updated.
@@ -748,10 +776,10 @@ async function armAutoLock(force = false): Promise<void> {
 /**
  * Browser wiring for policy capture.
  *
- * Fetch static policy HTML first, then use an inactive tab only when no fetched
- * candidate yields enough valid text. The background fetch uses the existing
- * host permission, omits cookies, and does not execute page scripts. The fallback
- * uses the browser session and may send applicable cookies.
+ * Fetch static policy HTML only. The background fetch uses the existing host
+ * permission, omits cookies, and does not execute page scripts. A page-supplied
+ * link is never opened in a normal tab, because that would load it in the
+ * user's session with cookies attached.
  */
 async function readLimitedResponseText(response: Response, maxChars: number): Promise<string | null> {
     if (!response.body) return null;
@@ -775,10 +803,10 @@ async function readLimitedResponseText(response: Response, maxChars: number): Pr
 
 const policyCaptureDeps: PolicyCaptureDeps = {
     async fetchPage(url, timeoutMs) {
-        const target = new URL(url);
-        if ((target.protocol !== 'https:' && target.protocol !== 'http:') || isLocalUrl(url)) {
+        if (!isAllowedPolicyUrl(url)) {
             return { ok: false, reason: 'invalid-candidate' };
         }
+        const target = new URL(url);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
         try {
@@ -808,7 +836,7 @@ const policyCaptureDeps: PolicyCaptureDeps = {
             } catch {
                 return { ok: false, reason: 'invalid-response-url' };
             }
-            if ((page.protocol !== 'https:' && page.protocol !== 'http:') || isLocalUrl(pageUrl)) {
+            if (!isAllowedPolicyUrl(pageUrl)) {
                 return { ok: false, reason: 'invalid-response-url' };
             }
             const document = extractPolicyDocument(html);
@@ -824,48 +852,6 @@ const policyCaptureDeps: PolicyCaptureDeps = {
             return { ok: false, reason: 'fetch-failed' };
         } finally {
             clearTimeout(timeout);
-        }
-    },
-    async openTab(url) {
-        try {
-            // The fragment makes the content script skip analysis, so reading a
-            // policy does not record its domain as a visited site.
-            const marked = url.includes('#') ? url : `${url}#tg-policy-capture`;
-            const tab = await chrome.tabs.create({ url: marked, active: false });
-            return typeof tab?.id === 'number' ? tab.id : null;
-        } catch (error) {
-            logEvent('background', 'warn', 'policy_fallback_tab_open_failed', 'Could not open a rendered policy fallback tab', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            return null;
-        }
-    },
-    async readPage(tabId, timeoutMs) {
-        const deadline = Date.now() + timeoutMs;
-        let last: PolicyPageReply = { ok: false, reason: 'timeout' };
-        while (Date.now() < deadline) {
-            try {
-                const reply = await chrome.tabs.sendMessage(tabId, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
-                if (reply) {
-                    last = reply;
-                    if (reply.ok) return reply;
-                    // These will not change while the page stays open.
-                    if (reply.reason === 'invalid-page-url' || reply.reason === 'untrusted-sender') return reply;
-                }
-            } catch {
-                // The content script has not been injected yet; keep waiting.
-            }
-            await new Promise(resolve => setTimeout(resolve, 400));
-        }
-        return last;
-    },
-    async closeTab(tabId) {
-        try {
-            await chrome.tabs.remove(tabId);
-        } catch (error) {
-            logEvent('background', 'warn', 'policy_fallback_tab_close_failed', 'Could not close a rendered policy fallback tab', {
-                error: error instanceof Error ? error.message : String(error),
-            });
         }
     },
 };
@@ -945,6 +931,16 @@ async function capturePolicyForActiveSite(expectedDomain: string, documents: unk
  * 
  * Think of it like a receptionist who directs calls to the right department.
  */
+const EXTENSION_PAGE_PREFIX = chrome.runtime.getURL('');
+/**
+ * A content script sender is a page tab. The dashboard can also live in a tab,
+ * but its URL starts with the extension origin and it keeps full privileges.
+ */
+function isPageTabSender(sender: chrome.runtime.MessageSender): boolean {
+    if (!sender.tab) return false;
+    return !(sender.url ?? '').startsWith(EXTENSION_PAGE_PREFIX);
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (_sender.id !== chrome.runtime.id) {
         logEvent('background', 'warn', 'message_rejected_unknown_sender', 'Rejected message from unknown sender', { senderId: _sender.id });
@@ -957,13 +953,24 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         tabId: _sender.tab?.id,
     });
 
+    // Privileged settings and vault messages belong to extension views. A
+    // content script runs with the extension id, but it must not change the
+    // allow list, the vault state, or the settings.
+    if (isPageTabSender(_sender) && new Set(['UNLOCK_VAULT', 'SETTINGS_CHANGED', 'ADD_TO_ALLOWLIST']).has(message.type)) {
+        logEvent('background', 'warn', 'message_rejected_content_script', 'Rejected a privileged message from a page tab', {
+            type: String(message.type),
+        });
+        sendResponse({ success: false, error: 'extension-view-required' });
+        return false;
+    }
+
     // Any message from the extension counts as activity, reset the idle timer.
     armAutoLock();
 
     // Long local AI jobs start here so closing the popup or panel does not
     // cancel them. The worker holds the message event open until the job ends.
     if (message.type === 'START_SUMMARY' || message.type === 'START_POLICY_REPORT') {
-        if (_sender.tab) {
+        if (isPageTabSender(_sender)) {
             sendResponse({ ok: false, error: 'extension-view-required' });
             return false;
         }
@@ -1139,9 +1146,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const domain = String(message.domain || '').toLowerCase();
         const safe = message.safe === true;
         const pending = pendingPIIConfirms.get(domain);
+        if (pending && pending.tabId !== undefined && _sender.tab?.id !== pending.tabId) {
+            logEvent('pii', 'warn', 'pii_confirm_wrong_tab', 'Ignored a PII answer from a tab that did not show the card', { domain });
+            sendResponse({ success: false, error: 'tab-mismatch' });
+            return true;
+        }
         if (pending) {
             pendingPIIConfirms.delete(domain);
             if (pending.timer) clearTimeout(pending.timer);
+            void forgetPiiCardTab(domain);
             pending.resolve(safe);
             sendResponse({ success: true });
             return true;
@@ -1149,13 +1162,51 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         // Nothing is waiting, which means the worker was replaced while the card
         // was on screen and the in-memory promise died with it. The handover is
         // already in the journal, so the answer is applied to that record
-        // instead of being silently discarded.
-        queueTelemetryWrite(() => answerAbandonedPIIConfirmation(domain, safe)).then(() => {
+        // instead of being silently discarded. The tab that received the card
+        // is remembered in session storage, so another tab cannot answer it.
+        void (async () => {
+            const stored = await chrome.storage.session.get('piiCardTabs');
+            const cardTabId = (stored.piiCardTabs as Record<string, number> | undefined)?.[domain];
+            if (cardTabId !== undefined && _sender.tab?.id !== cardTabId) {
+                logEvent('pii', 'warn', 'pii_confirm_wrong_tab_after_restart', 'Ignored a PII answer from a tab that did not show the card', { domain });
+                sendResponse({ success: false, error: 'tab-mismatch' });
+                return;
+            }
+            await queueTelemetryWrite(() => answerAbandonedPIIConfirmation(domain, safe));
+            await forgetPiiCardTab(domain);
             sendResponse({ success: true });
-        }).catch(error => {
+        })().catch(error => {
             recordError('PII confirmation answer failed', String(error));
             sendResponse({ success: false, error: String(error) });
         });
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // PII_CONFIRM_BLOCKED: The page removed or hid the confirmation card
+    // -------------------------------------------------------------------------
+    if (message.type === 'PII_CONFIRM_BLOCKED') {
+        const domain = String(message.domain || '').toLowerCase();
+        const pending = domain ? pendingPIIConfirms.get(domain) : undefined;
+        if (pending && pending.tabId !== undefined && _sender.tab?.id !== pending.tabId) {
+            logEvent('pii', 'warn', 'pii_confirm_blocked_wrong_tab', 'Ignored a blocked-card report from another tab', { domain });
+            sendResponse({ success: false, error: 'tab-mismatch' });
+            return true;
+        }
+        // Only a live card has a pending answer. Without one there is nothing to
+        // fail safe, and a page could otherwise trigger notices by guessing names.
+        if (!pending) {
+            sendResponse({ success: true });
+            return true;
+        }
+        pendingPIIConfirms.delete(domain);
+        if (pending.timer) clearTimeout(pending.timer);
+        void forgetPiiCardTab(domain);
+        // Fail safe: a card the user could not see never vouched for the site.
+        pending.resolve(false);
+        logEvent('pii', 'warn', 'pii_confirm_blocked', 'The page removed the PII confirmation card; the entry is penalized', { domain });
+        void notifyBlockedPiiCard(domain);
+        sendResponse({ success: true });
         return true;
     }
 
@@ -1190,6 +1241,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 logEvent('background', 'warn', 'unlock_site_sync_failed', 'Could not refresh the active site after unlock', { error: String(error) });
             }))
             .then(() => setToolbarLocked(false))
+            // A notification clicked while locked was kept for this moment, when
+            // the list is readable again. A failure is reported and must not
+            // fail the unlock itself.
+            .then(() => openPendingNotificationTarget().catch(error => {
+                logEvent('background', 'warn', 'pending_notification_open_failed', 'Could not open the notification target after unlock', { error: String(error) });
+            }))
             .then(() => sendResponse({ success: true }))
             .catch(error => {
                 // A failed flush must not leave the unlock request unanswered.
@@ -1320,13 +1377,16 @@ async function readPIILedgerContext(
     site: string,
     fieldType: string,
 ): Promise<PIILedgerContext | null> {
-    if (!key) return null;
     try {
         const local = await chrome.storage.local.get<Record<string, any>>('crossSiteExposure');
         if (local.crossSiteExposure === undefined) return null;
-        const exposure = typeof local.crossSiteExposure === 'string'
-            ? await decryptDataStrict<CrossSiteExposure>(key, local.crossSiteExposure)
-            : (local.crossSiteExposure as CrossSiteExposure);
+        // A plaintext ledger is readable with no key: it is what a fresh install
+        // has before a vault exists. Only an encrypted ledger needs the key.
+        if (typeof local.crossSiteExposure !== 'string') {
+            return buildPIILedgerContext((local.crossSiteExposure ?? {}) as CrossSiteExposure, site, fieldType);
+        }
+        if (!key) return null;
+        const exposure = await decryptDataStrict<CrossSiteExposure>(key, local.crossSiteExposure);
         if (exposure === DECRYPT_FAILED) return null;
         return buildPIILedgerContext(exposure ?? {}, site, fieldType);
     } catch (error) {
@@ -1341,11 +1401,20 @@ function siteCountLabel(count: number): string {
     return count === 1 ? i18n.t('1 site') : i18n.t('{{count}} sites', { count });
 }
 
-/** Turns the prior-exposure counts into the one line shown on the card. */
-function formatPIILedgerNote(
+/**
+ * Turns the prior-exposure counts into the one line shown on the card. While
+ * the vault is locked the ledger cannot be read, so the card says so instead
+ * of dropping the line: a missing line reads as "nothing is known", which is
+ * not the same as "not available".
+ */
+export function formatPIILedgerNote(
     context: PIILedgerContext | null | undefined,
     fieldType: string,
+    vaultLocked = false,
 ): string | undefined {
+    if (vaultLocked) {
+        return i18n.t('History is unavailable while the vault is locked. Unlock to see who else holds this.');
+    }
     if (!context) return undefined;
     const field = i18n.t(fieldType);
 
@@ -1375,6 +1444,29 @@ function formatPIILedgerNote(
     return i18n.t('This is the first {{field}} TraceGuard has seen you enter.', { field });
 }
 
+/** True only when a vault exists and its key is not in memory. */
+async function isVaultLocked(): Promise<boolean> {
+    const local = await chrome.storage.local.get(['cryptoSalt', 'validator']);
+    if (!local.cryptoSalt || !local.validator) return false;
+    const session = await chrome.storage.session.get('cryptoKeyHex');
+    return !session.cryptoKeyHex;
+}
+
+/**
+ * The card's history line for this handover. Reads the ledger, then decides
+ * between the real line and the locked fallback. A fresh install with no vault
+ * still has a readable plaintext ledger, so it must not claim to be locked.
+ */
+export async function piiLedgerNote(
+    key: CryptoKey | null,
+    site: string,
+    fieldType: string,
+): Promise<string | undefined> {
+    const context = await readPIILedgerContext(key, site, fieldType);
+    const vaultLocked = !key && await isVaultLocked();
+    return formatPIILedgerNote(context, fieldType, vaultLocked);
+}
+
 /**
  * Pending "Is this website safe?" confirmations, keyed by domain. The card is
  * shown BEFORE the UPS penalty is applied, so the user can vouch for a site
@@ -1384,8 +1476,41 @@ function formatPIILedgerNote(
 interface PendingPIIConfirm {
     resolve: (safe: boolean) => void;
     timer: ReturnType<typeof setTimeout> | null;
+    /** The tab that received the card. An answer from another tab is ignored. */
+    tabId?: number;
 }
 const pendingPIIConfirms = new Map<string, PendingPIIConfirm>();
+
+/**
+ * The tab that received each open card, kept in session storage so a worker
+ * restart does not lose the binding. It is not vault data and contains no page
+ * content, only the domain and a tab id.
+ */
+async function rememberPiiCardTab(domain: string, tabId: number): Promise<void> {
+    try {
+        const stored = await chrome.storage.session.get('piiCardTabs');
+        const tabs = { ...(stored.piiCardTabs as Record<string, number> | undefined), [domain]: tabId };
+        await chrome.storage.session.set({ piiCardTabs: tabs });
+    } catch (error) {
+        logEvent('pii', 'warn', 'pii_card_tab_save_failed', 'Could not remember the tab that showed a PII card', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+
+async function forgetPiiCardTab(domain: string): Promise<void> {
+    try {
+        const stored = await chrome.storage.session.get('piiCardTabs');
+        const tabs = { ...(stored.piiCardTabs as Record<string, number> | undefined) };
+        if (!(domain in tabs)) return;
+        delete tabs[domain];
+        await chrome.storage.session.set({ piiCardTabs: tabs });
+    } catch (error) {
+        logEvent('pii', 'warn', 'pii_card_tab_clear_failed', 'Could not clear a remembered PII card tab', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
 
 /**
  * Handovers recorded while a card is open for the same site. The card answers
@@ -1408,7 +1533,7 @@ async function askForSiteConfirmation(
     decision: PIIEntryDecision,
     siteWSS: number,
     tabId?: number,
-    ledgerContext?: PIILedgerContext | null,
+    ledgerNote?: string,
 ): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
         const finish = (safe: boolean) => {
@@ -1417,13 +1542,14 @@ async function askForSiteConfirmation(
                 pendingPIIConfirms.delete(event.site);
                 if (pending.timer) clearTimeout(pending.timer);
             }
+            void forgetPiiCardTab(event.site);
             resolve(safe);
         };
 
         // Fail-safe: an unanswered card (closed tab, missed card) falls back to
         // penalizing the entry on a risky site.
         const timer = setTimeout(() => finish(false), PII_CONFIRM_TIMEOUT_MS);
-        pendingPIIConfirms.set(event.site, { resolve: finish, timer });
+        pendingPIIConfirms.set(event.site, { resolve: finish, timer, tabId });
 
         // Show the card on the tab that actually emitted the PII event, so a
         // background tab can't produce a confusing prompt on an unrelated page.
@@ -1447,6 +1573,7 @@ async function askForSiteConfirmation(
         const cost = Math.round(handoverBaseWeight(event.fieldType, siteWSS));
         const safeCost = Math.round(handoverBaseWeight(event.fieldType, 100));
         const deliver = (id: number) => {
+            void rememberPiiCardTab(event.site, id);
             chrome.tabs.sendMessage(id, {
                 type: 'SHOW_PII_CONFIRM',
                 data: {
@@ -1458,7 +1585,7 @@ async function askForSiteConfirmation(
                     message: i18n.t(decision.message),
                     siteWSS,
                     costNote: i18n.t('Here it costs {{cost}} points. On a site we could vouch for, {{safeCost}}.', { cost, safeCost }),
-                    ledgerNote: formatPIILedgerNote(ledgerContext, event.fieldType),
+                    ledgerNote,
                     texts,
                 }
             }).catch((error) => {
@@ -1713,7 +1840,7 @@ async function handlePIIDetection(message: any, tabId?: number) {
         && (decision.reason === 'risky' || decision.reason === 'unnecessary' || decision.reason === 'unverified')) {
         // Read the ledger before writing the handover. The card is asking about
         // prior exposure, so the entry it is gating must not count itself.
-        const ledgerContext = await readPIILedgerContext(key, event.site, event.fieldType);
+        const ledgerNote = await piiLedgerNote(key, event.site, event.fieldType);
 
         // Write the handover before the card, not after. The card decides the
         // penalty; it must never decide whether the entry exists.
@@ -1737,7 +1864,7 @@ async function handlePIIDetection(message: any, tabId?: number) {
                 recordError('PII finalize failed', String(error));
             });
         };
-        askForSiteConfirmation(event, decision, siteWSS, tabId, ledgerContext)
+        askForSiteConfirmation(event, decision, siteWSS, tabId, ledgerNote)
             .then(finalizeQueued)
             .catch((error) => {
                 recordError('PII confirmation failed', String(error));
@@ -2036,4 +2163,11 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     evictTabBadge(tabId);
 });
 
+// Chrome can wake the worker without an install or browser-start event, so the
+// toolbar cue must not depend on those listeners. On every boot, mark the lock
+// state from the session key. This is also what a real browser restart shows:
+// the session key is gone, so the toolbar reads locked before any tab does.
+void getCryptoKey()
+    .then((key) => setToolbarLocked(!key))
+    .catch((error) => captureError('badge', error, 'toolbar_lock_boot_failed'));
 

@@ -2,6 +2,77 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.2.0
+
+**What's new**
+
+- Your Footprint and Rankings & Stats have a new layout built from the shadcn card and table parts.
+- Your Footprint opens with four counts: sites that received data, data types handed over, tracker companies, and entries to review.
+- Rankings & Stats opens with 30-day risk events and personal-data entries, plus current sites below your threshold and current average site safety.
+- Top offenders and the risk breakdown are now tables. The threat categories have a named color legend.
+
+**What was fixed**
+
+- A detector with no events no longer reads Low in the risk breakdown. It reads No data.
+- The lifetime threat and personal-data totals on Rankings & Stats were replaced by 30-day counts, matching the rule that removed the lifetime counters from Overview.
+
+## v2.1.1
+
+**What was fixed**
+
+- The unlock screen is back to its original single-card layout. The vault-lock footer note is gone, so the screen shows the password field and one **Unlock Vault** button again. The setup screen still states when the vault locks.
+
+## v2.1.0
+
+**What's new**
+
+- The setup screen now says what TraceGuard scores, that it records the field type and never the value, and when the vault locks.
+- Icon buttons have screen-reader names, including the notification bell, lock, search, time range, theme, and dialog close.
+- Table expansion has a named button with `aria-expanded` and `aria-controls`, and the safety bar reports its detector, bounds, value, and text.
+- The settings and notification panels, five routes, and setup and unlock forms have an automated axe check in CI.
+
+**What was fixed**
+
+- Delete log and Clear all notifications ask for confirmation before removing data.
+- The per-notification remove control works with the keyboard, has a name, and is no longer a button inside a menu item.
+- Setup and unlock errors are announced with `role="alert"`, and the fields point at the error text.
+- The saved theme is applied before React mounts, and the loading spinner stops when reduced motion is requested.
+- Metadata labels moved from 10px to 11px, and the success, warning, alert, and destructive text colors now meet 4.5:1 contrast on the page and card backgrounds.
+- The lifetime Trackers Detected and Fingerprinting Attempts cards were removed.
+- The local summary prompt now asks for under 45 words instead of 60, so a small model that overruns the instruction still lands under the accepted limit. In the 30-run check on qwen3.5:0.8b, discards fell from 6 to 1.
+- The detector journal buffer now stops at 1,000 entries or 512 KB while the vault is locked, drops the oldest first, and logs the trim. It used to grow with every navigation and could reach the session storage quota.
+
+## v2.0.2
+
+**What was fixed**
+
+- A page tab can no longer send an unlock, settings, or allowlist message, and a personal-info answer must come from the tab that showed its card. A policy page is fetched without cookies and never opened in a normal tab, and only public HTTPS policy pages are fetched. Static policy text that cannot be read now means no report, not a background tab. Imported backups are checked entry by entry, a copied report grade or source is stripped, and an unencrypted backup needs explicit confirmation. The extension no longer allows plain HTTP for remote pages.
+- The toolbar now shows a locked shield icon while the vault is locked, instead of a LOCK text badge.
+- The locked screen no longer shows an Open dashboard button. The dashboard has its own unlock screen.
+- The vault warning is a small footer note on the lock screen, not a large block under the heading.
+- The browser-start reminder now says that closing the browser before an unlock loses the recorded activity. It also asks the system to keep the reminder on screen until dismissed, and it clears after you unlock.
+- The locked-vault site buffer now stops at 500 sites or 4 MB of buffered records, whichever comes first, and drops the oldest analysis first. It used to grow without a limit toward the 10 MB session quota. The lock screen says how many visits are waiting to be saved, so a long locked session shows what is at risk before you close the browser. If the buffer cannot be read, the screen says so instead of showing nothing.
+- The confirmation card no longer drops its history line while the vault is locked. It says that the history is unavailable until you unlock, instead of showing nothing.
+- Clicking a notification while the vault is locked now opens the page it points at after you unlock, instead of losing the target.
+- The personal-info warning card now opens in a protected top layer. A page can no longer hide or restyle it with CSS, move it out of view, or cover it with its own popup. Escape counts as keeping the warning.
+- If a page deletes the warning card or hides the whole document, TraceGuard treats the warning as unanswered, applies the penalty, and shows a system notification instead.
+- The in-page status toast uses the same protection, so a page cannot hide or restyle it either.
+- The on-device Overview summary now uses a short set of facts: the site count, the score bands, form entries, the two lowest sites, the highest site, and one form-entry pattern. Sites with no policy rating are counted separately.
+- The summary prompt now asks for three sentences: the finding, the evidence, and one thing to check. Each retry gets its own timeout, so a timed-out first try no longer blocks the second.
+- A smaller local model can still create a policy report, with a warning that the result may be less reliable. The Ollama origin setup detail is behind Help.
+- The personal-info count now says that it covers up to the last 100 entries.
+- Page analysis is stored under the URL the browser reports for the sender, not a URL written in the message.
+- An export stops with an error if a protected field cannot be decrypted, instead of saving an empty field.
+- The personal-info detector no longer reads a form field's value or length. The first input event is the trigger.
+- Local policy reports are stored encrypted with the vault key. A report is keyed by the policy text, model, and prompt version, and one report serves every site with the same policy text.
+- Each site keeps its own policy address for the report link. An unencrypted report cache left by an older build is removed on the first read.
+- After seven days a report is read again only if the policy text changed. An unchanged text reuses its stored report without another model run.
+- The policy report card shows the policy address, the number of numbered sentences read, the model, the prompt version, and the scoring weights. Each case opens to its exact quote and a link to the policy.
+- The policy report has its own grade label and says it does not change the site score. The policy header keeps the detector grade or the unrated dash.
+- The policy report no longer contains an unvalidated free-text summary, and it no longer stops at ten cases.
+- A local summary that is longer than 60 words is rejected and retried.
+- The policy calibration script now uses the shipped case list and scoring, and records agreement, blocker recall, and the A/B rate on D and E samples.
+
 ## v2.0.1
 
 This release covers everything since v1.25.2. Versions v1.25.7 to v1.25.9 and v2.0.0 were merged but never published, so their notes are included here. It also keeps the existing ToS;DR dataset when the feed is unavailable or the refresh runs too long.

@@ -23,6 +23,7 @@
  */
 
 import { logEvent } from '../lib/diagnostics';
+import { createProtectedHost, openModalDialog } from './protected-host';
 
 export interface PIIConfirmData {
     domain: string;
@@ -136,25 +137,79 @@ async function resolveTheme(): Promise<ThemeName> {
 // CARD
 // ---------------------------------------------------------------------------
 
-function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
-    const p = PALETTES[theme];
-    const host = document.createElement('div');
-    host.id = HOST_ID;
+type ConfirmWorkerMessage =
+    | { type: 'PII_CONFIRM_RESULT'; domain: string; safe: boolean }
+    | { type: 'PII_CONFIRM_BLOCKED'; domain: string };
 
-    // Closed: the page can neither inspect the card's controls nor click
-    // "Trust this site" on the user's behalf. The page can still remove the
-    // host, but that leaves the background's fail-safe timeout in place.
-    const shadow = host.attachShadow({ mode: 'closed' });
+/** Sends an answer or a blocked report, logging a lost worker as expected. */
+function sendToWorker(message: ConfirmWorkerMessage, code: string, description: string): void {
+    try {
+        chrome.runtime.sendMessage(message).catch((error) => {
+            // The background may be unavailable (e.g. during unload); its
+            // confirmation timeout then falls back to penalizing. Expected,
+            // so record it as a session warning rather than a bug.
+            logEvent('pii', 'warn', code, description, {
+                domain: message.domain,
+                error: String(error),
+            });
+        });
+    } catch (error) {
+        // chrome.runtime may be missing (e.g. in unit tests) - ignore.
+        logEvent('pii', 'debug', 'pii_confirm_runtime_missing', 'chrome.runtime unavailable while messaging the worker', {
+            domain: message.domain,
+            error: String(error),
+        });
+    }
+}
+
+function buildCard(
+    data: PIIConfirmData,
+    theme: ThemeName,
+    onLost: () => void,
+): { host: HTMLElement; dialog: HTMLDialogElement; destroy: () => void } {
+    const p = PALETTES[theme];
+
+    // The page owns this host. The guard keeps its styles protected, puts it
+    // back on body if it is moved, and reports deletion once so the worker can
+    // fail safe and warn outside the page. The shadow is closed, so the page
+    // can neither inspect the controls nor click "Trust this site" itself.
+    const { host, shadow, destroy } = createProtectedHost({
+        id: HOST_ID,
+        pointerEvents: 'none',
+        onLost,
+    });
 
     const style = document.createElement('style');
     style.textContent = `
         :host { all: initial; }
-        .tg-card {
+        /* The modal dialog is in the top layer, above ordinary page content.
+           It blocks the page until the user answers, because this is the
+           moment the risky action happens. A page can open its own modal
+           later; the script re-opens this one on top when it does. */
+        .tg-dialog {
             position: fixed;
-            top: 16px;
-            right: 16px;
-            z-index: 2147483647;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            max-height: none;
+            margin: 0;
+            padding: 16px;
+            border: 0;
+            background: transparent;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+            box-sizing: border-box;
+            pointer-events: auto;
+        }
+        .tg-dialog::backdrop {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .tg-card {
+            position: relative;
             width: 340px;
+            max-width: 100%;
             box-sizing: border-box;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: ${p.cardBg};
@@ -300,6 +355,7 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
 
     const title = document.createElement('p');
     title.className = 'tg-title';
+    title.id = 'tg-pii-title';
     title.textContent = text.title;
 
     titleRow.append(warningIcon, title);
@@ -358,7 +414,44 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
         card.append(costNote);
     }
 
-    shadow.append(style, card);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'tg-dialog';
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-labelledby', 'tg-pii-title');
+    dialog.append(card);
+    shadow.append(style, dialog);
+
+    // A page that opens its own modal after this one would cover it: the top
+    // layer draws the last opened surface on top. Re-open the card when that
+    // happens. The throttle stops a busy page from making the card flicker.
+    let lastTopLayerAssert = 0;
+    const pageDialogObserver = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            const target = mutation.target;
+            if (!(target instanceof HTMLDialogElement) || target === dialog) continue;
+            if (!target.hasAttribute('open')) continue;
+            if (!dialog.isConnected || !dialog.open) return;
+            const now = Date.now();
+            if (now - lastTopLayerAssert < 500) return;
+            lastTopLayerAssert = now;
+            try {
+                dialog.close();
+            } catch {
+                // Already closed; opening it again is still the right move.
+            }
+            try {
+                dialog.showModal();
+            } catch {
+                dialog.setAttribute('open', '');
+            }
+            return;
+        }
+    });
+    pageDialogObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['open'], subtree: true });
+    const cleanup = () => {
+        pageDialogObserver.disconnect();
+        destroy();
+    };
 
     // --- Wire up the actions -------------------------------------------------
 
@@ -366,29 +459,15 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
     // decision (exempt vs. penalize) is made once this response is received:
     // confirming vouches for the site, dismissing leaves the entry penalized.
     const notifyBackground = (safe: boolean) => {
-        try {
-            chrome.runtime.sendMessage({
-                type: 'PII_CONFIRM_RESULT',
-                domain: data.domain,
-                safe,
-            }).catch((error) => {
-                // The background may be unavailable (e.g. during unload); its
-                // confirmation timeout then falls back to penalizing. Expected,
-                // so record it as a session warning rather than a bug.
-                logEvent('pii', 'warn', 'pii_confirm_result_undeliverable', 'Could not deliver the PII confirmation answer', {
-                    error: String(error),
-                });
-            });
-        } catch (error) {
-            // chrome.runtime may be missing (e.g. in unit tests) - ignore.
-            logEvent('pii', 'debug', 'pii_confirm_runtime_missing', 'chrome.runtime unavailable while answering the card', {
-                error: String(error),
-            });
-        }
+        sendToWorker(
+            { type: 'PII_CONFIRM_RESULT', domain: data.domain, safe },
+            'pii_confirm_result_undeliverable',
+            'Could not deliver the PII confirmation answer',
+        );
     };
 
     const remove = () => {
-        host.remove();
+        cleanup();
     };
 
     // Dismissing or closing the card counts as "not sure": the site is NOT
@@ -410,17 +489,52 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
         setTimeout(remove, 2000);
     });
 
-    return host;
+    // Escape closes a modal dialog by default. Here that is a dismissal, not a
+    // silent skip: the site is not vouched for, so the entry stays penalized.
+    dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        decline();
+    });
+
+    return { host, dialog, destroy: cleanup };
+}
+
+let activeCardCleanup: (() => void) | null = null;
+
+/**
+ * Tells the worker the page removed or moved the card. The worker resolves the
+ * pending confirmation as unsafe and warns outside the page, which is the only
+ * surface a page cannot delete.
+ */
+function reportBlockedCard(data: PIIConfirmData): void {
+    logEvent('pii', 'warn', 'pii_confirm_host_lost', 'The page hid or removed the PII confirmation card', {
+        domain: data.domain,
+    });
+    sendToWorker(
+        { type: 'PII_CONFIRM_BLOCKED', domain: data.domain },
+        'pii_confirm_blocked_undeliverable',
+        'Could not report a hidden or removed PII confirmation card',
+    );
 }
 
 /** Shows the confirmation card, replacing any existing one. */
 export async function showPIIConfirmCard(data: PIIConfirmData): Promise<void> {
     hidePIIConfirmCard();
     const theme = await resolveTheme();
-    document.body.appendChild(buildCard(data, theme));
+    let lost = false;
+    const { dialog, destroy } = buildCard(data, theme, () => {
+        if (lost) return;
+        lost = true;
+        activeCardCleanup = null;
+        reportBlockedCard(data);
+    });
+    activeCardCleanup = destroy;
+    openModalDialog(dialog);
 }
 
 /** Removes the confirmation card if it's visible. */
 export function hidePIIConfirmCard(): void {
+    activeCardCleanup?.();
+    activeCardCleanup = null;
     document.getElementById(HOST_ID)?.remove();
 }
