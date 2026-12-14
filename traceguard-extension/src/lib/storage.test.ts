@@ -77,7 +77,7 @@ describe('locked-vault site buffer', () => {
         expect(map['h0.example']).toBeUndefined();
     });
 
-    it('keeps a full buffer under the session quota (T25)', async () => {
+    it('keeps a full buffer and the other session data under the session quota (T25)', async () => {
         const map: Record<string, any> = {};
         const padding = 'x'.repeat(10_000);
         let index = 0;
@@ -99,7 +99,50 @@ describe('locked-vault site buffer', () => {
         // shared by every buffer, so this proves the site buffer cannot fill it
         // on its own.
         expect(stored.length).toBeLessThan(6 * 1024 * 1024);
-    });
+
+        // Measure the others at the caps their writers enforce today: 500
+        // diagnostic events with each field clipped to 400 characters, and 100
+        // stored summaries whose facts key carries the 32-fact request limit.
+        const fields = Object.fromEntries(Array.from({ length: 8 }, (_, field) => [`field${field}`, 'v'.repeat(400)]));
+        await chrome.storage.session.set({
+            diagnosticEvents: Array.from({ length: 500 }, (_, index) => ({
+                id: `${index}-${'e'.repeat(24)}`,
+                timestamp: Date.now(),
+                level: 'warn',
+                area: 'ui',
+                event: 'some_event',
+                message: 'm'.repeat(400),
+                data: fields,
+            })),
+        });
+
+        const facts = Array.from({ length: 32 }, (_, index) => ({
+            label: `Fact ${index} ${'l'.repeat(90)}`,
+            value: 'v'.repeat(300),
+        }));
+        const factsKey = JSON.stringify(facts);
+        await chrome.storage.session.set({
+            localSummaries: Object.fromEntries(Array.from({ length: 100 }, (_, index) => [
+                `site:site-${index}.example`,
+                {
+                    status: 'done',
+                    factsKey,
+                    subject: 'site',
+                    subjectName: `site-${index}.example`,
+                    model: 'qwen3.5:0.8b',
+                    startedAt: Date.now(),
+                    text: 's'.repeat(1_200),
+                    generatedAt: Date.now(),
+                },
+            ])),
+        });
+
+        const session = await chrome.storage.session.get(null);
+        const totalChars = Object.values(session).reduce<number>((sum, value) => sum + JSON.stringify(value).length, 0);
+        // Chrome allows 10 MB for the whole session area. Every stored value
+        // here is JSON or base64, so one character is one byte.
+        expect(totalChars).toBeLessThan(10 * 1024 * 1024);
+    }, 20_000);
 
     it('keeps a buffer below the cap unchanged', () => {
         const map = {

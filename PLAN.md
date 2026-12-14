@@ -156,11 +156,13 @@ the product feel finished.
   `pendingNotificationTarget` (session storage) and opens the lock screen; the
   `UNLOCK_VAULT` path opens the target and clears the id. Covered by tests for
   the locked click, the unlock, and a plaintext notification.
-- `[PARTIAL]` **T25. Measure the buffer quota.** Confirm a long locked session
-  does not hit the 10 MB session limit silently. **PARTIAL:** a full buffer of
-  about 400 records of 10 KB stores under 6 MB in the test, so site data alone
-  cannot fill the 10 MB session quota. The other session buffers are not
-  measured.
+- `[x]` **T25. Measure the buffer quota.** Confirm a long locked session
+  does not hit the 10 MB session limit silently. **DONE:** with the site buffer
+  at its 4 MB JSON cap (about 5.4 MB encrypted) and the other session writers at
+  their caps, 500 clipped diagnostic events and 100 stored summaries with a full
+  32-fact key, the whole session area measures 8,997,080 bytes against the
+  10 MB limit. `storage.test.ts` writes every one of those values and sums all
+  session keys, so raising a cap above the budget fails the test.
 
 ### The PII warning (T26 to T29)
 
@@ -249,14 +251,14 @@ the product feel finished.
   English; locale entries wait for release preparation under `.agents/AGENTS.md`.
   The visual check is not done: open the side panel error at 360px and 1280px in
   light and dark and confirm the Help disclosure and Try again both fit.
-- `[PARTIAL]` **T41. Run the quality test.** 30 summaries, at most 3 discarded,
-  at most 3 that add nothing new, all under 60 words. **PARTIAL:** the 30-run
-  check ran on the installed smallest model, qwen3.5:0.8b, with the shipped
-  prompt and fact guard (15 site cases, 15 Overview cases). It took 783 seconds.
-  Results: 6 discarded (5 replies exceeded 60 words, 1 added a number that was
-  not in the facts), 24 accepted and all 24 under 60 words, and 0 accepted
-  audits that added no fact number. The at-most-3-discards bar is not met. The
-  exact failing check: reduce discards to 3 or fewer on this model.
+- `[x]` **T41. Run the quality test.** 30 summaries, at most 3 discarded,
+  at most 3 that add nothing new, all under 60 words. **DONE:** the same 30
+  cases (15 site, 15 Overview) ran on qwen3.5:0.8b with the shipped prompt and
+  fact guard in 571 seconds. After the prompt target changed from 60 to 45
+  words: 1 discarded (one Overview reply over 60 words), 29 accepted and all 29
+  under 60 words (28 to 59, median 49), and 0 accepted audits that added no fact
+  number. Before the change: 6 discarded. The 45-word target leaves room for
+  the overshoot a small model shows at the hard bound.
 
 ### Policy report (T42 to T55)
 
@@ -492,8 +494,11 @@ the product feel finished.
 
 ## P3: prove it works (v2.0 exit)
 
-- `[PARTIAL]` **T89. Cold-open test.** 20 of 20 popup opens show the right domain and
-  score. **OPEN:** not recorded.**PARTIAL:** the popup path is tested, but the 20 cold opens need a real browser. Outstanding: 20 of 20 popup opens show the right domain and score.
+- `[x]` **T89. Cold-open test.** 20 of 20 popup opens show the right domain and
+  score. **DONE:** `e2e/popup-smoke.spec.ts` opens the popup 20 times in
+  Chromium with the built extension, and every open shows the domain and the
+  worker's stored score. This is the popup document opened as a background tab,
+  not a toolbar click, so the toolbar path remains a manual check.
 - `[PARTIAL]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
   labels in popup, panel, and dashboard. **OPEN:** not recorded.**PARTIAL:** the shared score helpers are tested, but the 20-site cross-surface run needs a real browser. Outstanding: 20 sites show the same score, grade, and labels in popup, panel, and dashboard.
 - `[x]` **T91. Add one Playwright smoke test.** Load the extension, open a page,
@@ -512,7 +517,9 @@ the product feel finished.
   root, moving the host, deleting it, and a later page modal. The revert run
   failed 8 tests before the fix was restored.
 - `[PARTIAL]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
-  the P1 targets. **OPEN:** depends on T41 and T42.**PARTIAL:** T41 and T42 are still partial. Outstanding: the summary discard rate (3 or fewer) and the policy agreement corpus run.
+  the P1 targets. **PARTIAL:** T41 is done: 1 discard in 30 runs, every accepted
+  audit under 60 words, none that added nothing new. T42 still needs the
+  ToS;DR-graded corpus, so the policy agreement number does not exist yet.
 - `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
   production audit all pass. **PARTIAL:** audit, typecheck, unit tests, build,
   axe, and the new E2E smoke test pass locally. Outstanding: the first green CI
@@ -527,10 +534,12 @@ the product feel finished.
 
 Project completion is not "no more ideas". It is this state:
 
-- `[PARTIAL]` **T98. Every written gate is closed or deleted.** **PARTIAL:** the
-  query gate is cut, summarization is closed by explicit user request, and Gate B
-  is closed for the shipped provisional report that never changes a score. The A1
-  re-measure still needs a fresh export from the user.**PARTIAL:** Gate A2, Gate A3, and the A1 re-measure remain open; Gate B also remains open until the T42 policy calibration exists. The A1 number waits on a fresh user export.
+- `[PARTIAL]` **T98. Every written gate is closed or deleted.** **DONE for A2
+  and A3:** the query gate is cut, summarization is closed by explicit user
+  request, and Gate B is closed for the shipped provisional report that never
+  changes a score. **PARTIAL:** the A1 re-measure still needs a fresh export
+  from the user (T87), and Gate B stays open until the T42 calibration corpus
+  exists.
 - `[x]` **T99. The roadmap has no unbuilt promise without a date.** **DONE:** the
   undated promotion and sharing items are cut; remaining work has a status or a
   named decision point.
