@@ -14,7 +14,7 @@ import {
     ShieldCheck,
 } from "lucide-react"
 
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/traceguard/empty-state"
@@ -52,10 +52,10 @@ import type { WeeklyDigest } from "@/lib/digest"
  * type), and it does not claim to stop a site from keeping what it already
  * has. Keeping that honest is the whole point of the page.
  *
- * Layout follows the shadcn dashboard blocks: a stat row, a donut with a text
- * total, a horizontal bar chart, and two shadcn tables. Every number answers a
- * question the user can act on: which sites hold data, which need a look, and
- * which companies covered the most browsing.
+ * Layout follows the shadcn dashboard blocks: a stat row, a weekly digest, a
+ * donut with its legend, a horizontal bar chart, and two shadcn tables. Every
+ * number answers a question the user can act on: which sites hold data, which
+ * need a look, and which companies covered the most browsing.
  */
 
 /** How many tracker companies show before the "Show all" control. */
@@ -203,7 +203,7 @@ function AllowControl({
             // theme's foreground. Hovering an allowed site turns the label red,
             // the same cue the settings list uses for a control that removes.
             className={cn(
-                "h-6 min-w-0 px-2 text-xs font-medium shadow-none",
+                "h-7 min-w-0 px-2.5 text-xs font-medium shadow-none",
                 allowed
                     ? "text-foreground data-[state=on]:hover:text-destructive"
                     : "text-muted-foreground"
@@ -325,84 +325,86 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
     const plural = usePlural()
 
     return (
-        <Card role="region" aria-label={t("Weekly digest")}>
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="min-w-0 space-y-1">
-                    <CardTitle className="text-base">{t("Weekly digest")}</CardTitle>
-                    <CardDescription className="text-xs">
+        <Card role="region" aria-label={t("Weekly digest")} className="@container/card">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+                <div className="min-w-0 space-y-1.5">
+                    <CardTitle>{t("Weekly digest")}</CardTitle>
+                    <CardDescription>
                         {t("What TraceGuard recorded this week, from data stored on this device.")}
                     </CardDescription>
                 </div>
-                <CardAction className="ml-auto">
-                    <Badge variant="secondary" className="whitespace-nowrap font-medium">{t("Last 7 days")}</Badge>
-                </CardAction>
+                <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                    {t("Last 7 days")}
+                </Badge>
             </CardHeader>
-            <CardContent className="grid gap-6 md:grid-cols-3">
-                <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("Personal information you entered")}</p>
-                    <p className="text-3xl font-semibold tracking-tight tabular-nums">{digest.handovers}</p>
-                    <p className="text-xs text-muted-foreground">
-                        {plural(digest.handoverSites, "{{count}} site", "{{count}} sites")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                        {t('Up to the last 100 entries.')}
-                    </p>
-                    {digest.fields.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                            {digest.fields.map((fieldType) => (
-                                <Badge key={fieldType} variant="outline" className="text-xs shadow-none">
-                                    {t(fieldType)}
-                                </Badge>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("Sites below {{threshold}}", { threshold })}</p>
-                    <p className="text-3xl font-semibold tracking-tight tabular-nums">{digest.lowScoreSites}</p>
-                    {digest.lowScoreSiteList.length === 0 ? (
+            <CardContent>
+                <div className="grid gap-6 @[640px]/card:grid-cols-3 @[640px]/card:gap-0">
+                    <div className="space-y-2 @[640px]/card:border-r @[640px]/card:border-border @[640px]/card:pr-6">
+                        <p className="text-sm text-muted-foreground">{t("Personal information you entered")}</p>
+                        <p className="text-2xl font-semibold tabular-nums">{digest.handovers}</p>
                         <p className="text-xs text-muted-foreground">
-                            {t("No site scored below {{threshold}} this week.", { threshold })}
+                            {plural(digest.handoverSites, "{{count}} site", "{{count}} sites")}
                         </p>
-                    ) : (
-                        <ul className="space-y-1">
-                            {digest.lowScoreSiteList.map((site) => (
-                                <li key={site.domain}>
-                                    <button
-                                        type="button"
-                                        title={t("View details")}
-                                        aria-label={`${t("View details")}: ${site.domain}`}
-                                        onClick={() => openSiteDetails(site.domain)}
-                                        className="inline-flex max-w-full items-center gap-2 text-left text-xs hover:opacity-80 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                    >
-                                        <span className="truncate">{site.domain}</span>
-                                        <span className={cn("shrink-0 font-bold tabular-nums", safetyTextClass(site.wss))}>
-                                            {site.wss}
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-
-                <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("Tracker companies seen")}</p>
-                    <p className="text-3xl font-semibold tracking-tight tabular-nums">{digest.trackerOrganizations.length}</p>
-                    {digest.trackerOrganizations.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
-                            {t("No tracker companies were recorded this week.")}
+                            {t('Up to the last 100 entries.')}
                         </p>
-                    ) : (
-                        <div className="flex flex-wrap gap-1">
-                            {digest.trackerOrganizations.map((organization) => (
-                                <Badge key={organization} variant="outline" className="text-xs shadow-none">
-                                    {organization}
-                                </Badge>
-                            ))}
-                        </div>
-                    )}
+                        {digest.fields.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                                {digest.fields.map((fieldType) => (
+                                    <Badge key={fieldType} variant="outline" className="text-xs font-normal shadow-none">
+                                        {t(fieldType)}
+                                    </Badge>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="space-y-2 @[640px]/card:border-r @[640px]/card:border-border @[640px]/card:px-6">
+                        <p className="text-sm text-muted-foreground">{t("Sites below {{threshold}}", { threshold })}</p>
+                        <p className="text-2xl font-semibold tabular-nums">{digest.lowScoreSites}</p>
+                        {digest.lowScoreSiteList.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                                {t("No site scored below {{threshold}} this week.", { threshold })}
+                            </p>
+                        ) : (
+                            <ul className="space-y-1">
+                                {digest.lowScoreSiteList.map((site) => (
+                                    <li key={site.domain}>
+                                        <button
+                                            type="button"
+                                            title={t("View details")}
+                                            aria-label={`${t("View details")}: ${site.domain}`}
+                                            onClick={() => openSiteDetails(site.domain)}
+                                            className="inline-flex max-w-full items-center gap-2 rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                        >
+                                            <span className="truncate text-muted-foreground">{site.domain}</span>
+                                            <span className={cn("shrink-0 font-semibold tabular-nums", safetyTextClass(site.wss))}>
+                                                {site.wss}
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+
+                    <div className="space-y-2 @[640px]/card:pl-6">
+                        <p className="text-sm text-muted-foreground">{t("Tracker companies seen")}</p>
+                        <p className="text-2xl font-semibold tabular-nums">{digest.trackerOrganizations.length}</p>
+                        {digest.trackerOrganizations.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">
+                                {t("No tracker companies were recorded this week.")}
+                            </p>
+                        ) : (
+                            <div className="flex flex-wrap gap-1">
+                                {digest.trackerOrganizations.map((organization) => (
+                                    <Badge key={organization} variant="outline" className="text-xs font-normal shadow-none">
+                                        {organization}
+                                    </Badge>
+                                ))}
+                            </div>
+                        )}
+                    </div>
                 </div>
             </CardContent>
         </Card>
@@ -413,7 +415,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
  * One tracker company, with the sites it covered.
  *
  * Coverage is the meaningful fact ("on 5 of your 8 sites"), not tracker volume.
- * Expanding the row names the sites, because a list you can open is a list you
+ * Opening the row names the sites, because a list you can open is a list you
  * can act on; a bare count is not.
  */
 function WatcherTable({
@@ -431,7 +433,7 @@ function WatcherTable({
         <Table>
             <TableHeader>
                 <TableRow>
-                    <TableHead className="w-10 pl-6">#</TableHead>
+                    <TableHead className="hidden w-10 pl-6 sm:table-cell">#</TableHead>
                     <TableHead>{t("Company")}</TableHead>
                     <TableHead>{t("Sites covered")}</TableHead>
                     <TableHead className="hidden md:table-cell">{t("Categories")}</TableHead>
@@ -446,14 +448,14 @@ function WatcherTable({
 
                     return (
                         <TableRow key={watcher.organization}>
-                            <TableCell className="pl-6 text-sm tabular-nums text-muted-foreground">{index + 1}</TableCell>
-                            <TableCell className="max-w-0">
+                            <TableCell className="hidden pl-6 text-sm tabular-nums text-muted-foreground sm:table-cell">{index + 1}</TableCell>
+                            <TableCell className="sm:max-w-0">
                                 <button
                                     type="button"
                                     title={watcher.organization}
                                     aria-label={`${t("View company")}: ${watcher.organization}`}
                                     onClick={() => onOpenCompany(watcher.organization)}
-                                    className="block max-w-full truncate rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                    className="block max-w-full rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:truncate"
                                 >
                                     {watcher.organization}
                                 </button>
@@ -463,7 +465,7 @@ function WatcherTable({
                                     <Progress
                                         value={share}
                                         aria-label={`${t("Share of sites")}: ${watcher.organization}`}
-                                        className="h-1.5 w-20 sm:w-24"
+                                        className="hidden h-1.5 w-24 sm:block"
                                     />
                                     <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                                         {t("{{count}} of {{total}}", { count: watcher.siteCount, total: totalSites })}
@@ -473,7 +475,7 @@ function WatcherTable({
                             <TableCell className="hidden md:table-cell">
                                 <div className="flex flex-wrap gap-1">
                                     {watcher.categories.map(category => (
-                                        <Badge key={category} variant="outline" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
+                                        <Badge key={category} variant="outline" className="px-1.5 py-0 text-xs font-normal shadow-none">
                                             {t(categoryLabelKey(category))}
                                         </Badge>
                                     ))}
@@ -603,7 +605,7 @@ export default function ExposurePage() {
         : report.watchers.slice(0, WATCHER_PREVIEW_COUNT)
 
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4 md:gap-6">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">{t("Your Footprint")}</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -629,7 +631,7 @@ export default function ExposurePage() {
                 </Card>
             ) : (
                 <>
-                    <section aria-label={t("Footprint summary")} className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                    <section aria-label={t("Footprint summary")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <StatCard
                             title={t("Sites that received data")}
                             value={report.totals.domains.toLocaleString()}
@@ -675,7 +677,7 @@ export default function ExposurePage() {
                                     {t("How the sites holding your data split between flagged and not flagged.")}
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="flex flex-1 flex-col justify-center gap-4">
+                            <CardContent className="flex flex-1 flex-col gap-4">
                                 {siteSummaries.length === 0 ? (
                                     <EmptyState
                                         icon={Globe}
@@ -688,7 +690,7 @@ export default function ExposurePage() {
                                             config={statusChartConfig}
                                             role="img"
                                             aria-label={statusLegend.map(entry => `${entry.label}: ${entry.value}`).join(", ")}
-                                            className="mx-auto aspect-square h-52"
+                                            className="mx-auto aspect-square h-44"
                                         >
                                             <PieChart>
                                                 <ChartTooltip content={<ChartTooltipContent hideLabel />} />
@@ -698,8 +700,8 @@ export default function ExposurePage() {
                                                     nameKey="label"
                                                     cx="50%"
                                                     cy="50%"
-                                                    innerRadius={58}
-                                                    outerRadius={82}
+                                                    innerRadius={56}
+                                                    outerRadius={78}
                                                     stroke="var(--background)"
                                                     strokeWidth={2}
                                                     paddingAngle={2}
@@ -710,7 +712,7 @@ export default function ExposurePage() {
                                                     ))}
                                                 </Pie>
                                                 <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle">
-                                                    <tspan x="50%" dy="-0.25em" className="fill-foreground text-2xl font-bold">
+                                                    <tspan x="50%" dy="-0.25em" className="fill-foreground text-2xl font-semibold">
                                                         {siteSummaries.length}
                                                     </tspan>
                                                     <tspan x="50%" dy="1.4em" className="fill-muted-foreground text-[11px]">
@@ -719,10 +721,11 @@ export default function ExposurePage() {
                                                 </text>
                                             </PieChart>
                                         </ChartContainer>
-                                        <ul className="space-y-1">
-                                            {statusLegend.map(entry => (
-                                                <li key={entry.key}>
+                                        <div className="mt-auto overflow-hidden rounded-md border">
+                                            <div className="divide-y">
+                                                {statusLegend.map(entry => (
                                                     <button
+                                                        key={entry.key}
                                                         type="button"
                                                         onClick={() => {
                                                             setReviewFilter(entry.key === "needsReview" ? "review" : "not-review")
@@ -731,7 +734,7 @@ export default function ExposurePage() {
                                                         aria-label={entry.key === "needsReview"
                                                             ? t("Show sites that need review")
                                                             : t("Show sites that are not flagged")}
-                                                        className="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                                     >
                                                         <span className="flex min-w-0 items-center gap-2">
                                                             <span
@@ -748,12 +751,12 @@ export default function ExposurePage() {
                                                                     ? `${Math.round((entry.value / siteSummaries.length) * 100)}%`
                                                                     : "0%"}
                                                             </span>
-                                                            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                                                            <ChevronRight className="hidden size-3.5 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
                                                         </span>
                                                     </button>
-                                                </li>
-                                            ))}
-                                        </ul>
+                                                ))}
+                                            </div>
+                                        </div>
                                     </>
                                 )}
                             </CardContent>
@@ -766,7 +769,7 @@ export default function ExposurePage() {
                                     {t("Kinds of personal data and how many sites hold each one.")}
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="flex-1">
+                            <CardContent className="flex flex-1 flex-col">
                                 {dataTypeData.length === 0 ? (
                                     <EmptyState
                                         icon={Key}
@@ -778,22 +781,20 @@ export default function ExposurePage() {
                                         config={dataTypeChartConfig}
                                         role="img"
                                         aria-label={dataTypeData.map(entry => `${entry.label}: ${entry.sites}`).join(", ")}
-                                        className="aspect-auto w-full"
-                                        style={{ height: Math.max(200, dataTypeData.length * 34 + 32) }}
+                                        className="min-h-[240px] w-full flex-1"
                                     >
                                         <BarChart
                                             data={dataTypeData}
                                             layout="vertical"
                                             margin={{ top: 4, right: 36, bottom: 4, left: 4 }}
-                                            barCategoryGap={8}
                                         >
                                             <XAxis type="number" dataKey="sites" hide />
                                             <YAxis
                                                 type="category"
                                                 dataKey="label"
-                                                width={88}
                                                 tickLine={false}
                                                 axisLine={false}
+                                                width={80}
                                                 tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                                             />
                                             <ChartTooltip
@@ -804,7 +805,7 @@ export default function ExposurePage() {
                                                 dataKey="sites"
                                                 fill="var(--color-sites)"
                                                 radius={[0, 4, 4, 0]}
-                                                barSize={16}
+                                                maxBarSize={24}
                                                 isAnimationActive={false}
                                             >
                                                 <LabelList
@@ -821,15 +822,15 @@ export default function ExposurePage() {
                         </Card>
                     </div>
 
-                    <Card id="site-ledger" role="region" aria-label={t("Sites holding your data")}>
-                        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-4">
+                    <Card id="site-ledger" role="region" aria-label={t("Sites holding your data")} className="@container/card">
+                        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
                             <div className="min-w-0 space-y-1.5">
                                 <CardTitle>{t("Sites holding your data")}</CardTitle>
                                 <CardDescription>
                                     {t("Every site that received data you entered, with its current safety score. Open a site for details.")}
                                 </CardDescription>
                             </div>
-                            <Badge variant="secondary" className="whitespace-nowrap font-medium">
+                            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
                                 {plural(filteredSites.length, "{{count}} site", "{{count}} sites")}
                             </Badge>
                         </CardHeader>
@@ -842,7 +843,7 @@ export default function ExposurePage() {
                                 />
                             ) : (
                                 <>
-                                    <div className="flex flex-col gap-2 px-6 pb-4 sm:flex-row sm:flex-wrap sm:items-center">
+                                    <div className="flex flex-col gap-2 border-t px-6 py-4 sm:flex-row sm:flex-wrap sm:items-center">
                                         <div className="relative w-full sm:max-w-xs">
                                             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                                             <Input
@@ -866,24 +867,24 @@ export default function ExposurePage() {
                                                 ))}
                                             </SelectContent>
                                         </Select>
-                                                                                    <ToggleGroup
-                                                type="single"
-                                                value={reviewFilter}
-                                                onValueChange={(value) => value && setReviewFilter(value as "all" | "review" | "not-review")}
-                                                variant="outline"
-                                                aria-label={t("Filter sites")}
-                                                className="sm:ml-auto"
-                                            >
-                                                <ToggleGroupItem value="all" className="h-8 px-2.5 text-xs">
-                                                    {t("All sites")} ({baseSites.length})
-                                                </ToggleGroupItem>
-                                                <ToggleGroupItem value="review" className="h-8 px-2.5 text-xs">
-                                                    {t("Needs review")} ({reviewCount})
-                                                </ToggleGroupItem>
-                                                <ToggleGroupItem value="not-review" className="h-8 px-2.5 text-xs">
-                                                    {t("Not flagged")} ({notReviewCount})
-                                                </ToggleGroupItem>
-                                            </ToggleGroup>
+                                        <ToggleGroup
+                                            type="single"
+                                            value={reviewFilter}
+                                            onValueChange={(value) => value && setReviewFilter(value as "all" | "review" | "not-review")}
+                                            variant="outline"
+                                            aria-label={t("Filter sites")}
+                                            className="flex-wrap sm:ml-auto"
+                                        >
+                                            <ToggleGroupItem value="all" className="h-8 px-2.5 text-xs">
+                                                {t("All sites")} ({baseSites.length})
+                                            </ToggleGroupItem>
+                                            <ToggleGroupItem value="review" className="h-8 px-2.5 text-xs">
+                                                {t("Needs review")} ({reviewCount})
+                                            </ToggleGroupItem>
+                                            <ToggleGroupItem value="not-review" className="h-8 px-2.5 text-xs">
+                                                {t("Not flagged")} ({notReviewCount})
+                                            </ToggleGroupItem>
+                                        </ToggleGroup>
                                     </div>
 
                                     {filteredSites.length === 0 ? (
@@ -898,7 +899,7 @@ export default function ExposurePage() {
                                                 <TableRow>
                                                     <TableHead className="pl-3 sm:pl-6">{t("Site")}</TableHead>
                                                     <TableHead>{t("Data held")}</TableHead>
-                                                    <TableHead>{t("Safety")}</TableHead>
+                                                    <TableHead className="hidden sm:table-cell">{t("Safety")}</TableHead>
                                                     <TableHead className="hidden md:table-cell">{t("Last seen")}</TableHead>
                                                     <TableHead className="w-[1%] pr-3 text-right sm:pr-6">
                                                         <span className="sr-only">{t("Allow list")}</span>
@@ -919,13 +920,26 @@ export default function ExposurePage() {
                                                                 >
                                                                     {site.domain}
                                                                 </button>
+                                                                {site.wss !== null && (
+                                                                    <span className="flex flex-wrap items-center gap-1.5 sm:hidden">
+                                                                        <span className={cn("text-xs font-semibold tabular-nums", safetyTextClass(site.wss))}>
+                                                                            {site.wss}
+                                                                        </span>
+                                                                        <Badge
+                                                                            variant="outline"
+                                                                            className={cn("px-1.5 py-0 text-xs font-medium shadow-none", safetyBadgeClass(site.wss))}
+                                                                        >
+                                                                            {t(getSafetyLabel(getSafetyLevel(site.wss)))}
+                                                                        </Badge>
+                                                                    </span>
+                                                                )}
                                                                 {site.reasons.length > 0 && (
                                                                     <div className="flex flex-wrap gap-1">
                                                                         {site.reasons.map(reason => (
                                                                             <Badge
                                                                                 key={reason}
                                                                                 variant="outline"
-                                                                                className="border-warning/30 bg-warning/10 px-1.5 py-0 text-[11px] font-medium text-warning-text shadow-none"
+                                                                                className="border-warning/30 bg-warning/10 px-1.5 py-0 text-xs font-medium text-warning-text shadow-none"
                                                                             >
                                                                                 {reasonLabel(reason)}
                                                                             </Badge>
@@ -940,14 +954,14 @@ export default function ExposurePage() {
                                                                     <Badge
                                                                         key={fieldType}
                                                                         variant="secondary"
-                                                                        className="px-1.5 py-0 text-[11px] font-medium shadow-none"
+                                                                        className="px-1.5 py-0 text-xs font-normal shadow-none"
                                                                     >
                                                                         {t(fieldType)}
                                                                     </Badge>
                                                                 ))}
                                                             </div>
                                                         </TableCell>
-                                                        <TableCell className="py-3 align-top">
+                                                        <TableCell className="hidden py-3 align-top sm:table-cell">
                                                             {site.wss !== null ? (
                                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                                     <span className={cn("text-sm font-semibold tabular-nums", safetyTextClass(site.wss))}>
@@ -955,7 +969,7 @@ export default function ExposurePage() {
                                                                     </span>
                                                                     <Badge
                                                                         variant="outline"
-                                                                        className={cn("hidden px-1.5 py-0 text-[11px] font-medium shadow-none sm:inline-flex", safetyBadgeClass(site.wss))}
+                                                                        className={cn("hidden px-1.5 py-0 text-xs font-medium shadow-none sm:inline-flex", safetyBadgeClass(site.wss))}
                                                                     >
                                                                         {t(getSafetyLabel(getSafetyLevel(site.wss)))}
                                                                     </Badge>
@@ -986,15 +1000,15 @@ export default function ExposurePage() {
                         </CardContent>
                     </Card>
 
-                    <Card role="region" aria-label={t("Tracker companies on your sites")}>
-                        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-4">
+                    <Card role="region" aria-label={t("Tracker companies on your sites")} className="@container/card">
+                        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
                             <div className="min-w-0 space-y-1.5">
                                 <CardTitle>{t("Tracker companies on your sites")}</CardTitle>
                                 <CardDescription>
                                     {t("Companies whose code loaded on the sites you visited, ranked by how many of your sites they covered.")}
                                 </CardDescription>
                             </div>
-                            <Badge variant="secondary" className="whitespace-nowrap font-medium">
+                            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
                                 {plural(report.totals.organizations, "{{count}} company", "{{count}} companies")}
                             </Badge>
                         </CardHeader>
@@ -1006,21 +1020,18 @@ export default function ExposurePage() {
                                     description={t("Tracker companies appear here after their code loads on a site you visit.")}
                                 />
                             ) : (
-                                <div className="border-t">
-                                    <WatcherTable
-                                        watchers={visibleWatchers}
-                                        totalSites={report.totals.sitesVisited}
-                                        onOpenCompany={(organization) => navigate(`/company/${encodeURIComponent(organization)}`)}
-                                    />
-                                </div>
+                                <WatcherTable
+                                    watchers={visibleWatchers}
+                                    totalSites={report.totals.sitesVisited}
+                                    onOpenCompany={(organization) => navigate(`/company/${encodeURIComponent(organization)}`)}
+                                />
                             )}
                         </CardContent>
                         {report.watchers.length > WATCHER_PREVIEW_COUNT && (
-                            <CardFooter className="border-t p-2">
+                            <CardFooter className="border-t p-0">
                                 <Button
                                     variant="ghost"
-                                    size="sm"
-                                    className="w-full"
+                                    className="h-11 w-full rounded-none"
                                     onClick={() => setShowAllWatchers(value => !value)}
                                 >
                                     {showAllWatchers

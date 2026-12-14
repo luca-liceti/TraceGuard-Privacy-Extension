@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.4.1
+
+**What's fixed**
+
+- Your Footprint and Rankings & Stats use the shadcn dashboard card and table structure: metric tiles, chart cards, boxed legends, and tables inside cards. The pages no longer mix hand-built tiles with the rest of the dashboard.
+- At 360px, both pages no longer cut off a safety score or a tracker company name. The safety distribution keeps all five category labels visible.
+
 ## v2.4.0
 
 **What's new**

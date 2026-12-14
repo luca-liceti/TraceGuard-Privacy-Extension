@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T107: 93 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T108: 94 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -708,7 +708,22 @@ Project completion is not "no more ideas". It is this state:
   360px and 1280px in light and dark are in `/tmp/traceguard-visual` on this
   machine; not committed.
 
-After T107, the project is complete in the only sense that matters: it is stable,
+- `[x]` **T108. Rebuild the two ledger pages on the shadcn blocks.** Replace the
+  hand-built tiles and card headers with the shadcn dashboard card and table
+  structure: metric cards from `StatCard`, chart cards whose chart fills the
+  card, boxed chart legends, and tables inside cards with a card header and a
+  count. Fix the 360px layout: one metric per row, the safety score moves under
+  the site name, tracker names wrap instead of truncating, and the distribution
+  axis labels rotate so all five stay visible. **DONE:** `StatCard` renders the
+  shadcn dashboard section card. Focused tests pass 32 tests including axe,
+  `npm run typecheck` exits 0, `npm run lint` reports 0 errors, and
+  `npm run build` exits 0. Runtime shots at 360px and 1280px in light and dark,
+  plus both pages' empty states, are in `/tmp/tg-visual2` on this machine; not
+  committed. The shots came from a dev preview shell with seeded storage, not
+  from the loaded extension, so a toolbar click and the real vault path are
+  still manual checks.
+
+After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
 unfinished one.
 
