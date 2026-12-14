@@ -7,7 +7,8 @@
  */
 import '@/lib/i18n';
 import { describe, expect, it } from 'vitest';
-import { formatPIILedgerNote } from './index';
+import { encryptData, generateAesKey } from '../lib/crypto';
+import { formatPIILedgerNote, piiLedgerNote } from './index';
 
 const LOCKED_NOTE = 'History is unavailable while the vault is locked. Unlock to see who else holds this.';
 
@@ -27,5 +28,36 @@ describe('formatPIILedgerNote', () => {
 
     it('drops the line only when an unlocked ledger was never written', () => {
         expect(formatPIILedgerNote(null, 'email', false)).toBeUndefined();
+    });
+});
+
+describe('piiLedgerNote', () => {
+    it('says unavailable when a vault exists but is locked', async () => {
+        await chrome.storage.local.set({ cryptoSalt: [1, 2, 3, 4], validator: 'validator' });
+
+        expect(await piiLedgerNote(null, 'alpha.example', 'email')).toBe(LOCKED_NOTE);
+    });
+
+    it('reads the plaintext ledger before a vault exists', async () => {
+        await chrome.storage.local.set({ crossSiteExposure: { email: ['alpha.example'] } });
+
+        expect(await piiLedgerNote(null, 'alpha.example', 'email'))
+            .toBe('This site already has your email.');
+    });
+
+    it('has no line when there is no vault and no ledger', async () => {
+        expect(await piiLedgerNote(null, 'alpha.example', 'email')).toBeUndefined();
+    });
+
+    it('reads the encrypted ledger once unlocked', async () => {
+        const key = await generateAesKey();
+        await chrome.storage.local.set({
+            cryptoSalt: [1, 2, 3, 4],
+            validator: 'validator',
+            crossSiteExposure: await encryptData(key, { email: ['alpha.example'] }),
+        });
+
+        expect(await piiLedgerNote(key, 'alpha.example', 'email'))
+            .toBe('This site already has your email.');
     });
 });

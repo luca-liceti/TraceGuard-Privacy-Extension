@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 670 tests with 6 skipped.
+`npm run test:run` passes 676 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -140,15 +140,18 @@ the product feel finished.
   `BUFFERED_SITE_MAX` (500) and `BUFFERED_SITE_BYTES` (4 MB), oldest
   `lastAnalyzed` first, and logs `buffered_site_cache_trimmed` at warn.
   `getBufferedVisitCount` feeds the lock-screen line, covered by tests for 3
-  visits, 1 visit, and 0, and the locked write path has a handler test. The new
-  line still needs the visual check at 360px and 1280px in both themes.
+  visits, 1 visit, 0, and an unreadable buffer, which shows its own line instead
+  of hiding the pending activity. The locked write path, including the trim, has
+  handler tests. The new lines still need the visual check at 360px and 1280px in
+  both themes.
 - `[PARTIAL]` **T23. Keep the ledger line in the PII card while locked.** Read
   buffered exposure, or say that history is unavailable. **PARTIAL:** chose the
   honest fallback. `formatPIILedgerNote` returns "History is unavailable while
   the vault is locked. Unlock to see who else holds this." when locked, instead
-  of a partial count from the buffer that would read as complete. Unit tests
-  cover locked, unlocked, and no-ledger. The card still needs the visual check
-  on a real page.
+  of a partial count from the buffer that would read as complete. `piiLedgerNote`
+  reads a plaintext ledger on a fresh install, so only a real vault lock shows
+  the fallback. Unit tests cover locked, plaintext, encrypted, and no-ledger.
+  The card still needs the visual check on a real page.
 - `[x]` **T24. Make notification clicks survive the lock.** Store a pending
   target and open it after unlock. **DONE:** a locked click keeps the id in
   `pendingNotificationTarget` (session storage) and opens the lock screen; the

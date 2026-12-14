@@ -194,6 +194,7 @@ export const de: Record<string, string> = {
   "Summary": "Zusammenfassung",
   "The summary did not finish. Open the side panel to try again.": "Die Zusammenfassung wurde nicht beendet. Öffnen Sie die Seitenleiste, um es erneut zu versuchen.",
   "The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.": "Der Tresor wird gesperrt, wenn der Browser geschlossen wird. Entsperren Sie ihn vor dem Schließen, sonst geht die aufgezeichnete Aktivität verloren.",
+  "The visits waiting to be saved could not be read.": "Die noch nicht gespeicherten Besuche konnten nicht gelesen werden.",
   "TraceGuard cannot analyze this page. It only reads http and https pages.": "TraceGuard kann diese Seite nicht analysieren. Es liest nur http- und https-Seiten.",
   "TraceGuard is locked": "TraceGuard ist gesperrt",
   "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.": "Entsperren Sie TraceGuard, um die seit dem Browserstart aufgezeichnete Aktivität zu speichern. Wenn Sie den Browser vorher schließen, geht sie verloren.",

@@ -56,7 +56,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
   const [backoffSeconds, setBackoffSeconds] = useState(0)
-  const [bufferedVisits, setBufferedVisits] = useState(0)
+  // null means the buffer exists but cannot be read, which must not look like
+  // an empty buffer: both would otherwise hide the pending activity.
+  const [bufferedVisits, setBufferedVisits] = useState<number | null>(0)
   const failedAttemptsRef = useRef(0)
 
   const checkAuth = async () => {
@@ -116,6 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       getBufferedVisitCount()
         .then((count) => { if (!cancelled) setBufferedVisits(count) })
         .catch((readError) => {
+          if (!cancelled) setBufferedVisits(null)
           logEvent('ui', 'warn', 'buffered_visits_unreadable', 'Could not count the visits waiting in the locked buffer', {
             error: String(readError),
           })
@@ -456,11 +459,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
               <span>{vaultLockWarning}</span>
             </p>
-            {bufferedVisits > 0 && (
+            {bufferedVisits !== 0 && (
               <p className="mt-2 text-center text-[11px] leading-4 text-muted-foreground">
-                {bufferedVisits === 1
-                  ? t("1 visit not saved yet")
-                  : t("{{count}} visits not saved yet", { count: bufferedVisits })}
+                {bufferedVisits === null
+                  ? t("The visits waiting to be saved could not be read.")
+                  : bufferedVisits === 1
+                    ? t("1 visit not saved yet")
+                    : t("{{count}} visits not saved yet", { count: bufferedVisits })}
               </p>
             )}
             <div className="mt-4 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">

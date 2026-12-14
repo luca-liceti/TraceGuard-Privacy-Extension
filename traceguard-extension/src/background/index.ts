@@ -1334,13 +1334,16 @@ async function readPIILedgerContext(
     site: string,
     fieldType: string,
 ): Promise<PIILedgerContext | null> {
-    if (!key) return null;
     try {
         const local = await chrome.storage.local.get<Record<string, any>>('crossSiteExposure');
         if (local.crossSiteExposure === undefined) return null;
-        const exposure = typeof local.crossSiteExposure === 'string'
-            ? await decryptDataStrict<CrossSiteExposure>(key, local.crossSiteExposure)
-            : (local.crossSiteExposure as CrossSiteExposure);
+        // A plaintext ledger is readable with no key: it is what a fresh install
+        // has before a vault exists. Only an encrypted ledger needs the key.
+        if (typeof local.crossSiteExposure !== 'string') {
+            return buildPIILedgerContext((local.crossSiteExposure ?? {}) as CrossSiteExposure, site, fieldType);
+        }
+        if (!key) return null;
+        const exposure = await decryptDataStrict<CrossSiteExposure>(key, local.crossSiteExposure);
         if (exposure === DECRYPT_FAILED) return null;
         return buildPIILedgerContext(exposure ?? {}, site, fieldType);
     } catch (error) {
@@ -1396,6 +1399,29 @@ export function formatPIILedgerNote(
     }
 
     return i18n.t('This is the first {{field}} TraceGuard has seen you enter.', { field });
+}
+
+/** True only when a vault exists and its key is not in memory. */
+async function isVaultLocked(): Promise<boolean> {
+    const local = await chrome.storage.local.get(['cryptoSalt', 'validator']);
+    if (!local.cryptoSalt || !local.validator) return false;
+    const session = await chrome.storage.session.get('cryptoKeyHex');
+    return !session.cryptoKeyHex;
+}
+
+/**
+ * The card's history line for this handover. Reads the ledger, then decides
+ * between the real line and the locked fallback. A fresh install with no vault
+ * still has a readable plaintext ledger, so it must not claim to be locked.
+ */
+export async function piiLedgerNote(
+    key: CryptoKey | null,
+    site: string,
+    fieldType: string,
+): Promise<string | undefined> {
+    const context = await readPIILedgerContext(key, site, fieldType);
+    const vaultLocked = !key && await isVaultLocked();
+    return formatPIILedgerNote(context, fieldType, vaultLocked);
 }
 
 /**
@@ -1736,10 +1762,7 @@ async function handlePIIDetection(message: any, tabId?: number) {
         && (decision.reason === 'risky' || decision.reason === 'unnecessary' || decision.reason === 'unverified')) {
         // Read the ledger before writing the handover. The card is asking about
         // prior exposure, so the entry it is gating must not count itself.
-        const ledgerContext = await readPIILedgerContext(key, event.site, event.fieldType);
-        // A locked vault cannot read the ledger, so the card says the history is
-        // unavailable rather than showing no line at all.
-        const ledgerNote = formatPIILedgerNote(ledgerContext, event.fieldType, !key);
+        const ledgerNote = await piiLedgerNote(key, event.site, event.fieldType);
 
         // Write the handover before the card, not after. The card decides the
         // penalty; it must never decide whether the entry exists.

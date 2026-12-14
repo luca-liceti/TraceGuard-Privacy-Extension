@@ -194,6 +194,7 @@ export const translationKeys = [
   "Summary",
   "The summary did not finish. Open the side panel to try again.",
   "The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.",
+  "The visits waiting to be saved could not be read.",
   "TraceGuard cannot analyze this page. It only reads http and https pages.",
   "TraceGuard is locked",
   "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.",

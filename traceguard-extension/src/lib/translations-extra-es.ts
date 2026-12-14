@@ -194,6 +194,7 @@ export const es = [
   "Resumen",
   "El resumen no terminó. Abre el panel lateral para intentarlo de nuevo.",
   "La bóveda se bloquea cuando se cierra el navegador. Desbloquéala antes de cerrar o la actividad registrada se perderá.",
+  "No se pudieron leer las visitas pendientes de guardar.",
   "TraceGuard no puede analizar esta página. Solo lee páginas http y https.",
   "TraceGuard está bloqueado",
   "Desbloquea TraceGuard para guardar la actividad registrada desde que se inició el navegador. Si cierras el navegador antes, se perderá.",

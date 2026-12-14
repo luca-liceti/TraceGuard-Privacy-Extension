@@ -7,7 +7,7 @@ import {
     siteCacheShardKey,
 } from '../lib/site-cache';
 import { handlePageAnalysis } from './index';
-import { readBuffer, getBufferedVisitCount } from '../lib/storage';
+import { readBuffer, getBufferedVisitCount, writeBuffer, BUFFERED_SITE_MAX } from '../lib/storage';
 
 const SCORES = {
     reputation: 100,
@@ -108,5 +108,27 @@ describe('handlePageAnalysis while the vault is locked', () => {
         expect(buffered?.['locked.example.com']).toMatchObject({ visitCount: 1 });
         expect(await getBufferedVisitCount()).toBe(1);
         expect(await readSiteCache(key)).toEqual({});
+    });
+
+    it('trims the buffer when the handler writes past the cap', async () => {
+        await chrome.storage.session.remove('cryptoKeyHex');
+        const buffered: Record<string, any> = {};
+        for (let index = 0; index < BUFFERED_SITE_MAX; index += 1) {
+            buffered[`old${index}.example.com`] = {
+                domain: `old${index}.example.com`,
+                wss: 50,
+                breakdown: {},
+                lastAnalyzed: index,
+                visitCount: 1,
+            };
+        }
+        await writeBuffer('bufferedSiteCache', buffered);
+
+        await handlePageAnalysis(payload('https://new.example.com/'), sender);
+
+        const after = await readBuffer<Record<string, any>>('bufferedSiteCache');
+        expect(Object.keys(after ?? {})).toHaveLength(BUFFERED_SITE_MAX);
+        expect(after?.['new.example.com']).toBeDefined();
+        expect(after?.['old0.example.com']).toBeUndefined();
     });
 });

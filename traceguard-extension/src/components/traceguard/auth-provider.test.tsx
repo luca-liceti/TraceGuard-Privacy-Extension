@@ -1,6 +1,7 @@
 // Every entry point loads i18n before rendering. The lock screen has one
 // interpolated count, so the test needs the same instance the browser gets.
 import '@/lib/i18n';
+import { exportKey, generateAesKey } from '@/lib/crypto';
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthProvider } from './auth-provider';
@@ -94,5 +95,24 @@ describe('AuthProvider auto-lock', () => {
         await lockWithBufferedSites({});
 
         expect(screen.queryByText(/not saved yet/)).toBeNull();
+    });
+
+    it('says so when the waiting visits cannot be read', async () => {
+        const key = await generateAesKey();
+        await chrome.storage.session.set({
+            bufferKeyHex: await exportKey(key),
+            bufferedSiteCache: 'not-a-valid-payload',
+        });
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+        await waitFor(() => expect(screen.getByText('dashboard-content')).toBeTruthy());
+        await chrome.storage.session.remove('cryptoKeyHex');
+        await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
+
+        expect(await screen.findByText('The visits waiting to be saved could not be read.')).toBeTruthy();
     });
 });
