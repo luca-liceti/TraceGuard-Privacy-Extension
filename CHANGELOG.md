@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.2.1
+
+**What was fixed**
+
+- The site details sheet in the dashboard now shows the same safety score as the popup and the side panel. It keeps the score current when a deep link opens it before the stored score settles.
+
 ## v2.2.0
 
 **What's new**
