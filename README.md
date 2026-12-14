@@ -119,5 +119,6 @@ The `docs/` folder is deliberately not versioned. It holds local working materia
 We welcome contributions of all kinds, from bug fixes to new detectors! To get started:
 1. Please read our contribution guidelines in [CONTRIBUTING.md](CONTRIBUTING.md).
 2. Run `npm run typecheck` and `npm run test:run` (or `npm run build`) to verify your changes before submitting a pull request.
+3. Run `npm run test:e2e` to load the built extension in Chromium and open the popup 20 times. The first run needs `npx playwright install chromium` to download the browser.
 
 *Together, we can create a safer, more transparent web.*

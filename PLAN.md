@@ -496,9 +496,14 @@ the product feel finished.
   score. **OPEN:** not recorded.**PARTIAL:** the popup path is tested, but the 20 cold opens need a real browser. Outstanding: 20 of 20 popup opens show the right domain and score.
 - `[PARTIAL]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
   labels in popup, panel, and dashboard. **OPEN:** not recorded.**PARTIAL:** the shared score helpers are tested, but the 20-site cross-surface run needs a real browser. Outstanding: 20 sites show the same score, grade, and labels in popup, panel, and dashboard.
-- `[ ]` **T91. Add one Playwright smoke test.** Load the extension, open a page,
-  open the popup, assert the domain and score. Repeat 20 times. **OPEN:** there is
-  no Playwright test.**PARTIAL:** no Playwright test exists. Outstanding: add the smoke test and run 20 popup opens in Chrome. **OPEN:** no Playwright test exists. Add one under `e2e/` that loads `dist`, visits a page, opens the popup 20 times, and asserts the domain and score in Chrome.
+- `[x]` **T91. Add one Playwright smoke test.** Load the extension, open a page,
+  open the popup, assert the domain and score. Repeat 20 times. **DONE:**
+  `e2e/popup-smoke.spec.ts` loads `dist` in Chromium, visits a page served for
+  `traceguard-e2e.com` (mapped to 127.0.0.1, because the content script skips
+  local hostnames), and opens the popup 20 times. Every open shows the domain
+  and the worker's stored score. The run passed; opening the popup in a
+  foreground tab made it fail on the domain, then it passed again after the fix
+  was restored.
 - `[PARTIAL]` **T92. Locked-state test.** After a browser restart, the lock is
   visible without opening the extension. **PARTIAL:** the locked toolbar exists
   since v2.0.1, but the restart check is not recorded.**PARTIAL:** the locked toolbar is tested. Outstanding: restart Chrome and confirm the lock is visible without opening the extension.
@@ -509,8 +514,9 @@ the product feel finished.
 - `[PARTIAL]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
   the P1 targets. **OPEN:** depends on T41 and T42.**PARTIAL:** T41 and T42 are still partial. Outstanding: the summary discard rate (3 or fewer) and the policy agreement corpus run.
 - `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
-  production audit all pass. **PARTIAL:** audit, typecheck, unit tests, and build
-  pass; there is no E2E and no axe run.**PARTIAL:** audit, typecheck, unit tests, build, and axe pass. Outstanding: one E2E smoke run.
+  production audit all pass. **PARTIAL:** audit, typecheck, unit tests, build,
+  axe, and the new E2E smoke test pass locally. Outstanding: the first green CI
+  run with the E2E step.
 - `[PARTIAL]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
   build. **UNKNOWN:** the `v2.0.0` tag exists, but the store version cannot be
   read from here. T5 and T8 answer it.**PARTIAL:** the v2.0.0 tag exists. Outstanding: confirm the Chrome Web Store version and that the release notes match the build.
@@ -533,7 +539,8 @@ Project completion is not "no more ideas". It is this state:
   policy fetch, no tab fallback, and the typing record. The Chrome Web Store
   listing text still needs a dashboard check against the tracked listing copy.**PARTIAL:** ARCHITECTURE, README, PRIVACY, and PRIVACY_AND_PERMISSIONS agree with the code. Outstanding: check the Chrome Web Store listing copy against the tracked copy.
 - `[PARTIAL]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
-  test, one accessibility run. **PARTIAL:** audit and unit tests exist.**PARTIAL:** audit, unit tests, and one axe run are in CI. Outstanding: one E2E smoke test.
+  test, one accessibility run. **PARTIAL:** audit, unit tests, axe, and the E2E
+  smoke test are wired into CI. Outstanding: the first green CI run.
 - `[PARTIAL]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
   **OPEN.****PARTIAL:** the repository has no open P0 or P1 bug record. Outstanding: confirm the issue tracker has no open P0/P1 bug.
 - `[x]` **T103. Set a release cadence.** **DONE:** `ROADMAP.md` states one patch
