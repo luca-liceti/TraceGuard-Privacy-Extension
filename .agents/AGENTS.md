@@ -89,6 +89,10 @@
 - When something is only partly done, say which parts are done and which are not, rather than describing it as finished.
 - When presenting options or asking the user to choose, always name the option you recommend and give the reason in one sentence. A list of options with no recommendation leaves the decision unfinished.
 
+## Plans
+
+- The task list for current work is `PLAN.md` at the repository root. Read it before starting work, and update the task's line in the same commit as the work. A plan that lives only in the chat is lost when the conversation is shortened, so write it down before starting the first task.
+
 ## Keeping these rules current
 
 - This file is the living source of project conventions. When a change establishes a new workflow, convention, or standard, add or update the rule here in the same commit as the code, so every future agent or developer inherits it.
