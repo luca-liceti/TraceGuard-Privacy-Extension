@@ -527,9 +527,9 @@ the product feel finished.
   127.0.0.1, and checks each site in the popup, the side panel, and the
   dashboard. Every surface must show the domain, the worker's score, and the
   same safety label; the panel and dashboard must show the same policy grade,
-  and any console error or empty-state sentence fails the run. All 20 domains
-  passed. The test found a real rejection: the analysis schema capped ToS;DR
-  points at 100 and documents at 20, while the seed has 117 points
+  and a console error or a known empty-state or error sentence fails the run.
+  All 20 domains passed. The test found a real rejection: the analysis schema
+  capped ToS;DR points at 100 and documents at 20, while the seed has 117 points
   (capcut.com) and 23 documents (vons.com), so those sites were dropped whole.
   The caps are now 250 and 50, and `page-analysis.test.ts` covers a seed-sized
   payload. The check opens extension pages as documents; a toolbar click is

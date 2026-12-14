@@ -6,7 +6,9 @@
  * Twenty real domains are served from this machine, one after another. Each
  * domain is visited, then the same site is read from the popup, the side panel,
  * and the dashboard. Every surface must show the domain, the score the worker
- * stored, and the same safety label. Any console error fails the run.
+ * stored, and the same safety label. The panel and the dashboard must also
+ * agree on the policy grade, and no surface may show the known empty-state or
+ * error copy. A console error on any page fails the run.
  *
  * The domains are real names mapped to 127.0.0.1, so the content script sees a
  * normal public hostname and the bundled ToS;DR data can enrich it. Some of
