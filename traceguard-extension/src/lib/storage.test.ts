@@ -38,6 +38,8 @@ import {
     trimBufferedDetectorLogs,
 } from './storage';
 import { deriveKeyFromPassword, generateSalt, exportKey, encryptData, decryptData } from './crypto';
+import { MAX_EVENTS, MAX_FIELD_CHARS } from './diagnostics';
+import { MAX_ENTRIES } from './ai/summary-store';
 
 // Helper: create a real AES-GCM CryptoKey for tests that need encryption
 async function makeKey(): Promise<CryptoKey> {
@@ -103,18 +105,18 @@ describe('locked-vault site buffer', () => {
         // on its own.
         expect(stored.length).toBeLessThan(6 * 1024 * 1024);
 
-        // Measure the others at the caps their writers enforce today: 500
-        // diagnostic events with each field clipped to 400 characters, and 100
-        // stored summaries whose facts key carries the 32-fact request limit.
-        const fields = Object.fromEntries(Array.from({ length: 8 }, (_, field) => [`field${field}`, 'v'.repeat(400)]));
+        // Measure the others at the caps their writers enforce today: the
+        // diagnostic event cap with each field clipped to the field limit, and
+        // the stored summary cap with the 32-fact request limit per key.
+        const fields = Object.fromEntries(Array.from({ length: 8 }, (_, field) => [`field${field}`, 'v'.repeat(MAX_FIELD_CHARS)]));
         await chrome.storage.session.set({
-            diagnosticEvents: Array.from({ length: 500 }, (_, index) => ({
+            diagnosticEvents: Array.from({ length: MAX_EVENTS }, (_, index) => ({
                 id: `${index}-${'e'.repeat(24)}`,
                 timestamp: Date.now(),
                 level: 'warn',
                 area: 'ui',
                 event: 'some_event',
-                message: 'm'.repeat(400),
+                message: 'm'.repeat(MAX_FIELD_CHARS),
                 data: fields,
             })),
         });
@@ -125,7 +127,7 @@ describe('locked-vault site buffer', () => {
         }));
         const factsKey = JSON.stringify(facts);
         await chrome.storage.session.set({
-            localSummaries: Object.fromEntries(Array.from({ length: 100 }, (_, index) => [
+            localSummaries: Object.fromEntries(Array.from({ length: MAX_ENTRIES }, (_, index) => [
                 `site:site-${index}.example`,
                 {
                     status: 'done',

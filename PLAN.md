@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 753 tests with 6 skipped.
+`npm run test:run` passes 755 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -401,8 +401,8 @@ the product feel finished.
 
 ### UI and accessibility (T66 to T75)
 
-- `[PARTIAL]` **T66. Add text color tokens.** Success, warning, alert, and
-  destructive have text variants, and `--ring` is darker. **PARTIAL:** the four
+- `[x]` **T66. Add text color tokens.** Success, warning, alert, and
+  destructive have text variants, and `--ring` is darker. **DONE:** the four
   tokens exist for both themes and are wired into `tailwind.config.js` as
   `text-success-text`, `text-warning-text`, `text-alert-text`, and
   `text-destructive-text`, and status text uses them. `tokens.test.ts` measures
@@ -473,7 +473,7 @@ the product feel finished.
   `docs/store-listing/data-usage-questionnaire.md` and
   `docs/store-listing/listing-description.md`; generated screenshots and media
   stay untracked.
-- `[PARTIAL]` **T82. Add three onboarding lines.** What it scores, what it never sees,
+- `[x]` **T82. Add three onboarding lines.** What it scores, what it never sees,
   when it locks. **DONE:** the setup screen states what TraceGuard scores,
   that it records the field type and never the value, and when the vault locks.
   `auth-provider.test.tsx` pins all three lines. A Chromium review at 360px and
