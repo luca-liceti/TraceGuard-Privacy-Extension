@@ -19,6 +19,7 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - The saved theme is applied before React mounts, and the loading spinner stops when reduced motion is requested.
 - Metadata labels moved from 10px to 11px, and the success, warning, alert, and destructive text colors now meet 4.5:1 contrast on the page and card backgrounds.
 - The lifetime Trackers Detected and Fingerprinting Attempts cards were removed.
+- The local summary prompt now asks for under 45 words instead of 60, so a small model that overruns the instruction still lands under the accepted limit. In the 30-run check on qwen3.5:0.8b, discards fell from 6 to 1.
 
 ## v2.0.2
 

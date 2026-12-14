@@ -239,8 +239,8 @@ passes.
 - **Context summarization. Shipped.** One setting uses the local Ollama model to summarize the
   current site's analysis in the popup and side panel, and writes a short brief of the browsing
   record into Overview. It reads a bounded list of deterministic facts; no page text is scraped.
-  Classification is Context. Unsupported numbers, domains, or names discard the whole output, and a
-  summary over 60 words is rejected and retried once.
+  Classification is Context. Unsupported numbers, domains, or names discard the whole output. The
+  prompt asks for under 45 words, and a summary over 60 words is rejected and retried once.
 - **Policy report** is Track B, not here.
 - **Query box is cut.** See the closed gate above.
 

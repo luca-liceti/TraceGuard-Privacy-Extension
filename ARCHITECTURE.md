@@ -182,8 +182,8 @@ weights. `src/offscreen/` runs the two long jobs so they finish after the popup 
 
 - **Site and Overview summaries.** `src/lib/ai/` sends a bounded set of numeric and label facts to
   the local model. Returned text is checked against those facts and discarded when it adds a number,
-  domain, name, or submission claim that the facts do not support. A summary over 60 words is
-  rejected and retried once.
+  domain, name, or submission claim that the facts do not support. The prompt asks for under 45
+  words, and a summary over 60 words is rejected and retried once.
 - **Local policy report.** When enabled, the worker fetches up to four public HTTPS policy pages
   without cookies, extracts static text, and sends at most 30,000 characters to the local model. The
   report is keyed by policy text, model, and prompt version in `localPolicyReports`, kept for seven

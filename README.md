@@ -26,7 +26,7 @@ Unlike traditional blockers that operate silently, TraceGuard provides transpare
 ## Limits
 
 - The personal-info journal keeps at most 100 entries. The cross-site record keeps at most 500 domains per data type and trims the oldest first.
-- A local summary over 60 words is rejected and retried once. A policy report is kept for seven days and is reused only when its policy text, model, and prompt version match.
+- A local summary is asked for under 45 words and rejected over 60, with one retry. A policy report is kept for seven days and is reused only when its policy text, model, and prompt version match.
 - Local policy reports fetch public HTTPS pages only, with no cookies and no browser tab. A page that cannot be read produces no report.
 - An imported backup must be valid. A plaintext backup needs an explicit confirmation before it is restored.
 

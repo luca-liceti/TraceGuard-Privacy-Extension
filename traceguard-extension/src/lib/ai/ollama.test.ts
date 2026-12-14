@@ -102,7 +102,9 @@ describe('Ollama summary prompt', () => {
         expect(prompt).toContain('the headline finding');
         expect(prompt).toContain('the evidence');
         expect(prompt).toContain('one thing the reader can check');
-        expect(prompt).toContain('under 60 words');
+        // The ask is stricter than the guard, so a small model has room to
+        // overshoot and still pass the 60-word check.
+        expect(prompt).toContain('under 45 words');
         expect(prompt).not.toContain('four short sentences');
         expect(prompt).not.toContain('five short sentences');
         // The generic implication sentence added length without evidence.
@@ -259,7 +261,7 @@ describe('Ollama summaries', () => {
         });
         const retryBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
         expect(retryBody.messages.at(-1).content).toContain('too long');
-        expect(retryBody.messages.at(-1).content).toContain('60 words');
+        expect(retryBody.messages.at(-1).content).toContain('45 words');
     });
 
     it('uses a fresh abort controller for each retry attempt', async () => {
