@@ -44,26 +44,21 @@ let server: Server;
 let siteUrl: string;
 let userDataDir: string;
 let extensionId: string;
-
-/** Returns the worker for the loaded extension, if it is still alive. */
-function currentWorker(context: BrowserContext): Worker | undefined {
-    return context.serviceWorkers().find((worker) => worker.url().includes(extensionId));
-}
+let worker: Worker;
 
 /**
- * Runs `chrome.tabs.create` in the worker. The worker may have been stopped
- * while the previous popup was open, so a missing evaluate target falls back to
- * the worker that Chrome starts for the next event.
+ * Runs `chrome.tabs.create` in the extension worker. Playwright keeps the
+ * worker attached for the life of the context, so one handle serves all 20
+ * opens.
  */
-async function createPopupTab(context: BrowserContext): Promise<void> {
-    const worker = currentWorker(context) ?? await context.waitForEvent('serviceworker');
+async function createPopupTab(): Promise<void> {
     await worker.evaluate(async () => {
         await chrome.tabs.create({ url: chrome.runtime.getURL('src/popup/index.html'), active: false });
     });
 }
 
 test.beforeAll(async () => {
-    server = createServer((request, response) => {
+    server = createServer((_request, response) => {
         response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         response.end(PAGE_HTML);
     });
@@ -83,7 +78,7 @@ test.beforeAll(async () => {
         ],
     });
 
-    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
     extensionId = new URL(worker.url()).host;
 
     // A fresh install has no vault, and the popup closes itself and opens the
@@ -112,16 +107,11 @@ test('the popup shows the domain and score in 20 cold opens', async () => {
 
     // Wait for the page analysis to reach the worker. Without this the popup
     // can mount before the site has a stored score.
-    await expect.poll(async () => {
-        const worker = currentWorker(context);
-        if (!worker) return null;
-        return worker.evaluate(async () => {
-            const { state } = await chrome.storage.local.get('state');
-            return state?.currentSite?.domain ?? null;
-        });
-    }, { timeout: 45_000 }).toBe(SITE_HOST);
+    await expect.poll(async () => worker.evaluate(async () => {
+        const { state } = await chrome.storage.local.get('state');
+        return state?.currentSite?.domain ?? null;
+    }), { timeout: 45_000 }).toBe(SITE_HOST);
 
-    const worker = currentWorker(context) ?? await context.waitForEvent('serviceworker');
     const stored = await worker.evaluate(async () => {
         const { state } = await chrome.storage.local.get('state');
         if (!state?.currentSite) return null;
@@ -135,7 +125,7 @@ test('the popup shows the domain and score in 20 cold opens', async () => {
 
     for (let open = 0; open < OPEN_COUNT; open++) {
         const opened = context.waitForEvent('page');
-        await createPopupTab(context);
+        await createPopupTab();
         const popup: Page = await opened;
         await expect(popup).toHaveURL(new RegExp(`^chrome-extension://${extensionId}/src/popup/index\\.html`));
 

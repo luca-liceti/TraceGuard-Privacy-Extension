@@ -30,7 +30,10 @@ duplicate is the one that gets followed.
    npm run typecheck
    npm run test:run
    npm run lint
+   npm run test:e2e   # first run: npx playwright install chromium
    ```
+
+   `test:e2e` builds `dist` first, loads the extension in Chromium, and opens the popup 20 times.
 
 4. Load `traceguard-extension/dist` as an unpacked extension in Chrome to verify your changes.
 5. Open a pull request against `main` for fixes and small changes. Work that is still in progress,
