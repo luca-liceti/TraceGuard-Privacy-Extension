@@ -8,8 +8,6 @@ import {
   CartesianGrid,
   Cell,
   LabelList,
-  Pie,
-  PieChart,
   XAxis,
   YAxis,
 } from "recharts"
@@ -40,6 +38,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/traceguard/empty-state"
 import { Input } from "@/components/ui/input"
+import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DEFAULT_PAGE_SIZE, TablePagination, pageSlice } from "@/components/traceguard/table-pagination"
 import {
@@ -65,12 +64,11 @@ import type { ScoreBreakdown, SiteRiskData } from "@/lib/types"
 /**
  * RANKINGS & STATS - where the risks come from, and which sites need a look.
  *
- * The page is built from the shadcn dashboard blocks: a stat row, an area
- * chart, a donut with a boxed legend, a ranked table, a distribution bar chart,
- * and a detector table. The time control scopes every activity figure on the
- * page. The site figures are current values from the cache, and each card says
- * so, because mixing a 30-day count with a current score without a label is
- * how a dashboard starts to mislead.
+ * The page follows the shadcn dashboard blocks: a metric row, one area chart,
+ * one progress list, one table card, and two summary cards. The time control
+ * scopes every activity figure on the page. The site figures are current values
+ * from the cache, and each card says so, because mixing a 30-day count with a
+ * current score without a label is how a dashboard starts to mislead.
  */
 
 export const RANKING_WINDOW_DAYS = 30
@@ -95,10 +93,6 @@ const DETECTOR_LABELS: Record<FindingDetector, string> = {
 function signalKeyForDetector(detector: FindingDetector): keyof ScoreBreakdown {
   return detector === "inputs" ? "input" : detector
 }
-
-// The donut is grayscale, like the Overview charts. The largest slice is the
-// brightest; the rest recede so the shape reads before the color does.
-const GRAY_OPACITIES = [1, 0.8, 0.62, 0.48, 0.35] as const
 
 // The six signals that make up the WSS, in the order the score weights them.
 // `input` is the breakdown key; the detector log calls the same signal `inputs`.
@@ -432,8 +426,7 @@ export default function RankingsPage() {
         value: detectorCounts[detector],
       }))
       .filter(entry => entry.value > 0)
-      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
-      .map((entry, index) => ({ ...entry, opacity: GRAY_OPACITIES[index] ?? 0.18 })),
+      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)),
     [detectorCounts, t]
   )
   const totalFindings = detectorData.reduce((sum, entry) => sum + entry.value, 0)
@@ -492,13 +485,6 @@ export default function RankingsPage() {
 
   const activityChartConfig = {
     events: { label: t("Privacy findings"), color: "var(--primary)" },
-  } satisfies ChartConfig
-  const detectorChartConfig = {
-    tracking: { label: t("Tracking"), color: "var(--primary)" },
-    cookies: { label: t("Cookies"), color: "var(--primary)" },
-    inputs: { label: t("Input Fields"), color: "var(--primary)" },
-    reputation: { label: t("Reputation"), color: "var(--primary)" },
-    policy: { label: t("Privacy Policy"), color: "var(--primary)" },
   } satisfies ChartConfig
   const wssChartConfig = {
     count: { label: t("Sites"), color: "var(--primary)" },
@@ -647,7 +633,7 @@ export default function RankingsPage() {
                 config={activityChartConfig}
                 role="img"
                 aria-label={`${t("Privacy findings over time")}: ${windowLogs.length}`}
-                className="min-h-[280px] w-full flex-1"
+                className="aspect-auto min-h-[240px] w-full flex-1"
               >
                 {/* Recharts keeps the empty first render of an Area chart. The key
                     includes the per-bucket counts, so any change to the series
@@ -706,7 +692,7 @@ export default function RankingsPage() {
               {t("Share of privacy findings by detector {{period}}.", { period: periodLong })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-1 flex-col gap-4">
+          <CardContent className="flex flex-1 flex-col justify-start">
             {detectorData.length === 0 ? (
               <EmptyState
                 icon={ShieldUser}
@@ -714,75 +700,33 @@ export default function RankingsPage() {
                 description={t("Detector findings from the sites you visit will appear here.")}
               />
             ) : (
-              <>
-                <ChartContainer
-                  config={detectorChartConfig}
-                  role="img"
-                  aria-label={detectorData.map(entry => `${entry.label}: ${entry.value}`).join(", ")}
-                  className="mx-auto aspect-square h-44"
-                >
-                  <PieChart>
-                    <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                    <Pie
-                      data={detectorData}
-                      dataKey="value"
-                      nameKey="label"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={56}
-                      outerRadius={78}
-                      stroke="var(--background)"
-                      strokeWidth={2}
-                      paddingAngle={2}
-                      isAnimationActive={false}
+              <div className="space-y-5">
+                {detectorData.map(entry => {
+                  const percent = totalFindings > 0 ? Math.round((entry.value / totalFindings) * 100) : 0
+                  return (
+                    <button
+                      key={entry.detector}
+                      type="button"
+                      onClick={() => {
+                        setDetectorFocus(signalKeyForDetector(entry.detector))
+                        document.getElementById("lowest-sites")?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+                      }}
+                      aria-label={`${t("Show sites with the lowest")} ${entry.label} ${t("score")}`}
+                      aria-describedby={`detector-${entry.detector}-count`}
+                      className="-mx-2 w-[calc(100%+1rem)] space-y-1.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
-                      {detectorData.map(entry => (
-                        <Cell key={entry.detector} fill="var(--primary)" fillOpacity={entry.opacity} />
-                      ))}
-                    </Pie>
-                    <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle">
-                      <tspan x="50%" dy="-0.25em" className="fill-foreground text-2xl font-semibold">
-                        {totalFindings}
-                      </tspan>
-                      <tspan x="50%" dy="1.4em" className="fill-muted-foreground text-[11px]">
-                        {t("findings")}
-                      </tspan>
-                    </text>
-                  </PieChart>
-                </ChartContainer>
-                <div className="mt-auto overflow-hidden rounded-md border">
-                  <div className="divide-y">
-                    {detectorData.map(entry => (
-                      <button
-                        key={entry.detector}
-                        type="button"
-                        onClick={() => {
-                          setDetectorFocus(signalKeyForDetector(entry.detector))
-                          document.getElementById("lowest-sites")?.scrollIntoView?.({ behavior: "smooth", block: "start" })
-                        }}
-                        aria-label={`${t("Show sites with the lowest")} ${entry.label} ${t("score")}`}
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <span
-                            className="size-2.5 shrink-0 rounded-full bg-primary"
-                            style={{ opacity: entry.opacity }}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{entry.label}</span>
+                      <span className="flex items-center justify-between gap-3 text-sm">
+                        <span className="truncate">{entry.label}</span>
+                        <span id={`detector-${entry.detector}-count`} className="flex shrink-0 items-center gap-2 tabular-nums text-muted-foreground">
+                          {entry.value} · {percent}%
+                          <ChevronRight className="size-3.5" aria-hidden="true" />
                         </span>
-                        <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                          <span className="font-medium">{entry.value}</span>
-                          <span className="w-9 text-right text-xs text-muted-foreground">
-                            {totalFindings > 0 ? `${Math.round((entry.value / totalFindings) * 100)}%` : "0%"}
-                          </span>
-                          <ChevronRight className="hidden size-3.5 text-muted-foreground sm:block" aria-hidden="true" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
+                      </span>
+                      <Progress value={percent} aria-hidden="true" className="h-1.5" />
+                    </button>
+                  )
+                })}
+              </div>
             )}
           </CardContent>
         </Card>
@@ -968,9 +912,9 @@ export default function RankingsPage() {
                 config={wssChartConfig}
                 role="img"
                 aria-label={wssData.map(entry => `${t(entry.category)}: ${entry.count}`).join(", ")}
-                className="min-h-[240px] w-full flex-1"
+                className="aspect-auto min-h-[240px] w-full flex-1"
               >
-                <BarChart data={wssData} margin={{ top: 20, right: 10, left: -20, bottom: 8 }}>
+                <BarChart data={wssData} margin={{ top: 20, right: 10, left: isMobile ? 0 : -20, bottom: 8 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
                   <XAxis
                     dataKey="category"
@@ -980,7 +924,6 @@ export default function RankingsPage() {
                     height={isMobile ? 52 : 30}
                     tickMargin={isMobile ? 4 : 8}
                     interval={0}
-                    tickFormatter={(value) => t(value)}
                   />
                   <YAxis
                     tickLine={false}

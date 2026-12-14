@@ -708,20 +708,22 @@ Project completion is not "no more ideas". It is this state:
   360px and 1280px in light and dark are in `/tmp/traceguard-visual` on this
   machine; not committed.
 
-- `[x]` **T108. Rebuild the two ledger pages on the shadcn blocks.** Replace the
-  hand-built tiles and card headers with the shadcn dashboard card and table
-  structure: metric cards from `StatCard`, chart cards whose chart fills the
-  card, boxed chart legends, and tables inside cards with a card header and a
-  count. Fix the 360px layout: one metric per row, the safety score moves under
-  the site name, tracker names wrap instead of truncating, and the distribution
-  axis labels rotate so all five stay visible. **DONE:** `StatCard` renders the
-  shadcn dashboard section card. Focused tests pass 32 tests including axe,
-  `npm run typecheck` exits 0, `npm run lint` reports 0 errors, and
-  `npm run build` exits 0. Runtime shots at 360px and 1280px in light and dark,
-  plus both pages' empty states, are in `/tmp/tg-visual2` on this machine; not
-  committed. The shots came from a dev preview shell with seeded storage, not
-  from the loaded extension, so a toolbar click and the real vault path are
-  still manual checks.
+- `[x]` **T108. Rebuild the two ledger pages from the shadcn blocks.** Replace
+  the page composition, not only the styling: a metric row, one chart card, one
+  progress list, and table cards. Remove the donuts and the boxed legends. The
+  site ledger shows reasons and data types as plain text (a count on a phone),
+  the weekly digest is a compact strip, and the review status is a progress
+  list. Fix the 360px layout:
+  one metric per row, the safety score moves under the site name, tracker names
+  wrap instead of truncating, and the distribution axis labels rotate so all
+  five stay visible. **DONE:** `StatCard` renders the shadcn dashboard section
+  card, and every chart uses `aspect-auto` with a minimum height so it fills its
+  card. Focused tests pass 32 tests including axe, `npm run typecheck` exits 0,
+  `npm run lint` reports 0 errors, and `npm run build` exits 0. Runtime shots at
+  360px and 1280px in light and dark, plus both pages' empty states, are in
+  `/tmp/tg-visual2` on this machine; not committed. The shots came from a dev
+  preview shell with seeded storage, not from the loaded extension, so a toolbar
+  click and the real vault path are still manual checks.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

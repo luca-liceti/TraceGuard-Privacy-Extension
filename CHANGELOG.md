@@ -7,7 +7,7 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 **What's fixed**
 
 - Your Footprint and Rankings & Stats are rebuilt from the shadcn dashboard blocks. Each page now has one metric row, one chart card, one progress list, and table cards. The donuts and the boxed legends are gone.
-- The site ledger shows the reasons and the data types as plain text, so the table reads as a table instead of a row of badges.
+- The site ledger shows the reasons and the data types as plain text, so the table reads as a table instead of a row of badges. On a phone it shows how many data types a site holds instead of wrapping the full list.
 - The weekly digest is a compact strip, and the review status is a progress list.
 
 ## v2.4.2

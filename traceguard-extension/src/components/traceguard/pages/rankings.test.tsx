@@ -276,6 +276,18 @@ describe('rankings page', () => {
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
     });
 
+    it('opens the sites behind a findings-by-detector row', async () => {
+        await seedRankings();
+        renderPage();
+
+        const region = await screen.findByRole('region', { name: 'Findings by detector' });
+        fireEvent.click(within(region).getByRole('button', { name: 'Show sites with the lowest Tracking score' }));
+
+        const sites = screen.getByRole('region', { name: 'Lowest-scoring sites' });
+        expect(await within(sites).findByText('Sites with the lowest Tracking score')).toBeInTheDocument();
+        expect(within(sites).getByRole('button', { name: 'View details: low.com' })).toBeInTheDocument();
+    });
+
     it('opens the sites behind a detector score and clears the filter', async () => {
         await seedRankings();
         renderPage();
