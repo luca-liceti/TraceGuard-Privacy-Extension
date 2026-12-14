@@ -284,6 +284,8 @@ describe('popup entry', () => {
     });
 
     it('shows the policy grade this device stored for the active site', async () => {
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
         const site: SiteRiskData = {
             domain: 'policy.example',
             wss: 68,
@@ -294,11 +296,14 @@ describe('popup entry', () => {
             status: 'provisional',
             score: 48,
             grade: 'D',
-            summary: '',
             evidence: [],
             points: [],
             model: 'qwen3.5:4b',
-            promptVersion: 'policy-report-v4',
+            promptVersion: 'policy-report-v5',
+            policyUrl: 'https://policy.example/privacy',
+            contentHash: 'c'.repeat(64),
+            sentencesRead: 8,
+            sentencesTotal: 9,
             generatedAt: Date.now(),
         });
         mockSyncReply((message) =>

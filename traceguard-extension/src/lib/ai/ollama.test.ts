@@ -102,6 +102,7 @@ describe('Ollama summary prompt', () => {
         expect(prompt).toContain('the headline finding');
         expect(prompt).toContain('the evidence');
         expect(prompt).toContain('one thing the reader can check');
+        expect(prompt).toContain('under 60 words');
         expect(prompt).not.toContain('four short sentences');
         expect(prompt).not.toContain('five short sentences');
         // The generic implication sentence added length without evidence.
@@ -164,6 +165,18 @@ describe('Ollama summaries', () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
         const retryBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
         expect(retryBody.messages.at(-1).content).toContain('valid JSON object');
+    });
+
+    it('discards an audit over 60 words even when the retry is also too long', async () => {
+        const tooLong = Array.from({ length: 61 }, () => 'it').join(' ');
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(ollamaResponse(tooLong))
+            .mockResolvedValueOnce(ollamaResponse(tooLong));
+        vi.stubGlobal('fetch', fetchMock);
+
+        await expect(summarizeWithOllama(request, 'qwen3.5:0.8b'))
+            .rejects.toThrow('summary length limit');
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('discards the result after a single retry also returns malformed JSON', async () => {
@@ -246,7 +259,7 @@ describe('Ollama summaries', () => {
         });
         const retryBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
         expect(retryBody.messages.at(-1).content).toContain('too long');
-        expect(retryBody.messages.at(-1).content).toContain('1000 characters');
+        expect(retryBody.messages.at(-1).content).toContain('60 words');
     });
 
     it('uses a fresh abort controller for each retry attempt', async () => {

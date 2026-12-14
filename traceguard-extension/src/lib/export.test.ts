@@ -72,6 +72,39 @@ describe('exportAllData strict decryption', () => {
         await expect(exportAllData(null)).rejects.toThrow('could not be decrypted');
         expect(chrome.downloads.download).not.toHaveBeenCalled();
     });
+
+    it('includes the decrypted policy report cache in the backup', async () => {
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        const store = {
+            reports: {
+                'https://example.com/privacy|abc|qwen3.5:9b|policy-report-v5': {
+                    report: {
+                        status: 'provisional', score: 48, grade: 'D', evidence: [], points: [],
+                        model: 'qwen3.5:9b', promptVersion: 'policy-report-v5',
+                        policyUrl: 'https://example.com/privacy', contentHash: 'abc',
+                        sentencesRead: 12, sentencesTotal: 14, generatedAt: 1,
+                    },
+                    savedAt: 1,
+                },
+            },
+            domains: { 'example.com': 'https://example.com/privacy|abc|qwen3.5:9b|policy-report-v5' },
+        };
+        await chrome.storage.local.set({ localPolicyReports: await encryptData(key, store) });
+        let downloaded: Blob | undefined;
+        const originalCreate = URL.createObjectURL;
+        URL.createObjectURL = vi.fn((blob: Blob) => { downloaded = blob; return 'blob:test'; });
+        (chrome.downloads.search as unknown as { mockResolvedValue: (value: unknown) => void })
+            .mockResolvedValue([{ id: 1, state: 'complete' }]);
+        try {
+            await exportAllData(null);
+        } finally {
+            URL.createObjectURL = originalCreate;
+        }
+
+        const exported = JSON.parse(await downloaded!.text()) as { localPolicyReports?: unknown };
+        expect(exported.localPolicyReports).toEqual(store);
+    });
 });
 
 describe('importAllData', () => {
@@ -95,12 +128,13 @@ describe('importAllData', () => {
     it('restores vault fields (re-encrypted) and plaintext fields (as-is)', async () => {
         const backup = JSON.stringify({
             siteCache: { 'example.com': { domain: 'example.com', wss: 80, breakdown: {}, lastAnalyzed: 1 } },
+            localPolicyReports: { reports: {}, domains: {} },
             settings: { theme: 'dark' },
             state: { ups: 90 },
         });
 
         const restored = await importAllData(backup, null);
-        expect([...restored].sort()).toEqual(['settings', 'siteCache', 'state'].sort());
+        expect([...restored].sort()).toEqual(['localPolicyReports', 'settings', 'siteCache', 'state'].sort());
 
         const local = (await chrome.storage.local.get(null)) as Record<string, any>;
         // The legacy blob is gone; the site is in an encrypted shard.
@@ -111,6 +145,8 @@ describe('importAllData', () => {
         // Plaintext fields are written through unchanged.
         expect(local.settings).toEqual({ theme: 'dark' });
         expect(local.state).toEqual({ ups: 90 });
+        expect(typeof local.localPolicyReports).toBe('string');
+        expect(local.localPolicyReports).not.toContain('"domains"');
     });
 
     it('decrypts a password-protected backup with the correct password', async () => {

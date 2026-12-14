@@ -39,6 +39,7 @@ const VAULT_FIELDS: Array<[string, 'object' | 'array']> = [
     ['piiDetections', 'array'],
     ['detectorLogs', 'array'],
     ['notifications', 'array'],
+    ['localPolicyReports', 'object'],
 ];
 
 /**
@@ -223,6 +224,7 @@ const IMPORTABLE_VAULT_KEYS = [
     'piiDetections',
     'detectorLogs',
     'notifications',
+    'localPolicyReports',
 ] as const;
 
 /** Largest backup the importer will read into memory, in characters. */
@@ -313,8 +315,10 @@ export async function importAllData(text: string, password: string | null): Prom
     for (const k of IMPORTABLE_VAULT_KEYS) {
         if (!(k in data)) continue;
         const value = data[k];
-        const isDomainMap = k === 'siteCache' || k === 'crossSiteExposure';
-        const valid = isDomainMap
+        // The policy report cache is an object with `reports` and `domains`;
+        // the other object fields are domain maps.
+        const isObject = k === 'siteCache' || k === 'crossSiteExposure' || k === 'localPolicyReports';
+        const valid = isObject
             ? typeof value === 'object' && value !== null && !Array.isArray(value)
             : Array.isArray(value);
         if (!valid) throw new Error(`This backup's "${k}" data is not valid.`);

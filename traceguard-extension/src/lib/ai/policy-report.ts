@@ -12,14 +12,13 @@ import { preparePrivacyPolicyText } from './policy-text';
  * derives the grade. That keeps the quotes exact by construction and the grade
  * reproducible, following the approach Docbot uses (see CREDITS.md).
  */
-export const POLICY_REPORT_PROMPT_VERSION = 'policy-report-v4';
+export const POLICY_REPORT_PROMPT_VERSION = 'policy-report-v5';
 const OLLAMA_ORIGIN = 'http://localhost:11434';
 const REQUEST_TIMEOUT_MS = 120_000;
 const DEFAULT_OLLAMA_MODEL = 'qwen3.5:0.8b';
 const RESPONSE_LIMIT = 12_000;
 const MAX_SENTENCES = 400;
 const MAX_SENTENCE_CHARS = 500;
-const MAX_POINTS = 10;
 const MIN_QUOTE_CHARS = 20;
 
 export interface PolicyPoint {
@@ -35,12 +34,19 @@ export interface PolicyReportResult {
     status: 'provisional';
     score: number;
     grade: 'A' | 'B' | 'C' | 'D' | 'E';
-    summary: string;
     /** The resolved sentences, kept for callers that only want the evidence. */
     evidence: string[];
     points: PolicyPoint[];
     model: string;
     promptVersion: string;
+    /** The policy page this report describes, without a query or fragment. */
+    policyUrl: string;
+    /** SHA-256 of the prepared policy text, so the same text is analyzed once. */
+    contentHash: string;
+    /** Number of numbered sentences the model saw. */
+    sentencesRead: number;
+    /** Number of sentences in the whole prepared policy. */
+    sentencesTotal: number;
     generatedAt: number;
 }
 
@@ -74,13 +80,31 @@ function isTrustedExtensionView(): boolean {
  * Split the policy into numbered sentences. The model points at a number, so the
  * quote never depends on the model copying text correctly.
  */
-export function numberSentences(text: string): string[] {
+function splitSentences(text: string): string[] {
     return text
-                .split(/(?<=[.!?])\s+(?=[A-Z0-9"“\u0028\u005B])/)
+        .split(/(?<=[.!?])\s+(?=[A-Z0-9"“\u0028\u005B])/)
         .map(sentence => sentence.replace(/\s+/g, ' ').trim())
-        .filter(sentence => sentence.length >= MIN_QUOTE_CHARS)
+        .filter(sentence => sentence.length >= MIN_QUOTE_CHARS);
+}
+
+export function numberSentences(text: string): string[] {
+    return splitSentences(text)
         .slice(0, MAX_SENTENCES)
         .map(sentence => sentence.slice(0, MAX_SENTENCE_CHARS));
+}
+
+/** Count every usable sentence, including those beyond the numbering cap. */
+export function countSentences(text: string): number {
+    return splitSentences(text).length;
+}
+
+/**
+ * Key part for the report cache. The same policy text is the same analysis,
+ * whatever page served it, so two sites can share one report.
+ */
+export async function hashPolicyContent(text: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 const SYSTEM_PROMPT = [
@@ -94,7 +118,7 @@ const SYSTEM_PROMPT = [
     'A case counts only when one sentence states the practice. A related topic is not evidence.',
     'Do not quote text yourself and do not invent case ids.',
     'Do not claim legal compliance and do not describe a practice the text does not state.',
-    'Answer with JSON only: {"summary":"<one or two sentences about the document as a whole>","cases":[{"caseId":"<id>","sentence":<number or 0>}]}',
+    'Answer with JSON only: {"cases":[{"caseId":"<id>","sentence":<number or 0>}]}',
     'Cases to answer, in this order:',
     // The classification is deliberately left out: small models copied
     // "data-sold (blocker)" back as the id when it was visible here.
@@ -104,7 +128,6 @@ const SYSTEM_PROMPT = [
 const RESPONSE_SCHEMA = {
     type: 'object',
     properties: {
-        summary: { type: 'string' },
         cases: {
             type: 'array',
             items: {
@@ -117,7 +140,7 @@ const RESPONSE_SCHEMA = {
             },
         },
     },
-    required: ['summary', 'cases'],
+    required: ['cases'],
 } as const;
 
 function stripCodeFence(content: string): string {
@@ -125,17 +148,53 @@ function stripCodeFence(content: string): string {
     return (fenced ? fenced[1] : content).trim();
 }
 
+/**
+ * The exact chat body the extension sends. Exported so the calibration script
+ * runs the same instruction, case list, and sampling options as the product.
+ */
+export function buildPolicyChatBody(
+    model: string,
+    title: string,
+    url: string,
+    sentences: readonly string[],
+): Record<string, unknown> {
+    return {
+        model,
+        messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            {
+                role: 'user',
+                content: [
+                    `Document title: ${title.slice(0, 200)}`,
+                    `Document URL: ${safePolicyUrl(url)}`,
+                    'Numbered sentences:',
+                    ...sentences.map((sentence, index) => `[${index + 1}] ${sentence}`),
+                ].join('\n'),
+            },
+        ],
+        format: RESPONSE_SCHEMA,
+        stream: false,
+        think: false,
+        // Without greedy sampling and a fixed seed, the same policy produced one
+        // case on one run and five on the next.
+        // A checklist answer for every case is longer than a free selection.
+        options: { temperature: 0, top_k: 1, seed: 7, num_predict: 900, num_ctx: POLICY_REPORT_NUM_CTX },
+    };
+}
+
 /** Validate the model's selection and resolve it into a report, or null when nothing holds up. */
 export function parsePolicyEstimate(content: string, sentences: readonly string[]): {
     score: number;
     grade: 'A' | 'B' | 'C' | 'D' | 'E';
-    summary: string;
     points: PolicyPoint[];
 } | null {
     let decoded: unknown;
     try {
         decoded = JSON.parse(stripCodeFence(content));
-    } catch {
+    } catch (error) {
+        logEvent('ui', 'warn', 'policy_report_selection_json_invalid', 'The policy selection was not valid JSON', {
+            error: error instanceof Error ? error.message : String(error),
+        });
         return null;
     }
     if (!decoded || typeof decoded !== 'object') return null;
@@ -166,21 +225,16 @@ export function parsePolicyEstimate(content: string, sentences: readonly string[
         });
     }
 
-    const points = [...best.values()].slice(0, MAX_POINTS);
+    // Every confirmed case counts. A fixed cap would hide the rest of a long,
+    // explicit policy without saying so.
+    const points = [...best.values()];
     if (points.length === 0) return null;
 
-    const rawSummary = (decoded as { summary?: unknown }).summary;
-    const summary = typeof rawSummary === 'string'
-        ? rawSummary.replace(/\s+/g, ' ').trim().slice(0, 400)
-        : '';
     const score = scoreFromCases(points);
 
     return {
         score,
         grade: gradeFromScore(score),
-        summary: summary.length >= MIN_QUOTE_CHARS
-            ? summary
-            : `The policy supports ${points.length} of the cases TraceGuard checks.`,
         points,
     };
 }
@@ -256,7 +310,15 @@ async function confirmSupportedCases(
         const payload = await response.json() as { message?: { content?: unknown } };
         const content = payload?.message?.content;
         if (typeof content !== 'string') return null;
-        const decoded = JSON.parse(stripCodeFence(content)) as { checks?: unknown };
+        let decoded: { checks?: unknown };
+        try {
+            decoded = JSON.parse(stripCodeFence(content)) as { checks?: unknown };
+        } catch (error) {
+            logEvent('ui', 'warn', 'policy_report_verify_json_invalid', 'The support check returned invalid JSON', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+            return null;
+        }
         if (!Array.isArray(decoded?.checks)) return null;
         const confirmed = new Set<string>();
         for (const check of decoded.checks) {
@@ -266,7 +328,11 @@ async function confirmSupportedCases(
             confirmed.add(entry.caseId.trim().split(/[\s(]/)[0]);
         }
         return confirmed;
-    } catch {
+    } catch (error) {
+        logEvent('ui', 'warn', 'policy_report_verify_failed', 'The policy support check could not run', {
+            error: error instanceof Error ? error.message : String(error),
+            selected: points.length,
+        });
         return null;
     } finally {
         clearTimeout(timeout);
@@ -306,29 +372,10 @@ export async function ratePrivacyPolicyLocally(input: {
     if (sentences.length === 0) {
         throw new PolicyReportError('The policy text could not be split into readable sentences.', 'invalid-input');
     }
+    const contentHash = await hashPolicyContent(prepared.text);
+    const sentencesTotal = countSentences(prepared.text);
 
-    const body = {
-        model,
-        messages: [
-            { role: 'system', content: SYSTEM_PROMPT },
-            {
-                role: 'user',
-                content: [
-                    `Document title: ${input.title.slice(0, 200)}`,
-                    `Document URL: ${safePolicyUrl(input.url)}`,
-                    'Numbered sentences:',
-                    ...sentences.map((sentence, index) => `[${index + 1}] ${sentence}`),
-                ].join('\n'),
-            },
-        ],
-        format: RESPONSE_SCHEMA,
-        stream: false,
-        think: false,
-        // Without greedy sampling and a fixed seed, the same policy produced one
-        // case on one run and five on the next.
-        // A checklist answer for every case is longer than a free selection.
-        options: { temperature: 0, top_k: 1, seed: 7, num_predict: 900, num_ctx: POLICY_REPORT_NUM_CTX },
-    };
+    const body = buildPolicyChatBody(model, input.title, input.url, sentences);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -394,11 +441,14 @@ export async function ratePrivacyPolicyLocally(input: {
             status: 'provisional',
             score,
             grade: gradeFromScore(score),
-            summary: estimate.summary,
             evidence: points.map(point => point.quote),
             points,
             model,
             promptVersion: POLICY_REPORT_PROMPT_VERSION,
+            policyUrl: safePolicyUrl(input.url),
+            contentHash,
+            sentencesRead: sentences.length,
+            sentencesTotal,
             generatedAt: Date.now(),
         };
     } catch (error) {

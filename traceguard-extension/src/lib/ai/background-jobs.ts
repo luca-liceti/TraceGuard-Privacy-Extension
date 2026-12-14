@@ -1,7 +1,8 @@
 import { logEvent } from '../diagnostics';
 import { summarizeWithOllama } from './ollama';
-import { ratePrivacyPolicyLocally, type PolicyReportResult } from './policy-report';
-import { saveCachedPolicyReport } from './policy-report-cache';
+import { hashPolicyContent, POLICY_REPORT_PROMPT_VERSION, ratePrivacyPolicyLocally, type PolicyReportResult } from './policy-report';
+import { findCachedPolicyReportByContent, saveCachedPolicyReport } from './policy-report-cache';
+import { preparePrivacyPolicyText } from './policy-text';
 import {
     saveStoredSummary,
     summaryFactsKey,
@@ -95,6 +96,26 @@ async function runPolicyReportJob(input: {
     page: { url: string; title: string; text: string };
     model: string;
 }): Promise<PolicyReportResult> {
+    // The page was read before this job started. Hash its text first: if the
+    // policy is unchanged since an earlier analysis, no model run is needed.
+    const prepared = preparePrivacyPolicyText(input.page);
+    if (prepared.ok) {
+        const contentHash = await hashPolicyContent(prepared.text);
+        const cached = await findCachedPolicyReportByContent(
+            contentHash,
+            input.model,
+            POLICY_REPORT_PROMPT_VERSION,
+        );
+        if (cached) {
+            await saveCachedPolicyReport(input.domain, cached);
+            logEvent('background', 'info', 'policy_report_reused', 'An unchanged policy reused its cached report', {
+                host: input.domain,
+                model: cached.model,
+            });
+            return cached;
+        }
+    }
+
     const report = await ratePrivacyPolicyLocally({ ...input.page, model: input.model });
     await saveCachedPolicyReport(input.domain, report);
     logEvent('background', 'info', 'policy_report_job_finished', 'A local policy report finished', {

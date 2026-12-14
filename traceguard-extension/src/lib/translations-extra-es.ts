@@ -205,4 +205,9 @@ export const es = [
   "Desbloquea TraceGuard para guardar la actividad registrada desde que se inició el navegador. Si cierras el navegador antes, se perderá.",
   "Hasta las últimas 100 entradas.",
   "Área más débil",
+  "Calificación del informe de política",
+  "Calculada a partir de los casos seleccionados. Cada caso bueno suma 8, cada caso malo resta 10 y un bloqueo resta 20, partiendo de 50.",
+  "Abrir la política",
+  "Se leyeron {{read}} de {{total}} frases numeradas. Generado en este dispositivo por {{model}} · {{date}} · {{version}}.",
+  "Este informe no cambia la puntuación del sitio.",
 ];

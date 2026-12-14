@@ -1,4 +1,4 @@
-import { MAX_SUMMARY_CHARS } from './limits';
+import { MAX_SUMMARY_CHARS, MAX_SUMMARY_WORDS } from './limits';
 import type { FactGuardResult, FactViolation, SummaryRequest } from './types';
 
 const DOMAIN_PATTERN = /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b/gi;
@@ -77,6 +77,8 @@ export function validateSummary(text: string, request: SummaryRequest): FactGuar
     const cleaned = text.trim();
     if (!cleaned) return { ok: false, violations: [{ kind: 'empty', token: 'empty summary' }] };
     if (cleaned.length > MAX_SUMMARY_CHARS) return { ok: false, violations: [{ kind: 'too-long', token: `${cleaned.length} characters` }] };
+    const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
+    if (wordCount > MAX_SUMMARY_WORDS) return { ok: false, violations: [{ kind: 'too-long', token: `${wordCount} words` }] };
 
     const source = request.facts.map(item => `${item.label}: ${item.value}`).join('\n');
     const violations: FactViolation[] = [];

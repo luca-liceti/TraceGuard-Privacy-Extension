@@ -23,6 +23,14 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - Page analysis is stored under the URL the browser reports for the sender, not a URL written in the message.
 - An export stops with an error if a protected field cannot be decrypted, instead of saving an empty field.
 - The personal-info detector no longer reads a form field's value or length. The first input event is the trigger.
+- Local policy reports are stored encrypted with the vault key. A report is keyed by the policy text, model, and prompt version, and one report serves every site with the same policy text.
+- Each site keeps its own policy address for the report link. An unencrypted report cache left by an older build is removed on the first read.
+- After seven days a report is read again only if the policy text changed. An unchanged text reuses its stored report without another model run.
+- The policy report card shows the policy address, the number of numbered sentences read, the model, the prompt version, and the scoring weights. Each case opens to its exact quote and a link to the policy.
+- The policy report has its own grade label and says it does not change the site score. The policy header keeps the detector grade or the unrated dash.
+- The policy report no longer contains an unvalidated free-text summary, and it no longer stops at ten cases.
+- A local summary that is longer than 60 words is rejected and retried.
+- The policy calibration script now uses the shipped case list and scoring, and records agreement, blocker recall, and the A/B rate on D and E samples.
 
 ## v2.0.1
 

@@ -205,4 +205,9 @@ export const translationKeys = [
   "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.",
   "Up to the last 100 entries.",
   "Weakest area",
+  "Policy report grade",
+  "Computed from the selected cases. Each good case adds 8, each bad case subtracts 10, and a blocker subtracts 20, starting at 50.",
+  "Open the policy",
+  "Read {{read}} of {{total}} numbered sentences. Generated on this device by {{model}} · {{date}} · {{version}}.",
+  "This report does not change the site score.",
 ] as const;

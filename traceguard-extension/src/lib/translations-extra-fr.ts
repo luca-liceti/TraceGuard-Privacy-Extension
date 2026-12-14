@@ -205,4 +205,9 @@ export const fr: Record<string, string> = {
   "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.": "Déverrouillez TraceGuard pour sauvegarder l'activité enregistrée depuis le démarrage du navigateur. Si vous fermez le navigateur avant, elle sera perdue.",
   "Up to the last 100 entries.": "Jusqu'aux 100 dernières entrées.",
   "Weakest area": "Point le plus faible",
+  "Policy report grade": "Note du rapport de politique",
+  "Computed from the selected cases. Each good case adds 8, each bad case subtracts 10, and a blocker subtracts 20, starting at 50.": "Calculée à partir des cas sélectionnés. Chaque bon cas ajoute 8, chaque mauvais cas retire 10 et un blocage retire 20, en partant de 50.",
+  "Open the policy": "Ouvrir la politique",
+  "Read {{read}} of {{total}} numbered sentences. Generated on this device by {{model}} · {{date}} · {{version}}.": "{{read}} phrases numérotées lues sur {{total}}. Généré sur cet appareil par {{model}} · {{date}} · {{version}}.",
+  "This report does not change the site score.": "Ce rapport ne change pas le score du site.",
 };

@@ -159,6 +159,9 @@ test('keeps the OLLAMA_ORIGINS setup detail behind Help', async () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Ollama refused this extension. Allow the extension in OLLAMA_ORIGINS, then try again.')
+    // A paragraph cannot contain <details>, so this also guards the HTML nesting.
+    expect(alert.tagName).not.toBe('P')
+    expect(alert.querySelector('details')).not.toBeNull()
     const help = screen.getByText('Help')
     expect(help.tagName).toBe('SUMMARY')
     expect(help.closest('details')).toHaveTextContent('Add chrome-extension://* to OLLAMA_ORIGINS')
@@ -242,8 +245,7 @@ test('starts the policy job in the worker and shows its report', async () => {
         status: 'provisional',
         score: 16,
         grade: 'E',
-        summary: '',
-        evidence: [],
+        evidence: ['We may sell your personal information.'],
         points: [{
             caseId: 'data-sold',
             title: 'Your personal data is sold',
@@ -252,7 +254,11 @@ test('starts the policy job in the worker and shows its report', async () => {
             quote: 'We may sell your personal information.',
         }],
         model: 'qwen3.5:9b',
-        promptVersion: 'policy-report-v4',
+        promptVersion: 'policy-report-v5',
+        policyUrl: 'https://example.com/privacy',
+        contentHash: 'd'.repeat(64),
+        sentencesRead: 12,
+        sentencesTotal: 14,
         generatedAt: 1000,
     }
     sendMessage.mockImplementation((message: any) => {
@@ -265,6 +271,24 @@ test('starts the policy job in the worker and shows its report', async () => {
     renderWithPolicy(unratedSite)
 
     expect(await screen.findByText('Your personal data is sold')).toBeInTheDocument()
+    expect(screen.getByText('Policy report grade')).toBeInTheDocument()
+    expect(screen.getByText('This report does not change the site score.')).toBeInTheDocument()
+    // The policy detector is unrated, so its header keeps the dash. The report
+    // grade must not replace it; the report block carries its own letter.
+    const policyHeader = screen.getByRole('button', { name: /Privacy Policy/ })
+    expect(policyHeader).toHaveTextContent('—')
+    expect(policyHeader).not.toHaveTextContent('E')
+    expect(screen.getByText('16/100 · E')).toBeInTheDocument()
+    expect(screen.getByText(/Read 12 of 14 numbered sentences/)).toBeInTheDocument()
+    expect(screen.getByText(/qwen3\.5:9b/)).toBeInTheDocument()
+    expect(screen.getByText(/policy-report-v5/)).toBeInTheDocument()
+    expect(screen.getByText('https://example.com/privacy')).toBeInTheDocument()
+    const details = document.querySelector('details')
+    expect(details).not.toBeNull()
+    expect(details?.querySelector('summary')).toHaveTextContent('Your personal data is sold')
+    expect(details?.querySelector('blockquote')).toHaveTextContent('We may sell your personal information.')
+    expect(details?.querySelector('a')).toHaveAttribute('href', 'https://example.com/privacy')
+    expect(document.querySelector('[title="We may sell your personal information."]')).toBeNull()
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({
         type: 'START_POLICY_REPORT',
         domain: 'example.com',
@@ -306,8 +330,7 @@ test('shows a site that was already analyzed without running the model again', a
         status: 'provisional',
         score: 16,
         grade: 'E',
-        summary: '',
-        evidence: [],
+        evidence: ['We may sell your personal information.'],
         points: [{
             caseId: 'data-sold',
             title: 'Your personal data is sold',
@@ -316,7 +339,11 @@ test('shows a site that was already analyzed without running the model again', a
             quote: 'We may sell your personal information.',
         }],
         model: 'qwen3.5:4b',
-        promptVersion: 'policy-report-v4',
+        promptVersion: 'policy-report-v5',
+        policyUrl: 'https://example.com/privacy',
+        contentHash: 'd'.repeat(64),
+        sentencesRead: 12,
+        sentencesTotal: 14,
         generatedAt: Date.now(),
     }
 

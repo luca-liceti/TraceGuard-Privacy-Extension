@@ -138,7 +138,9 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     // A report belongs to the site it was made for; switching sites must not
     // show the previous site's grade or points.
     const visiblePolicyReport = policyReport && policyReportDomain === currentDomain ? policyReport : null;
-    const policyGrade = currentSite?.detectionDetails?.policy?.grade ?? visiblePolicyReport?.grade;
+    // The header is the detector grade only. A local report has its own grade
+    // in the report block, so it must not replace this dash or letter.
+    const policyGrade = currentSite?.detectionDetails?.policy?.grade;
     const policyReportBusy = policyReportOperation?.domain === currentDomain;
     const visiblePolicyReportError = policyReportError?.domain === currentDomain ? policyReportError.message : '';
     // The origin detail is a setup instruction, not a failure headline. Keep it
@@ -512,33 +514,68 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                     </div>
                                                                 )}
                                                                 {visiblePolicyReport && (
-                                                                    <div aria-live="polite">
-                                                                        {visiblePolicyReport.points.map((point) => {
-                                                                            const Icon = point.classification === 'blocker'
-                                                                                ? XCircle
-                                                                                : point.classification === 'bad'
-                                                                                    ? ThumbsDown
-                                                                                    : point.classification === 'good'
-                                                                                        ? CircleCheck
-                                                                                        : Info;
-                                                                            const tone = point.classification === 'blocker'
-                                                                                ? SAFETY_CONFIGS.critical.color
-                                                                                : point.classification === 'bad'
-                                                                                    ? SAFETY_CONFIGS.poor.color
-                                                                                    : point.classification === 'good'
-                                                                                        ? SAFETY_CONFIGS.excellent.color
-                                                                                        : 'text-muted-foreground';
-                                                                            return (
-                                                                                <div key={point.caseId} title={point.quote} className="flex gap-2 items-start py-1">
-                                                                                    <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
-                                                                                    <span className="text-xs">{point.title}</span>
-                                                                                </div>
-                                                                            );
-                                                                        })}
-                                                                        <p className="pt-1 text-[10px] text-muted-foreground">
-                                                                            {t('No ToS;DR rating. Generated on this device by {{model}} · {{date}}.', {
+                                                                    <div aria-live="polite" className="space-y-1">
+                                                                        <div className="flex items-center justify-between gap-2">
+                                                                            <span className="text-xs font-medium">{t('Policy report grade')}</span>
+                                                                            <span className="text-xs font-semibold">
+                                                                                {visiblePolicyReport.score}/100 · {visiblePolicyReport.grade}
+                                                                            </span>
+                                                                        </div>
+                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                            {t('Computed from the selected cases. Each good case adds 8, each bad case subtracts 10, and a blocker subtracts 20, starting at 50.')}
+                                                                        </p>
+                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                            {t('This report does not change the site score.')}
+                                                                        </p>
+                                                                        <ul className="space-y-1">
+                                                                            {visiblePolicyReport.points.map((point) => {
+                                                                                const Icon = point.classification === 'blocker'
+                                                                                    ? XCircle
+                                                                                    : point.classification === 'bad'
+                                                                                        ? ThumbsDown
+                                                                                        : point.classification === 'good'
+                                                                                            ? CircleCheck
+                                                                                            : Info;
+                                                                                const tone = point.classification === 'blocker'
+                                                                                    ? SAFETY_CONFIGS.critical.color
+                                                                                    : point.classification === 'bad'
+                                                                                        ? SAFETY_CONFIGS.poor.color
+                                                                                        : point.classification === 'good'
+                                                                                            ? SAFETY_CONFIGS.excellent.color
+                                                                                            : 'text-muted-foreground';
+                                                                                return (
+                                                                                    <li key={point.caseId}>
+                                                                                        <details>
+                                                                                            <summary className="flex cursor-pointer list-none items-start gap-2 py-1">
+                                                                                                <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
+                                                                                                <span className="text-xs underline decoration-dotted">{point.title}</span>
+                                                                                            </summary>
+                                                                                            <blockquote className="ml-6 border-l-2 pl-2 text-[11px] text-muted-foreground">
+                                                                                                “{point.quote}”
+                                                                                            </blockquote>
+                                                                                            <a
+                                                                                                href={visiblePolicyReport.policyUrl}
+                                                                                                target="_blank"
+                                                                                                rel="noopener noreferrer"
+                                                                                                className="ml-6 text-[11px] underline text-muted-foreground"
+                                                                                            >
+                                                                                                {t('Open the policy')}
+                                                                                            </a>
+                                                                                        </details>
+                                                                                    </li>
+                                                                                );
+                                                                            })}
+                                                                        </ul>
+                                                                        <p className="pt-1 text-[10px] text-muted-foreground break-all">
+                                                                                    {visiblePolicyReport.policyUrl}
+                                                                        </p>
+                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                            {t('Read {{read}} of {{total}} numbered sentences. Generated on this device by {{model}} · {{date}} · {{version}}.', {
+                                                                                read: visiblePolicyReport.sentencesRead,
+                                                                                total: visiblePolicyReport.sentencesTotal,
                                                                                 model: visiblePolicyReport.model,
                                                                                 date: new Date(visiblePolicyReport.generatedAt).toLocaleDateString(),
+                                                                                version: visiblePolicyReport.promptVersion,
                                                                             })}
                                                                         </p>
                                                                     </div>

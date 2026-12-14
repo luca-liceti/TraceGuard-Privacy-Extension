@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 699 tests with 6 skipped.
+`npm run test:run` passes 715 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -251,49 +251,83 @@ the product feel finished.
   The visual check is not done: open the side panel error at 360px and 1280px in
   light and dark and confirm the Help disclosure and Try again both fit.
 - `[PARTIAL]` **T41. Run the quality test.** 30 summaries, at most 3 discarded,
-  at most 3 that add nothing new, all under 60 words. **PARTIAL:** the 30 runs
-  were not performed in this pass. The exact check: load qwen3.5:0.8b in Ollama,
-  run 30 summaries through the shipped prompt, and record the discard, novelty,
-  and word counts in the pull request.
+  at most 3 that add nothing new, all under 60 words. **PARTIAL:** the 30-run
+  check ran on the installed smallest model, qwen3.5:0.8b, with the shipped
+  prompt and fact guard (15 site cases, 15 Overview cases). It took 783 seconds.
+  Results: 6 discarded (5 replies exceeded 60 words, 1 added a number that was
+  not in the facts), 24 accepted and all 24 under 60 words, and 0 accepted
+  audits that added no fact number. The at-most-3-discards bar is not met. The
+  exact failing check: reduce discards to 3 or fewer on this model.
 
 ### Policy report (T42 to T55)
 
-- `[ ]` **T42. Rebuild the calibration harness.** Use the shipped `POLICY_CASES`
-  pipeline and ToS;DR-graded samples. Record per-grade agreement, blocker recall,
-  and the rate of A/B on D/E sites. Set a pass threshold. Done when a committed
-  result exists and Gate B is closed or the feature is marked failed. **OPEN:**
-  `ROADMAP.md` still calls Gate B unanswered.
-- `[ ]` **T43. Re-key the cache.** Use policy URL, normalized content hash,
-  model, and prompt version. **OPEN:** the key is the domain only.
-- `[ ]` **T44. Encrypt the cache.** Store it with the vault key, or move the
-  domain inside an encrypted report. **OPEN:** it is plaintext in
-  `chrome.storage.local`.
-- `[ ]` **T45. Include the cache in user data.** Add it to export, to Clear
-  Activity Logs, and to the `ARCHITECTURE.md` storage table. **OPEN:**
-  `IMPORTABLE_VAULT_KEYS` in `export.ts` lacks `localPolicyReports`.
-- `[ ]` **T46. Reuse reports across sites.** One report per content hash, with
-  several domains pointing at it. **OPEN.**
-- `[ ]` **T47. Refetch at the TTL and compare hashes.** Re-run the model only
-  when the content changed. **OPEN:** expiry deletes the report.
-- `[ ]` **T48. Show the limits.** Age, policy URL, "read X of Y sentences",
-  computed score, case weights, model, and prompt version. **OPEN:** the result
-  holds only model, prompt version, and generation time.
-- `[ ]` **T49. Remove the free-text summary.** It is unvalidated and never
-  shown. **OPEN.**
-- `[ ]` **T50. Fix the case cap.** Remove `MAX_POINTS = 10`, or show which cases
-  were cut and why the score changed. **OPEN:** `policy-report.ts` applies the
-  cap.
-- `[ ]` **T51. Show evidence in the open.** Replace the title tooltip with
-  expandable quotes and a link to the policy. **OPEN:** the row still sets
-  `title={point.quote}`.
+- `[PARTIAL]` **T42. Rebuild the calibration harness.** Use the shipped
+  `POLICY_CASES` pipeline and ToS;DR-graded samples. Record per-grade agreement,
+  blocker recall, and the rate of A/B on D/E sites. Set a pass threshold. Done
+  when a committed result exists and Gate B is closed or the feature is marked
+  failed. **PARTIAL:** `scripts/calibrate-policy.mjs` now bundles the shipped
+  module, so it sends the same instruction, case list, parser, and sampling
+  options. It records per-grade agreement, blocker recall, and the A/B rate on
+  D/E samples, and returns `pass`, `fail`, or `incomplete` against its thresholds
+  (30 samples, 80% usable, 50% agreement, 50% recall, at most 20% A/B on D/E).
+  A smoke run returns `incomplete`. It measures the selection step only: the
+  second, support-check call is not run, so the numbers compare models and
+  prompts rather than the confirmed report. The exact remaining check: run it
+  on a committed ToS;DR-graded corpus of at least 30 policy texts and record the
+  result; Gate B stays open until that exists.
+- `[x]` **T43. Re-key the cache.** Use policy URL, normalized content hash,
+  model, and prompt version. **DONE:** the store keeps reports under
+  `policyUrl|contentHash|model|promptVersion` and domains in a separate index.
+  `policy-report-cache.test.ts` shows that the model and prompt version are part
+  of the match.
+- `[x]` **T44. Encrypt the cache.** Store it with the vault key, or move the
+  domain inside an encrypted report. **DONE:** the whole store is encrypted with
+  AES-GCM under the vault key, and a locked vault skips the write. The cache
+  test decrypts the stored blob and asserts that neither the domain nor the score
+  is plaintext. A cache left by an older, unencrypted build is removed on the
+  first read.
+- `[x]` **T45. Include the cache in user data.** Add it to export, to Clear
+  Activity Logs, and to the `ARCHITECTURE.md` storage table. **DONE:** export
+  decrypts and includes the cache, import re-encrypts it, Clear Activity Logs
+  removes it, and the storage table names it. `export.test.ts` and
+  `storage.test.ts` cover all three paths.
+- `[x]` **T46. Reuse reports across sites.** One report per content hash, with
+  several domains pointing at it. **DONE:** saving the same text under a second
+  domain keeps one report and two domain links, and each domain keeps its own
+  policy address for the evidence link. The cache and background-job tests cover
+  it.
+- `[x]` **T47. Refetch at the TTL and compare hashes.** Re-run the model only
+  when the content changed. **DONE:** a normal read ignores an expired report,
+  but the worker hashes the freshly captured text and finds the expired report
+  by content, then saves it as fresh without the model. A changed text runs the
+  model again. `background-jobs.test.ts` and the cache test cover both paths.
+- `[x]` **T48. Show the limits.** Age, policy URL, "read X of Y sentences",
+  computed score, case weights, model, and prompt version. **DONE:** the report
+  card shows the score and grade, the weight rule, the policy URL, the read X of
+  Y line, the model, the date, and the prompt version.
+- `[x]` **T49. Remove the free-text summary.** It is unvalidated and never
+  shown. **DONE:** the prompt, response schema, parser, and result no longer
+  contain a summary. `policy-report.test.ts` asserts the schema and result have
+  no summary.
+- `[x]` **T50. Fix the case cap.** Remove `MAX_POINTS = 10`, or show which cases
+  were cut and why the score changed. **DONE:** the cap is gone and every
+  confirmed case counts. The test keeps 12 confirmed cases; with the cap restored
+  it fails.
+- `[x]` **T51. Show evidence in the open.** Replace the title tooltip with
+  expandable quotes and a link to the policy. **DONE:** each case is a `<details>`
+  row with the quote and a link to the policy URL. `site-details.test.tsx`
+  asserts the quote, the link, and the absence of a title tooltip.
 - `[x]` **T52. Retry after failure.** Clear `attemptedDomains` when a report
   fails. **DONE:** **Try again** clears it in `site-details.tsx`.
-- `[ ]` **T53. Fix the silent catches.** Use `logEvent` in
-  `policy-report-cache.ts` instead of empty catch blocks. **OPEN:** the catches
-  hold a comment only.
-- `[ ]` **T54. Review the grade presentation.** Do not show a report letter next
+- `[x]` **T53. Fix the silent catches.** Use `logEvent` in
+  `policy-report-cache.ts` instead of empty catch blocks. **DONE:** every cache
+  catch now logs its operation and error. A test forces a write failure and
+  asserts the `policy_report_cache_write_failed` event.
+- `[x]` **T54. Review the grade presentation.** Do not show a report letter next
   to a detector that still scores 50 unrated without saying it is separate.
-  **OPEN.**
+  **DONE:** the report has its own "Policy report grade" label and states "This
+  report does not change the site score." The policy header keeps the detector
+  grade or its unrated dash, never the report letter. The test asserts all three.
 - `[x]` **T55. Decide the score link.** Keep the report display only until
   calibration passes. **DONE:** no scoring module reads the report cache, and the
   copy states it never changes the score.

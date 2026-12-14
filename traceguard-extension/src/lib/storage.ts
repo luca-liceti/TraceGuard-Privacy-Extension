@@ -538,6 +538,9 @@ export const storage = {
             'logs',
             'detectorLogs',
             'errorLog',
+            // Generated policy reports are part of the activity record the
+            // dialog promises to delete.
+            'localPolicyReports',
         ]);
         await chrome.storage.session.remove([
             'bufferedDetectorLogs',

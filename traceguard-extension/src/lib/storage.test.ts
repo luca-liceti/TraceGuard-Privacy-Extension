@@ -532,6 +532,15 @@ describe('storage clear/reset paths', () => {
         expect(res.piiDetections).toBeUndefined();
     });
 
+    it('clearActivityLogs removes generated policy reports', async () => {
+        await chrome.storage.local.set({ localPolicyReports: 'ciphertext' });
+
+        await storage.clearActivityLogs();
+
+        const { localPolicyReports } = await chrome.storage.local.get('localPolicyReports');
+        expect(localPolicyReports).toBeUndefined();
+    });
+
     it('clearActivityLogs also removes the error log', async () => {
         await chrome.storage.local.set({ errorLog: [{ timestamp: 1, message: 'x' }] });
 

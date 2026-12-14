@@ -1,6 +1,6 @@
 import { logEvent } from '../diagnostics';
 import { validateSummary } from './fact-guard';
-import { MAX_FACT_LABEL_CHARS, MAX_FACT_VALUE_CHARS, MAX_FACTS_PER_REQUEST, SUMMARY_CHAR_TARGET, SUMMARY_NUM_CTX } from './limits';
+import { MAX_FACT_LABEL_CHARS, MAX_FACT_VALUE_CHARS, MAX_FACTS_PER_REQUEST, MAX_SUMMARY_WORDS, SUMMARY_CHAR_TARGET, SUMMARY_NUM_CTX } from './limits';
 import type { FactViolation, SummaryRequest, SummaryResult } from './types';
 
 const OLLAMA_ORIGIN = 'http://localhost:11434';
@@ -158,7 +158,7 @@ export function buildSummaryPrompt(request: SummaryRequest): string {
         'Use finding -> why it matters. Do not give generic advice, infer intent, claim TraceGuard blocked anything, praise a high-scoring visit as a user achievement, or call a high score proof of privacy.',
         'Quote numbers exactly as they appear in the facts. Do not calculate new totals, averages, percentages, or differences.',
         'Write plain prose without headings, bold text, or bullet lists.',
-        `Keep the audit specific, balanced, and concise; the whole audit must stay under ${SUMMARY_CHAR_TARGET} characters. Return JSON with exactly one property, "summary", whose value is the audit text.`,
+        `Keep the audit specific, balanced, and concise; the whole audit must stay under ${MAX_SUMMARY_WORDS} words. Return JSON with exactly one property, "summary", whose value is the audit text.`,
         'Facts:',
         facts,
     ].join('\n');
@@ -173,7 +173,7 @@ function describeSummaryViolations(violations: readonly FactViolation[]): string
     const kinds = new Set(violations.map(item => item.kind));
     const parts: string[] = [];
     if (kinds.has('empty')) parts.push('Your previous reply was empty.');
-    if (kinds.has('too-long')) parts.push(`Your previous reply was too long; keep the whole audit under ${SUMMARY_CHAR_TARGET} characters.`);
+    if (kinds.has('too-long')) parts.push(`Your previous reply was too long; keep the whole audit under ${MAX_SUMMARY_WORDS} words.`);
     if (kinds.has('number') || kinds.has('domain') || kinds.has('name')) {
         parts.push('Your previous reply mentioned a number, domain, or name that was not in the facts; use only values from the facts.');
         // Naming the exact rejected values gives a small model something it can
