@@ -531,10 +531,11 @@ the product feel finished.
   audit under 60 words, and 0 accepted audits that added no fact number. T42
   still needs the ToS;DR-graded corpus, so the policy agreement number does not
   exist yet.
-- `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
-  production audit all pass. **PARTIAL:** audit, typecheck, unit tests, build,
-  axe, and the new E2E smoke test pass locally. Outstanding: the first green CI
-  run with the E2E step.
+- `[x]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
+  production audit all pass. **DONE:** CI run 49213582404 passed on
+  `p1/t22-buffer-cap`: security audit, lint, unit tests, axe, Playwright
+  install, E2E smoke test, typecheck, and build.
+  https://github.com/luca-liceti/TraceGuard-Privacy-Extension/actions/runs/49213582404
 - `[PARTIAL]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
   build. **PARTIAL:** the `v2.0.0` tag exists, but the store never received it.
   The live store version is 1.14.3, and the v2.0.1 release notes say v2.0.0 was
@@ -566,9 +567,10 @@ Project completion is not "no more ideas". It is this state:
   and protection." against the tracked "Scores every site on trackers, cookies
   and policy...". Outstanding: update the listing in the dashboard, then
   compare again.
-- `[PARTIAL]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
-  test, one accessibility run. **PARTIAL:** audit, unit tests, axe, and the E2E
-  smoke test are wired into CI. Outstanding: the first green CI run.
+- `[x]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
+  test, one accessibility run. **DONE:** all four run on every push to `main`
+  or `dev` and every pull request. CI run 49213582404 passed every step on this
+  branch.
 - `[x]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
   **DONE:** `gh issue list --state open` returns an empty list, so no P0 or P1
   bug is open.
