@@ -250,63 +250,46 @@ export function buildLogSummaryRequest(
         const wss = safeCount(site.wss, 100);
         return wss === undefined ? [] : [{ site, wss }];
     });
-    const detectorBands = DETECTORS.map(detector => {
-        const scores = sites.map(site => scoreOf(site, detector)).filter((score): score is number => score !== undefined);
-        const below60 = scores.filter(score => score < 60).length;
-        const strong = scores.filter(score => score >= 80).length;
-        return {
-            label: `Cross-site ${detector} audit (${scores.length} sites scored)`,
-            value: `${below60} below 60/100; ${strong} at least 80/100`,
-        };
-    });
+    // A site with no ToS;DR grade is unrated, not a policy score below 60. The
+    // policy detector's neutral 50 would otherwise read as a low concern count.
+    const policyUnrated = sites.filter(site => !safeGrade(site.detectionDetails?.policy?.grade)).length;
     const bandCounts = ['critical', 'poor', 'fair', 'good', 'excellent']
         .map(band => `${scoredSites.filter(site => safetyBand(site.wss) === band).length} ${band}`)
-        .join(', ');
+        .join(', ') + (policyUnrated > 0 ? `; ${policyUnrated} with no policy rating` : '');
+    // Two worst, one best, one pattern: the Overview should be a short audit,
+    // not a second dashboard. Eight facts is the ceiling.
     const worstSites = [...scoredSites]
         .sort((a, b) => a.wss - b.wss || a.site.domain.localeCompare(b.site.domain))
-        .slice(0, 5);
+        .slice(0, 2);
     const bestSites = [...scoredSites]
         .sort((a, b) => b.wss - a.wss || a.site.domain.localeCompare(b.site.domain))
-        .slice(0, 3);
+        .slice(0, 1);
 
     const validHandovers = handovers.filter(event => Number.isFinite(event.siteWSS) && event.siteWSS >= 0 && event.siteWSS <= 100);
-    const negativeImpacts = validHandovers
-        .map(event => event.scoreImpact)
-        .filter((impact): impact is number => typeof impact === 'number' && Number.isFinite(impact) && impact < 0);
-    const totalPointsLost = Math.round(negativeImpacts.reduce((sum, impact) => sum + Math.abs(impact), 0));
-    const below60 = validHandovers.filter(event => event.siteWSS < 60).length;
-    const atLeast80 = validHandovers.filter(event => event.siteWSS >= 80).length;
-    const averageHandoverScore = validHandovers.length
-        ? Math.round(validHandovers.reduce((sum, event) => sum + event.siteWSS, 0) / validHandovers.length)
-        : undefined;
-    const entriesBySite = new Map<string, { count: number; scoreTotal: number; pointsLost: number }>();
+    const entriesBySite = new Map<string, { count: number; scoreTotal: number }>();
     for (const event of validHandovers) {
         const domain = safeDomain(event.site);
-        const entry = entriesBySite.get(domain) ?? { count: 0, scoreTotal: 0, pointsLost: 0 };
+        const entry = entriesBySite.get(domain) ?? { count: 0, scoreTotal: 0 };
         entry.count += 1;
         entry.scoreTotal += event.siteWSS;
-        if (typeof event.scoreImpact === 'number' && Number.isFinite(event.scoreImpact) && event.scoreImpact < 0) {
-            entry.pointsLost += Math.abs(event.scoreImpact);
-        }
         entriesBySite.set(domain, entry);
     }
-    const handoverSites = [...entriesBySite.entries()]
-        .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
-        .slice(0, 5);
+    const handoverPattern = [...entriesBySite.entries()]
+        .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))[0];
+    const entriesOnSaferSites = validHandovers.filter(event => event.siteWSS >= 80).length;
 
     const facts: SummaryFact[] = [
         { label: 'Distinct analyzed sites', value: String(sites.length) },
         { label: 'Site safety-score distribution', value: bandCounts },
         { label: 'Recorded personal-info form entries (not proof of submission; field names and values excluded)', value: String(validHandovers.length) },
-        { label: 'Recorded entries on sites below 60/100 safety', value: String(below60) },
-        { label: 'Recorded entries on sites at least 80/100 safety', value: String(atLeast80) },
-        { label: 'Privacy-score points deducted by recorded entries', value: String(totalPointsLost) },
-        ...handoverSites.map(([domain, entry]) => ({
+        // The fact guard reads this label to reject praise for entering data on
+        // a safer site. Keep it in the trimmed input; removing it silently
+        // disabled that check.
+        { label: 'Recorded entries on sites at least 80/100 safety', value: String(entriesOnSaferSites) },
+        ...(handoverPattern ? [{
             label: 'Recorded form-entry pattern (not proof of submission)',
-            value: `${domain}: ${entry.count} entries on pages averaging ${Math.round(entry.scoreTotal / entry.count)}/100 safety; ${Math.round(entry.pointsLost)} score points deducted`,
-        })),
-        ...(averageHandoverScore === undefined ? [] : [{ label: 'Average site safety score when recorded data was handed over', value: `${averageHandoverScore}/100` }]),
-        ...detectorBands,
+            value: `${handoverPattern[0]}: ${handoverPattern[1].count} entries on pages averaging ${Math.round(handoverPattern[1].scoreTotal / handoverPattern[1].count)}/100 safety`,
+        }] : []),
         ...worstSites.map((item, index) => {
             const domain = safeDomain(item.site.domain);
             const prefix = `${domain}: ${item.wss}/100 (${safetyBand(item.wss)}); `;

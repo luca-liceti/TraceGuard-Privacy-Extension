@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 689 tests with 6 skipped.
+`npm run test:run` passes 699 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -204,40 +204,57 @@ the product feel finished.
 - `[x]` **T30. Remove the policy sentinel from facts.** Do not emit policy 50 or
   100 in `src/lib/ai/facts.ts`. Emit "not rated by ToS;DR, excluded from the
   score", or omit it. **DONE:** facts carry the grade only.
-- `[ ]` **T31. Fix the Overview bands.** Count unrated sites separately, not as
-  "below 60". **OPEN:** `detectorBands` in `src/lib/ai/facts.ts` counts every
-  score below 60 as a concern.
-- `[ ]` **T32. Rewrite the prompt.** Three sentences: the headline finding, the
+- `[x]` **T31. Fix the Overview bands.** Count unrated sites separately, not as
+  "below 60". **DONE:** the per-detector band fact is gone. The remaining score
+  distribution counts sites with no policy rating separately, and an unrated
+  policy is not reported as a score below 60. `facts.test.ts` pins both.
+- `[x]` **T32. Rewrite the prompt.** Three sentences: the headline finding, the
   evidence, and one thing the user can check. Cut the generic implication
-  sentence. **OPEN:** `buildSummaryPrompt` in `src/lib/ai/ollama.ts` asks for
-  four or five sentences and keeps the implications sentence.
-- `[ ]` **T33. Trim the Overview input.** About eight ranked facts: three
-  headline numbers, two worst sites, one positive, one pattern. **OPEN:**
-  `buildLogSummaryRequest` sends about 24 facts.
-- `[ ]` **T34. Use a fresh timeout per attempt.** Create a new `AbortController`
-  for each try. **OPEN:** one controller in `ollama.ts` is shared by the retry
-  loop.
+  sentence. **DONE:** `buildSummaryPrompt` asks for exactly three sentences and
+  keeps only evidence-backed wording. `ollama.test.ts` asserts the headline,
+  evidence, and check, and the absence of the old four and five sentence asks.
+- `[x]` **T33. Trim the Overview input.** About eight ranked facts: three
+  headline numbers, two worst sites, one positive, one pattern. **DONE:**
+  `buildLogSummaryRequest` returns at most 8 facts: distinct sites, score
+  distribution, form entries, entries on safer sites, two lowest sites, the
+  highest site, and one form-entry pattern. `facts.test.ts` caps the count at 8.
+- `[x]` **T34. Use a fresh timeout per attempt.** Create a new `AbortController`
+  for each try. **DONE:** each retry gets its own controller and timeout.
+  `ollama.test.ts` counts two controllers and checks that the two fetch signals
+  are different.
 - `[x]` **T35. Preflight the model.** Check `/api/ps` or `/api/tags` before the
   request, and map each failure to a plain message. **DONE:** both checks exist
   in `ollama.ts` and `ollama.test.ts` covers them.
-- `[PARTIAL]` **T36. Widen the fact guard.** Allow common nouns and the detector
+- `[x]` **T36. Widen the fact guard.** Allow common nouns and the detector
   vocabulary, and keep the number, domain, and named-entity checks strict.
-  **PARTIAL:** `COMMON_SENTENCE_WORDS` has 38 words plus fact words; there is no
-  general common-noun or detector list.
+  **DONE:** `COMMON_NOUNS` adds 75 privacy and detector words. An invented name
+  (`Acme`) still fails. `fact-guard.test.ts` proves both cases.
 - `[x]` **T37. Store the last summary.** Add its age and a facts hash, show it
   until the facts change, and add Refresh. **DONE:** `summary-store.ts` keeps
   `factsKey` and `generatedAt`, and the summary card has **Refresh summary**.
-- `[ ]` **T38. Fix `isPolicyCapableModel`.** Stop hard-coding three tags. Accept
-  a capability declaration, or warn without blocking. **OPEN:**
-  `POLICY_CAPABLE_MODELS` in `src/lib/ai/hardware.ts` is a set of three tags.
-- `[ ]` **T39. Label capped counts.** Say "up to the last 100 entries" for the
-  personal-info count, or build it from `crossSiteExposure`. **OPEN.**
-- `[ ]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail behind a
-  Help link. **OPEN:** `PolicyReportError` strings are plain English and shown
-  raw.
-- `[ ]` **T41. Run the quality test.** 30 summaries, at most 3 discarded, at most
-  3 that add nothing new, all under 60 words. Done when the numbers are recorded
-  in the pull request. **OPEN:** no such test.
+- `[PARTIAL]` **T38. Fix `isPolicyCapableModel`.** Stop hard-coding three tags.
+  Accept a capability declaration, or warn without blocking. **PARTIAL:** the tag
+  set is a warning hint only. A 0.8B model can run a report and shows that it may
+  be less reliable; `site-details.test.tsx` asserts the `START_POLICY_REPORT`
+  call. The Help copy no longer says the small model cannot run one. The visual
+  check is not done: open the side panel at 360px and 1280px in light and dark,
+  with a 0.8B model, and confirm the warning and the report render correctly.
+- `[PARTIAL]` **T39. Label capped counts.** Say "up to the last 100 entries" for
+  the personal-info count, or build it from `crossSiteExposure`. **PARTIAL:**
+  Your Footprint says "Up to the last 100 entries." beside the count, and
+  `exposure.test.tsx` asserts it. The visual check is not done: open Your
+  Footprint at 360px and 1280px in light and dark and confirm the line fits.
+- `[PARTIAL]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail
+  behind a Help link. **PARTIAL:** the origin failure now shows a short line and
+  puts the setup detail behind Help. The other `PolicyReportError` text is still
+  English; locale entries wait for release preparation under `.agents/AGENTS.md`.
+  The visual check is not done: open the side panel error at 360px and 1280px in
+  light and dark and confirm the Help disclosure and Try again both fit.
+- `[PARTIAL]` **T41. Run the quality test.** 30 summaries, at most 3 discarded,
+  at most 3 that add nothing new, all under 60 words. **PARTIAL:** the 30 runs
+  were not performed in this pass. The exact check: load qwen3.5:0.8b in Ollama,
+  run 30 summaries through the shipped prompt, and record the discard, novelty,
+  and word counts in the pull request.
 
 ### Policy report (T42 to T55)
 
@@ -283,10 +300,11 @@ the product feel finished.
 
 ### Security (T56 to T65)
 
-- `[ ]` **T56. Bind analysis to the sender.** `PAGE_ANALYSIS_RESULT` must use
-  `sender.url` or `sender.tab.url`, not `message.url`. **OPEN:**
-  `handlePageAnalysis` uses `message.url`, and its test still writes with an
-  empty sender.
+- `[x]` **T56. Bind analysis to the sender.** `PAGE_ANALYSIS_RESULT` must use
+  `sender.url` or `sender.tab.url`, not `message.url`. **DONE:**
+  `handlePageAnalysis` uses the sender URL and ignores a message with no sender
+  URL. `page-analysis.test.ts` proves a claimed URL loses to the sender URL and
+  that a missing sender URL writes nothing.
 - `[PARTIAL]` **T57. Restrict privileged messages.** Reject allowlist, unlock,
   settings, and PII confirm messages that come from a content-script tab.
   **PARTIAL:** only the two AI job messages reject `_sender.tab`.
@@ -304,8 +322,10 @@ the product feel finished.
 - `[PARTIAL]` **T61. Validate imports.** Check each `siteCache` and `tosdr_cache`
   entry, strip `policy.source` and `grade`, cap counts, and make plaintext import
   an explicit, confirmed choice. **PARTIAL:** only the shard maps are checked.
-- `[ ]` **T62. Use strict decryption on export.** Abort with a clear error
-  instead of writing `{}` or `[]`. **OPEN:** `export.ts` writes the empty value.
+- `[x]` **T62. Use strict decryption on export.** Abort with a clear error
+  instead of writing `{}` or `[]`. **DONE:** `exportAllData` uses
+  `decryptDataStrict` and names the field that failed. `export.test.ts` asserts
+  the rejection and that no download starts.
 - `[ ]` **T63. Try removing the tabs permission.** Check every `chrome.tabs`
   call first, test in Chrome and one other Chromium browser. Done when the
   install warning no longer asks to read browsing history, or you document why it
@@ -313,9 +333,10 @@ the product feel finished.
 - `[ ]` **T64. Narrow `connect-src`.** Keep arbitrary HTTPS for policy pages and
   limit `http:` if the code allows it. **OPEN:** it allows
   `http://localhost:11434 http: https:`.
-- `[ ]` **T65. Fix the typing claim.** Do not read `target.value.length`. Fire on
-  the first input event, or reword the claim. **OPEN:** `pii-detector.ts` still
-  reads it.
+- `[x]` **T65. Fix the typing claim.** Do not read `target.value.length`. Fire on
+  the first input event, or reword the claim. **DONE:** the input handler no
+  longer reads `value` or `value.length`. The first input event reports that
+  typing began. `pii-detector.test.ts` pins the empty-field case.
 
 ### UI and accessibility (T66 to T75)
 
@@ -402,8 +423,10 @@ the product feel finished.
 - `[PARTIAL]` **T92. Locked-state test.** After a browser restart, the lock is
   visible without opening the extension. **PARTIAL:** the locked toolbar exists
   since v2.0.1, but the restart check is not recorded.
-- `[ ]` **T93. Warning test.** A hostile page cannot hide the PII card. **OPEN:**
-  depends on T26 and T29.
+- `[x]` **T93. Warning test.** A hostile page cannot hide the PII card. **DONE:**
+  T26 to T29 tests cover hiding by inline and stylesheet CSS, a hidden document
+  root, moving the host, deleting it, and a later page modal. The revert run
+  failed 8 tests before the fix was restored.
 - `[ ]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
   the P1 targets. **OPEN:** depends on T41 and T42.
 - `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the

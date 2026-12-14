@@ -16,6 +16,13 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - The personal-info warning card now opens in a protected top layer. A page can no longer hide or restyle it with CSS, move it out of view, or cover it with its own popup. Escape counts as keeping the warning.
 - If a page deletes the warning card or hides the whole document, TraceGuard treats the warning as unanswered, applies the penalty, and shows a system notification instead.
 - The in-page status toast uses the same protection, so a page cannot hide or restyle it either.
+- The on-device Overview summary now uses a short set of facts: the site count, the score bands, form entries, the two lowest sites, the highest site, and one form-entry pattern. Sites with no policy rating are counted separately.
+- The summary prompt now asks for three sentences: the finding, the evidence, and one thing to check. Each retry gets its own timeout, so a timed-out first try no longer blocks the second.
+- A smaller local model can still create a policy report, with a warning that the result may be less reliable. The Ollama origin setup detail is behind Help.
+- The personal-info count now says that it covers up to the last 100 entries.
+- Page analysis is stored under the URL the browser reports for the sender, not a URL written in the message.
+- An export stops with an error if a protected field cannot be decrypted, instead of saving an empty field.
+- The personal-info detector no longer reads a form field's value or length. The first input event is the trigger.
 
 ## v2.0.1
 

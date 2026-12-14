@@ -71,16 +71,25 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // history, logs, counters, or notifications.
     const isNewNavigation = message.isInitialLoad !== false;
 
+    // Bind the analysis to the frame that sent it. A page-supplied URL is a
+    // claim, not a fact: only the browser's sender URL names the document that
+    // actually ran the content script.
+    const pageUrl = sender.url ?? sender.tab?.url;
+    if (!pageUrl) {
+        logEvent('background', 'warn', 'page_analysis_sender_url_missing', 'Ignored a page analysis without a sender URL');
+        return;
+    }
+
     // Transport is not a detector score, but a plain-HTTP page cannot read as
     // safe no matter how clean its detectors are (see MAX_WSS_WITHOUT_HTTPS).
-    const scoreContext: WssContext = { secure: new URL(message.url).protocol === 'https:' };
+    const scoreContext: WssContext = { secure: new URL(pageUrl).protocol === 'https:' };
 
     // Honor the master on/off toggle, ignore analysis while paused.
     const preSettings = await storage.getSettings();
     if (!preSettings.enabled) return;
 
     // Step 1: Check the website's reputation (is it on any blacklists?)
-    const reputationResult = await checkReputation(message.url);
+    const reputationResult = await checkReputation(pageUrl);
     const reputationScore = typeof reputationResult === 'number' ? reputationResult : reputationResult.score;
     const reputationChecks = typeof reputationResult === 'number' ? [] : reputationResult.checks;
 
@@ -105,7 +114,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
 
     // Extract just the domain name from the full URL
     // For example: "https://www.example.com/page" becomes "www.example.com"
-    const domain = new URL(message.url).hostname;
+    const domain = new URL(pageUrl).hostname;
     // Retrieve network data for this tab
     const tabId = sender.tab?.id;
     let networkData = null;
@@ -116,8 +125,8 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // Build enriched data if raw data is provided
     let enrichedDetails: EnrichedDetectionDetails | undefined = undefined;
     if (message.rawForEnrichment) {
-        const cookies = await enrichCookies(message.url, message.rawForEnrichment.cookies, networkData?.setCookies || []);
-        const trackers = await enrichTrackers(message.url, message.rawForEnrichment.trackers, networkData?.requests || {});
+        const cookies = await enrichCookies(pageUrl, message.rawForEnrichment.cookies, networkData?.setCookies || []);
+        const trackers = await enrichTrackers(pageUrl, message.rawForEnrichment.trackers, networkData?.requests || {});
         const headers = analyzeHeaders(networkData?.responseHeaders || []);
         
         const fpRaw = message.rawForEnrichment.fingerprinting || [];

@@ -86,14 +86,19 @@ describe('piiDetector', () => {
         expect(serialized).not.toContain('super-secret-value');
     });
 
-    it('ignores focus and empty input', () => {
+    it('ignores focus and reports the first input event without reading the value', () => {
         const field = addField();
         monitorOne(field);
 
         field.dispatchEvent(new Event('focus'));
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-
         expect(detectionMessages()).toHaveLength(0);
+
+        // An empty field still proves typing started if an input event fired.
+        // The detector must not read value.length: the privacy promise is that
+        // it never reads what was typed.
+        field.value = '';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(detectionMessages()).toHaveLength(1);
     });
 
     it('reports each field once, not once per keystroke', () => {

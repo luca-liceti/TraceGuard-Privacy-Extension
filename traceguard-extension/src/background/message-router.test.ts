@@ -70,7 +70,7 @@ describe('background message router', () => {
                     scores: SCORES,
                     detectionDetails: {},
                 },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);
@@ -116,7 +116,7 @@ describe('background message router', () => {
         const response = await new Promise<unknown>((resolve) => {
             const keepChannelOpen = onMessage(
                 { type: 'SYNC_ACTIVE_SITE' },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);
@@ -150,7 +150,7 @@ describe('background message router', () => {
         const response = await new Promise<unknown>((resolve) => {
             const keepChannelOpen = onMessage(
                 { type: 'SYNC_ACTIVE_SITE' },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);
@@ -233,7 +233,7 @@ describe('background message router', () => {
         const response = await new Promise<unknown>((resolve) => {
             const keepChannelOpen = onMessage(
                 { type: 'UNLOCK_VAULT' },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);
@@ -301,7 +301,7 @@ describe('background message router', () => {
         const response = await new Promise<unknown>((resolve) => {
             const keepChannelOpen = onMessage(
                 { type: 'START_SUMMARY', request: summaryRequest, model: 'qwen3.5:0.8b' },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);
@@ -322,7 +322,7 @@ describe('background message router', () => {
         const response = await new Promise<unknown>((resolve) => {
             const keepChannelOpen = onMessage(
                 { type: 'START_SUMMARY', request: summaryRequest, model: 'qwen3.5:0.8b' },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);
@@ -382,7 +382,7 @@ describe('background message router', () => {
         const response = await new Promise<unknown>((resolve) => {
             const keepChannelOpen = onMessage(
                 { type: 'START_POLICY_REPORT', domain: 'example.com', model: 'qwen3.5:9b', documents: [] },
-                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
                 resolve,
             );
             expect(keepChannelOpen).toBe(true);

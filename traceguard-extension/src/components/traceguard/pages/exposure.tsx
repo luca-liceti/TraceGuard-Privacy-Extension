@@ -454,6 +454,9 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                     <p className="text-xs text-muted-foreground">
                         {plural(digest.handoverSites, "{{count}} site", "{{count}} sites")}
                     </p>
+                    <p className="text-xs text-muted-foreground">
+                        {t('Up to the last 100 entries.')}
+                    </p>
                     {digest.fields.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">
                             {digest.fields.map((fieldType) => (

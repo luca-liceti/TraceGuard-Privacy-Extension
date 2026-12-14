@@ -109,8 +109,10 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const policyReportOperationId = React.useRef(0);
     const [recommendedPolicyModel, setRecommendedPolicyModel] = React.useState<string | null>(null);
 
-    // The summary default cannot hold a policy. Detect the machine only when the
-    // warning applies, so a correctly configured user pays nothing for it.
+    // A small summary model may produce a weaker policy report. It is a
+    // warning, not a gate: the user can still run the report and judge it.
+    // Detect the machine only when the warning applies, so a correctly
+    // configured user pays nothing for it.
     const selectedModel = settings?.localSummaryModel ?? SUMMARY_ONLY_MODEL;
     const needsPolicyCapableModel = !isPolicyCapableModel(selectedModel);
     React.useEffect(() => {
@@ -139,6 +141,9 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const policyGrade = currentSite?.detectionDetails?.policy?.grade ?? visiblePolicyReport?.grade;
     const policyReportBusy = policyReportOperation?.domain === currentDomain;
     const visiblePolicyReportError = policyReportError?.domain === currentDomain ? policyReportError.message : '';
+    // The origin detail is a setup instruction, not a failure headline. Keep it
+    // behind Help so the alert stays readable and the next step is clear.
+    const policyErrorNeedsOriginHelp = visiblePolicyReportError.includes('OLLAMA_ORIGINS');
 
     const generatePolicyReport = React.useCallback(async () => {
         if (!currentDomain) return;
@@ -147,7 +152,6 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
         setPolicyReportError((previous) => previous?.domain === currentDomain ? null : previous);
         try {
             const model = selectedModel;
-            if (!isPolicyCapableModel(model)) return;
             const runningModels = await listRunningOllamaModels();
             if (!runningModels.includes(model)) {
                 throw new Error(t('The selected local model is not loaded in Ollama. Start it on this device, then try again.'));
@@ -194,7 +198,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const attemptedDomains = React.useRef(new Set<string>());
     React.useEffect(() => {
         if (!currentDomain || !settings?.enableLocalPolicyReports || !settings.localSummaryModel) return;
-        if (policyIsRated || needsPolicyCapableModel) return;
+        if (policyIsRated) return;
         // One analysis at a time; the site that arrives mid-run waits for it.
         if (policyReportOperation) return;
         if (attemptedDomains.current.has(currentDomain)) return;
@@ -456,11 +460,11 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
                                                                         <div className="space-y-1">
                                                                             <p className="text-xs leading-tight">
-                                                                                {t('{{model}} writes summaries but cannot hold a whole policy.', { model: selectedModel })}
+                                                                                {t('{{model}} is below the size recommended for a policy report. The report may be less reliable.', { model: selectedModel })}
                                                                                 {' '}
                                                                                 {recommendedPolicyModel && recommendedPolicyModel !== SUMMARY_ONLY_MODEL
                                                                                     ? t('This device can run {{model}}.', { model: recommendedPolicyModel })
-                                                                                    : t('Choose a larger model in Settings.')}
+                                                                                    : t('A larger model in Settings may give a better report.')}
                                                                             </p>
                                                                             <Button
                                                                                 variant="outline"
@@ -473,16 +477,28 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         </div>
                                                                     </div>
                                                                 )}
-                                                                {!needsPolicyCapableModel && policyReportBusy && (
+                                                                {policyReportBusy && (
                                                                     <p className="text-xs text-muted-foreground">
                                                                         <PendingLabel
                                                                             label={t('Creating the policy report on this device…')}
                                                                         />
                                                                     </p>
                                                                 )}
-                                                                {!needsPolicyCapableModel && visiblePolicyReportError && (
-                                                                    <p role="alert" className="text-xs text-destructive">
-                                                                        {visiblePolicyReportError}{' '}
+                                                                {visiblePolicyReportError && (
+                                                                    <div role="alert" className="text-xs text-destructive">
+                                                                        {policyErrorNeedsOriginHelp
+                                                                            ? t('Ollama refused this extension. Allow the extension in OLLAMA_ORIGINS, then try again.')
+                                                                            : visiblePolicyReportError}{' '}
+                                                                        {policyErrorNeedsOriginHelp && (
+                                                                            <details className="inline-block">
+                                                                                <summary className="cursor-pointer underline">
+                                                                                    {t('Help')}
+                                                                                </summary>
+                                                                                <span className="mt-1 block text-muted-foreground">
+                                                                                    {visiblePolicyReportError}
+                                                                                </span>
+                                                                            </details>
+                                                                        )}{' '}
                                                                         <button
                                                                             type="button"
                                                                             className="underline"
@@ -493,7 +509,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         >
                                                                             {t('Try again')}
                                                                         </button>
-                                                                    </p>
+                                                                    </div>
                                                                 )}
                                                                 {visiblePolicyReport && (
                                                                     <div aria-live="polite">

@@ -19,7 +19,9 @@
 import { z } from 'zod';
 
 import {
+    DECRYPT_FAILED,
     decryptData,
+    decryptDataStrict,
     deriveKeyFromPassword,
     encryptData,
     generateSalt,
@@ -152,9 +154,16 @@ export async function exportAllData(password: string | null, vaultKey?: CryptoKe
             throw new Error('Unlock your vault before exporting, or the backup will not contain your encrypted history.');
         }
     } else {
-        for (const [field, kind] of VAULT_FIELDS) {
+        for (const [field] of VAULT_FIELDS) {
             if (typeof allData[field] === 'string') {
-                allData[field] = (await decryptData(key, allData[field] as string)) ?? (kind === 'object' ? {} : []);
+                // A field that cannot be decrypted must abort the export. Writing
+                // an empty object or array would tell the user their history was
+                // backed up when the backup has lost it.
+                const decrypted = await decryptDataStrict(key, allData[field] as string);
+                if (decrypted === DECRYPT_FAILED) {
+                    throw new Error(`The protected "${field}" data could not be decrypted, so nothing was exported.`);
+                }
+                allData[field] = decrypted;
             }
         }
         allData.siteCache = await readSiteCache(key);

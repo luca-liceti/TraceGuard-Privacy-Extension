@@ -10,6 +10,24 @@ const COMMON_SENTENCE_WORDS = new Set([
     'to', 'was', 'were', 'with', 'your', 'you', 'user',
 ]);
 
+/**
+ * Privacy and detector vocabulary a summary may capitalize mid-sentence
+ * without naming a new entity. The checks for numbers, domains, and named
+ * entities stay strict; this list only stops ordinary words from reading as
+ * invented names.
+ */
+const COMMON_NOUNS = new Set([
+    'account', 'accounts', 'advertising', 'analysis', 'analytics', 'audit', 'browser', 'browsers',
+    'company', 'companies', 'connection', 'content', 'cookie', 'cookies', 'data', 'device', 'domain',
+    'domains', 'encryption', 'entries', 'entry', 'evidence', 'finding', 'findings', 'fingerprint',
+    'fingerprinting', 'form', 'forms', 'header', 'headers', 'information', 'input', 'local', 'model',
+    'models', 'network', 'overview', 'page', 'pages', 'permission', 'permissions', 'personal', 'policy',
+    'privacy', 'report', 'reports', 'reputation', 'request', 'requests', 'risk', 'risks', 'script',
+    'scripts', 'security', 'service', 'services', 'settings', 'sharing', 'site', 'sites', 'software',
+    'summary', 'summaries', 'third', 'tracker', 'trackers', 'tracking', 'traffic', 'vault', 'visit',
+    'visits', 'website', 'websites',
+]);
+
 function tokens(pattern: RegExp, text: string): string[] {
     return [...text.matchAll(pattern)].map(match => match[0]);
 }
@@ -168,7 +186,8 @@ export function validateSummary(text: string, request: SummaryRequest): FactGuar
     for (const name of tokens(CAPITALIZED_WORD_PATTERN, inspected)) {
         const lower = name.toLowerCase();
         // Sentence-initial capitalization and words in the supplied labels are ordinary prose.
-        if (sentenceStarts.has(lower) || allowedWords.has(lower) || COMMON_SENTENCE_WORDS.has(lower)) continue;
+        if (sentenceStarts.has(lower) || allowedWords.has(lower)
+            || COMMON_SENTENCE_WORDS.has(lower) || COMMON_NOUNS.has(lower)) continue;
         violations.push({ kind: 'name', token: name });
     }
 

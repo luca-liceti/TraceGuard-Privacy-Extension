@@ -64,6 +64,16 @@ describe('downloadJson', () => {
     });
 });
 
+describe('exportAllData strict decryption', () => {
+    it('aborts instead of writing an empty vault field when decryption fails', async () => {
+        await unlockVault();
+        await chrome.storage.local.set({ piiDetections: 'not-a-valid-ciphertext' });
+
+        await expect(exportAllData(null)).rejects.toThrow('could not be decrypted');
+        expect(chrome.downloads.download).not.toHaveBeenCalled();
+    });
+});
+
 describe('importAllData', () => {
     beforeEach(async () => {
         await unlockVault();

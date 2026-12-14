@@ -64,6 +64,28 @@ async function storedWhitelist(): Promise<string[]> {
     return (settings as { whitelist?: string[] } | undefined)?.whitelist ?? []
 }
 
+describe('personal-info count label', () => {
+    it('says the count covers only the last 100 entries', async () => {
+        await seed({
+            exposure: { email: ['once.com'] },
+            siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
+        })
+        await chrome.storage.local.set({
+            piiDetections: [{
+                timestamp: Date.now(),
+                site: 'once.com',
+                fieldType: 'email',
+                sensitivity: 'MEDIUM',
+                siteWSS: 80,
+                scoreImpact: -1,
+            }],
+        })
+        renderPage()
+
+        expect(await screen.findByText('Up to the last 100 entries.')).toBeInTheDocument()
+    })
+})
+
 describe('allow control on Your Footprint', () => {
     it('allows a site from its row, and a second click takes it back', async () => {
         await seed({

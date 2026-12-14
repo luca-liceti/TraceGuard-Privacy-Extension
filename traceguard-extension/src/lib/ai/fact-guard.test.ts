@@ -39,6 +39,20 @@ describe('validateSummary', () => {
         });
     });
 
+    it('allows capitalized detector and privacy nouns without allowing invented names', () => {
+        expect(validateSummary(
+            'The site example.com has a score of 72. It shows Privacy and Cookie concerns in the Browser; Acme runs the site.',
+            request,
+        )).toEqual({
+            ok: false,
+            violations: [{ kind: 'name', token: 'Acme' }],
+        });
+        expect(validateSummary(
+            'The site example.com has a score of 72. It shows Privacy and Cookie concerns in the Browser.',
+            request,
+        ).ok).toBe(true);
+    });
+
     it('rejects an invented named entity', () => {
         expect(validateSummary('The site is similar to Acme.', request)).toEqual({
             ok: false,

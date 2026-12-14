@@ -18,7 +18,9 @@ const SCORES = {
     policy: 100,
 };
 
-const sender = {} as chrome.runtime.MessageSender;
+function senderFor(url: string): chrome.runtime.MessageSender {
+    return { url } as chrome.runtime.MessageSender;
+}
 
 function payload(url: string, isInitialLoad = true) {
     return {
@@ -49,7 +51,7 @@ beforeEach(async () => {
 
 describe('handlePageAnalysis site cache writes', () => {
     it('stores an analyzed site in its shard', async () => {
-        await handlePageAnalysis(payload('https://alpha.example.com/'), sender);
+        await handlePageAnalysis(payload('https://alpha.example.com/'), senderFor('https://alpha.example.com/'));
 
         expect(await readSiteEntry('alpha.example.com', key)).toMatchObject({
             domain: 'alpha.example.com',
@@ -66,14 +68,14 @@ describe('handlePageAnalysis site cache writes', () => {
             index += 1;
         } while (siteCacheShard(second) === siteCacheShard(first));
 
-        await handlePageAnalysis(payload(`https://${first}/`), sender);
+        await handlePageAnalysis(payload(`https://${first}/`), senderFor(`https://${first}/`));
 
         const firstShard = siteCacheShardKey(siteCacheShard(first));
         const before = (await chrome.storage.local.get(firstShard))[firstShard];
         const set = chrome.storage.local.set as unknown as ReturnType<typeof vi.fn>;
         set.mockClear();
 
-        await handlePageAnalysis(payload(`https://${second}/`), sender);
+        await handlePageAnalysis(payload(`https://${second}/`), senderFor(`https://${second}/`));
 
         const written = (set.mock.calls as Array<[Record<string, unknown>]>)
             .flatMap(call => Object.keys(call[0]));
@@ -84,15 +86,31 @@ describe('handlePageAnalysis site cache writes', () => {
     });
 
     it('does not count a mutation-triggered re-analysis twice', async () => {
-        await handlePageAnalysis(payload('https://alpha.example.com/'), sender);
+        await handlePageAnalysis(payload('https://alpha.example.com/'), senderFor('https://alpha.example.com/'));
         expect((await readSiteEntry('alpha.example.com', key))?.visitCount).toBe(1);
 
-        await handlePageAnalysis(payload('https://alpha.example.com/', false), sender);
+        await handlePageAnalysis(payload('https://alpha.example.com/', false), senderFor('https://alpha.example.com/'));
         expect((await readSiteEntry('alpha.example.com', key))?.visitCount).toBe(1);
     });
 
+    it('uses the sender URL, not a URL claimed inside the message', async () => {
+        await handlePageAnalysis(
+            payload('https://claimed.example.com/'),
+            senderFor('https://real.example.com/'),
+        );
+
+        expect(await readSiteEntry('real.example.com', key)).toMatchObject({ domain: 'real.example.com' });
+        expect(await readSiteEntry('claimed.example.com', key)).toBeUndefined();
+    });
+
+    it('ignores an analysis with no sender URL', async () => {
+        await handlePageAnalysis(payload('https://alpha.example.com/'), {} as chrome.runtime.MessageSender);
+
+        expect(await readSiteCache(key)).toEqual({});
+    });
+
     it('ignores a malformed payload without writing the cache', async () => {
-        await handlePageAnalysis({ type: 'PAGE_ANALYSIS_RESULT', url: 'https://alpha.example.com/' }, sender);
+        await handlePageAnalysis({ type: 'PAGE_ANALYSIS_RESULT', url: 'https://alpha.example.com/' }, senderFor('https://alpha.example.com/'));
 
         expect(await readSiteCache(key)).toEqual({});
     });
@@ -102,7 +120,7 @@ describe('handlePageAnalysis while the vault is locked', () => {
     it('buffers the analysis in session storage instead of the shard', async () => {
         await chrome.storage.session.remove('cryptoKeyHex');
 
-        await handlePageAnalysis(payload('https://locked.example.com/'), sender);
+        await handlePageAnalysis(payload('https://locked.example.com/'), senderFor('https://locked.example.com/'));
 
         const buffered = await readBuffer<Record<string, { visitCount?: number }>>('bufferedSiteCache');
         expect(buffered?.['locked.example.com']).toMatchObject({ visitCount: 1 });
@@ -124,7 +142,7 @@ describe('handlePageAnalysis while the vault is locked', () => {
         }
         await writeBuffer('bufferedSiteCache', buffered);
 
-        await handlePageAnalysis(payload('https://new.example.com/'), sender);
+        await handlePageAnalysis(payload('https://new.example.com/'), senderFor('https://new.example.com/'));
 
         const after = await readBuffer<Record<string, any>>('bufferedSiteCache');
         expect(Object.keys(after ?? {})).toHaveLength(BUFFERED_SITE_MAX);
