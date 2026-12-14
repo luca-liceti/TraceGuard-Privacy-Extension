@@ -23,6 +23,13 @@ Unlike traditional blockers that operate silently, TraceGuard provides transpare
 - **Modern Dashboard**: An interactive, responsive control center built with React, Vite, Tailwind CSS, and shadcn/ui.
 - **Local-First**: Core analysis runs on-device, with no accounts or telemetry. Optional AI uses your local Ollama server; optional policy reports fetch policy pages from the sites being checked. Sensitive data is encrypted behind a master password (the "vault").
 
+## Limits
+
+- The personal-info journal keeps at most 100 entries. The cross-site record keeps at most 500 domains per data type and trims the oldest first.
+- A local summary over 60 words is rejected and retried once. A policy report is kept for seven days and is reused only when its policy text, model, and prompt version match.
+- Local policy reports fetch public HTTPS pages only, with no cookies and no browser tab. A page that cannot be read produces no report.
+- An imported backup must be valid. A plaintext backup needs an explicit confirmation before it is restored.
+
 ## What TraceGuard does not do
 
 - **It does not block anything.** TraceGuard observes and scores. It has no blocking permission, and a request recorded as blocked was blocked by your browser or by another extension.

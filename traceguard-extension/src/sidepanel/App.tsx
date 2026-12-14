@@ -28,6 +28,7 @@ function HeaderAuthStatus({ t }: { t: any }) {
             size="icon" 
             className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
             onClick={() => lock()}
+            aria-label={t("Lock Vault")}
             title={t("Lock Vault")}
         >
             <Lock className="h-4 w-4" />

@@ -127,7 +127,7 @@ export function ImportDataDialog({
                     </div>
 
                     {fileName && <p className="text-sm text-muted-foreground">{t("Selected:")} {fileName}</p>}
-                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    {error && <p className="text-sm text-destructive-text">{error}</p>}
                 </div>
 
                 <DialogFooter>

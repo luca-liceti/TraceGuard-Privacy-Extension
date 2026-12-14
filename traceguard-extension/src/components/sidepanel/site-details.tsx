@@ -397,7 +397,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                         <div className="flex flex-wrap justify-end gap-1">
                                                             {currentSite?.detectionDetails?.input?.types && currentSite.detectionDetails.input.types.length > 0 ? (
                                                                 currentSite.detectionDetails.input.types.map(type => (
-                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[10px] font-medium rounded border border-border/50 capitalize">
+                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[11px] font-medium rounded border border-border/50 capitalize">
                                                                         {t(type)}
                                                                     </span>
                                                                 ))
@@ -521,10 +521,10 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                                 {visiblePolicyReport.score}/100 · {visiblePolicyReport.grade}
                                                                             </span>
                                                                         </div>
-                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                        <p className="text-[11px] text-muted-foreground">
                                                                             {t('Computed from the selected cases. Each good case adds 8, each bad case subtracts 10, and a blocker subtracts 20, starting at 50.')}
                                                                         </p>
-                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                        <p className="text-[11px] text-muted-foreground">
                                                                             {t('This report does not change the site score.')}
                                                                         </p>
                                                                         <ul className="space-y-1">
@@ -566,10 +566,10 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                                 );
                                                                             })}
                                                                         </ul>
-                                                                        <p className="pt-1 text-[10px] text-muted-foreground break-all">
+                                                                        <p className="pt-1 text-[11px] text-muted-foreground break-all">
                                                                                     {visiblePolicyReport.policyUrl}
                                                                         </p>
-                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                        <p className="text-[11px] text-muted-foreground">
                                                                             {t('Read {{read}} of {{total}} numbered sentences. Generated on this device by {{model}} · {{date}} · {{version}}.', {
                                                                                 read: visiblePolicyReport.sentencesRead,
                                                                                 total: visiblePolicyReport.sentencesTotal,

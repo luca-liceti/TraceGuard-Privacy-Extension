@@ -117,6 +117,27 @@ function EmptyState({ icon: Icon, title, description }: { icon: React.ComponentT
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
+export function SafetyScoreBar({ label, score, hasData }: { label: string; score: number; hasData: boolean }) {
+  const { t } = useTranslation()
+  const rounded = Math.round(score)
+  return (
+    <div
+      className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden"
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={hasData ? rounded : 0}
+      aria-valuetext={hasData ? `${rounded} ${t("out of 100")}` : t("No data")}
+    >
+      <div
+        className={cn("h-full rounded-full transition-all duration-500 bg-primary", hasData ? "opacity-80" : "opacity-20")}
+        style={{ width: `${hasData ? rounded : 100}%` }}
+      />
+    </div>
+  )
+}
+
 export default function RankingsPage() {
   const { t } = useTranslation()
   const { openSiteDetails } = useSiteDetails()
@@ -363,7 +384,7 @@ export default function RankingsPage() {
                 <ToggleGroupItem value="30d" className="h-8 px-2.5">{t("Last 30 days")}</ToggleGroupItem>
               </ToggleGroup>
               <Select value={timeRange} onValueChange={setTimeRange}>
-                <SelectTrigger className="@[767px]/card:hidden flex w-full @[460px]/card:w-40" aria-label="Select a time range">
+                <SelectTrigger className="@[767px]/card:hidden flex w-full @[460px]/card:w-40" aria-label={t("Select a time range")}>
                   <SelectValue placeholder={t("Last 7 days")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -548,14 +569,11 @@ export default function RankingsPage() {
                       </div>
                       {/* Safety score bar */}
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className={cn("h-full rounded-full transition-all duration-500 bg-primary", row.events > 0 ? "opacity-80" : "opacity-20")}
-                            style={{
-                              width: `${row.events > 0 ? row.avgSafety : 100}%`,
-                            }}
-                          />
-                        </div>
+                        <SafetyScoreBar
+                          label={t(DETECTOR_LABELS[row.detector] || row.detector)}
+                          score={row.avgSafety}
+                          hasData={row.events > 0}
+                        />
                         <span className={cn("text-xs font-semibold tabular-nums w-12 text-right", row.events > 0 ? "text-foreground" : "text-muted-foreground")}>
                           {row.events > 0 ? `${row.avgSafety}/100` : "—"}
                         </span>

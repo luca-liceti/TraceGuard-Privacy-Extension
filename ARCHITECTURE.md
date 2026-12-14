@@ -27,7 +27,7 @@ through `chrome.storage`.
 | Content script | `src/content/index.ts` | Runs on every page (`*://*/*`, `document_idle`). Runs the page detectors, extracts candidates, shows the in-page PII confirmation card, and relays diagnostics to the worker. |
 | Popup | `src/popup/index.html` | The toolbar popup: current-site summary. |
 | Side panel | `src/sidepanel/index.html` | The persistent panel: current-site detail while switching tabs. |
-| Dashboard | `src/dashboard/index.html` | The React app with routes: Overview, Rankings and Stats, Footprint. |
+| Dashboard | `src/dashboard/index.html` | The React app with five routes: `/overview`, `/exposure` (Your Footprint), `/rankings` (Rankings and Stats), `/help`, and `/privacy-policy`. Settings opens as a modal from the dashboard, not as a route. |
 
 The extension requests `storage`, `unlimitedStorage`, `sidePanel`, `tabs`, `notifications`,
 `alarms`, `downloads`, and `webRequest`, plus host permission `*://*/*`. The manifest's
@@ -173,6 +173,22 @@ The bundled list is loaded by `ensureBlacklistLoaded` on the first reputation ch
 install and browser startup. The lazy load is required: Chrome stops an idle Manifest V3 worker and
 wakes it for a navigation without firing `onInstalled` or `onStartup`, so relying on those events
 alone left the list empty and every site reading **Clean**.
+
+## Local AI
+
+AI is optional, off by default, and never needed for scoring or storage. The only provider is the
+user's own Ollama server at `http://localhost:11434`; the extension ships no model and downloads no
+weights. `src/offscreen/` runs the two long jobs so they finish after the popup or side panel closes.
+
+- **Site and Overview summaries.** `src/lib/ai/` sends a bounded set of numeric and label facts to
+  the local model. Returned text is checked against those facts and discarded when it adds a number,
+  domain, name, or submission claim that the facts do not support. A summary over 60 words is
+  rejected and retried once.
+- **Local policy report.** When enabled, the worker fetches up to four public HTTPS policy pages
+  without cookies, extracts static text, and sends at most 30,000 characters to the local model. The
+  report is keyed by policy text, model, and prompt version in `localPolicyReports`, kept for seven
+days, and never changes the WSS. If no page yields readable text, no report is created. The shipped
+  mode is a provisional estimate from a fixed case list, not a ToS;DR rating.
 
 ## Diagnostics
 

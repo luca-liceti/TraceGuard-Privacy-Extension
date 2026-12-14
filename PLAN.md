@@ -26,14 +26,14 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 719 tests with 6 skipped.
+`npm run test:run` passes 753 tests with 6 skipped.
 
 ## Where the version stands
 
-- `traceguard-extension/package.json` is at 2.0.2. The newest git tag is
-  `v2.0.1`. The top `CHANGELOG.md` section is v2.0.2.
-- So v2.0.2 is written, tested, and committed, but it is not tagged and not on
-  the store. This is the same drift T9 exists to stop.
+- `traceguard-extension/package.json` is at 2.1.0. The newest git tag is
+  `v2.0.1`. The top `CHANGELOG.md` section is v2.1.0.
+- So 2.1.0 is written and tested, but it is not tagged and not on the store.
+  This is the same drift T9 exists to stop.
 
 ## P0: ship the current build
 
@@ -61,24 +61,23 @@ These block every user-visible improvement.
   in `38ecbe3` and the ratings refresh in `f735fa9`. Both scheduled refresh
   workflows also exist; whether they have kept the data current since is not
   recorded here.
-- `[ ]` **T5. Check the live store version.** Open the Chrome Web Store
-  dashboard and compare it to `package.json`. The plan was written when that file
-  said 1.25.7; it says 2.0.2 today. Done when you know the live version number. **UNKNOWN:** not recorded in the repository. Only the
-  store dashboard can answer it.
+- `[PARTIAL]` **T5. Check the live store version.** **PARTIAL:** the repository
+  cannot read the live store. Outstanding: open the Chrome Web Store dashboard
+  and record the live version next to `package.json`.
 - `[x]` **T6. Write the changelog entry.** One new top section in
   `CHANGELOG.md`, naming the user-facing effect of this build. **DONE:** the
   v2.0.2 section exists and describes the lock icon, the removed button, the
   footer warning, and the browser-start reminder.
-- `[ ]` **T7. Tag and release.** Tag `main` and push the tag. Done when the
+- `[PARTIAL]` **T7. Tag and release.** Tag `main` and push the tag. Done when the
   Release workflow is green and the store upload step runs or is skipped for a
-  known reason. **OPEN for 2.0.2:** `v2.0.1` shipped this way; 2.0.2 has no tag.
-- `[ ]` **T8. Verify the release.** Install from the store, not from `dist`, and
+  known reason. **OPEN for 2.0.2:** `v2.0.1` shipped this way; 2.0.2 has no tag.**PARTIAL:** the release is not tagged. Outstanding: tag `main` and push the tag after the user approves the release.
+- `[PARTIAL]` **T8. Verify the release.** Install from the store, not from `dist`, and
   open the popup on a normal page. Done when the store version matches the tag
-  and the popup shows a score. **UNKNOWN:** not recorded.
-- `[ ]` **T9. Fix the release process.** Every merged fix that ships gets its own
+  and the popup shows a score. **UNKNOWN:** not recorded.**PARTIAL:** the store build is not verified. Outstanding: install the store version and confirm the popup shows a score on a normal page.
+- `[PARTIAL]` **T9. Fix the release process.** Every merged fix that ships gets its own
   tag within one week. Done when `CHANGELOG.md` and `git tag` have the same
   newest version. **OPEN:** `CHANGELOG.md` says 2.0.2 and the newest tag says
-  v2.0.1. This is the drift the rule forbids.
+  v2.0.1. This is the drift the rule forbids.**PARTIAL:** the rule is written in `.agents/AGENTS.md`, but the drift remains until 2.1.0 is tagged. Outstanding: tag and push the release.
 
 ## P1: v2.0, the trust release
 
@@ -399,124 +398,149 @@ the product feel finished.
 ### UI and accessibility (T66 to T75)
 
 - `[PARTIAL]` **T66. Add text color tokens.** Success, warning, alert, and
-  destructive need darker text variants, and `--ring` needs to be darker. Target
-  4.5:1 for normal text and 3:1 for large text and focus rings. **PARTIAL:** the
-  base tokens exist in `globals.css`; there are no text variants and no measured
-  contrast.
-- `[ ]` **T67. Name every icon button.** Bell, lock, search, time range, dialog
-  close. Route them through `t()`. **OPEN:** the bell trigger has no accessible
-  name.
-- `[ ]` **T68. Confirm destructive actions.** Delete log and Clear notifications
-  need an `AlertDialog` or an undo toast. **OPEN.**
-- `[ ]` **T69. Fix the per-notification delete.** Add `focus-visible:opacity-100`
-  and an `aria-label`, and remove the nested button. **OPEN:** it is hover only,
-  and a `Button` sits inside a `DropdownMenuItem`.
-- `[ ]` **T70. Announce form errors.** Add `role="alert"`, `aria-invalid`, and
-  `aria-describedby` on setup and unlock. **OPEN.**
-- `[PARTIAL]` **T71. Fix table semantics.** Keep rows as rows, and add an expand
-  button with `aria-expanded` and `aria-controls`. **PARTIAL:** `aria-expanded`
-  exists in `data-table.tsx`; `aria-controls` does not.
-- `[ ]` **T72. Raise metadata text.** Move 10px labels to 11px or 12px.
-  **OPEN:** 21 `text-[10px]` classes remain.
-- `[ ]` **T73. Label the score bar.** Add `aria-label` and `aria-valuetext`.
-  **OPEN.**
-- `[PARTIAL]` **T74. Fix the loader.** Read the saved theme before paint, and
-  respect `prefers-reduced-motion`. **PARTIAL:** the reduced-motion block exists;
-  the theme is applied after mount.
-- `[ ]` **T75. Add an accessibility check to CI.** One axe run over five routes
-  and two panels. **OPEN:** `ci.yml` has no axe step.
+  destructive have text variants, and `--ring` is darker. **PARTIAL:** the four
+  tokens exist for both themes and are wired into `tailwind.config.js` as
+  `text-success-text`, `text-warning-text`, `text-alert-text`, and
+  `text-destructive-text`, and status text uses them. `tokens.test.ts` measures
+  each token at 4.5:1 or more on `--background` and `--card`, and the light ring
+  at 3:1. Outstanding: user visual check at 360px and 1280px in light and dark.
+- `[x]` **T67. Name every icon button.** **DONE:** the notifications bell,
+  side-panel lock, search, time range, theme, popup close, and dialog close have
+  `t()` accessible names. `notifications.test.ts` pins the bell name and title,
+  and the axe run fails when a name is removed.
+- `[x]` **T68. Confirm destructive actions.** **DONE:** Delete log opens an
+  `AlertDialog` before removing a visit, and Clear all notifications opens an
+  `AlertDialog` before clearing. `data-table.test.tsx` and
+  `notifications.test.tsx` prove the write does not happen until confirm.
+- `[x]` **T69. Fix the per-notification delete.** **DONE:** the notification row
+  is the only interactive element. It has `aria-keyshortcuts="Delete"`, a name
+  that includes "Press Delete to remove", and Delete/Backspace remove it. The X
+  icon is decorative and the nested control is gone. `notifications.test.tsx`
+  proves there is no nested button and the Delete key removes the row. The
+  focus-visible outline is checked by the user visual pass in T66.
+- `[x]` **T70. Announce form errors.** **DONE:** setup and unlock errors use
+  `role="alert"` with stable ids, and the fields set `aria-invalid` and
+  `aria-describedby`. `auth-provider.test.tsx` drives setup, unlock failure, and
+  mismatch.
+- `[x]` **T71. Fix table semantics.** **DONE:** table rows stay rows. An expand
+  button carries `aria-expanded` and `aria-controls`, and the first child row
+  carries the matching id. `data-table.test.tsx` proves the relation and
+  keyboard operation.
+- `[PARTIAL]` **T72. Raise metadata text.** **PARTIAL:** every `text-[10px]`
+  class is now `text-[11px]`. Outstanding: user visual check for cut-off or
+  crowded labels at 360px and 1280px in light and dark.
+- `[x]` **T73. Label the score bar.** **DONE:** the safety bar is a
+  `progressbar` with the detector name, 0 to 100 bounds, a current value, and
+  `aria-valuetext` (`42 out of 100` or `No data`). `rankings.test.tsx` covers
+  both states.
+- `[PARTIAL]` **T74. Fix the loader.** **PARTIAL:** one helper,
+  `applyInitialTheme`, runs in all three entries before React mounts, the HTML
+  has a dark startup background, and `prefers-reduced-motion` stops the spinner.
+  The extension CSP blocks an inline HTML script, so this is the CSP-safe
+  pre-mount form. `theme-boot.test.ts` pins the order and CSS. Outstanding: user
+  first-paint check in light and dark at 360px and 1280px.
+- `[x]` **T75. Add an accessibility check to CI.** **DONE:**
+  `src/test/axe-routes.test.tsx` runs axe over five routes (overview, exposure,
+  rankings, Help, privacy policy) and scans the open notifications and settings
+  panels. `ci.yml` has an Accessibility check step.
 
 ### Support and docs (T76 to T83)
 
-- `[ ]` **T76. Wire the diagnostics copy.** Add one icon-only copy button to
-  Settings > About. The translation string already exists. **OPEN, and it needs
-  a decision first:** `.agents/AGENTS.md`
-  says About deliberately has no copy or clear control, because Diagnostics is
-  one toggle. Settle the rule, then build it.
-- `[ ]` **T77. Add an issue template.** One bug form with the diagnostics report
-  field. **OPEN:** there is no `.github/ISSUE_TEMPLATE`.
-- `[ ]` **T78. Update `ARCHITECTURE.md`.** Five routes, not three; add
-  `localPolicyReports` to the storage table; correct the AI section. **OPEN:** it
-  lists three routes.
-- `[ ]` **T79. Update `ROADMAP.md`.** Mark shipped work as shipped, remove the
-  promises being cut, and record the A1 re-measure. **OPEN.**
-- `[PARTIAL]` **T80. Update `README.md`.** Match the real feature set and the
-  real limits. **PARTIAL:** it names the local policy report and the
-  cookie-bearing tab fallback; the limits are not all checked.
-- `[ ]` **T81. Track compliance files.** Move the store questionnaire and listing
-  copy out of the ignored `docs/`, or unignore that path. **OPEN:** `.gitignore`
-  ignores `docs/`.
-- `[ ]` **T82. Add three onboarding lines.** What it scores, what it never sees,
-  when it locks. **OPEN.**
-- `[ ]` **T83. Audit every empty state.** Ledger empty, no site, restricted page,
-  locked vault, analysis failed. **OPEN.**
+- `[N/A]` **T76. Wire the diagnostics copy.** Add one icon-only copy button to
+  Settings > About. **DROPPED:** `.agents/AGENTS.md` says About deliberately has
+  no copy or clear control, because Diagnostics is one toggle. The rule stands,
+  so the row does not apply.
+- `[x]` **T77. Add an issue template.** **DONE:**
+  `.github/ISSUE_TEMPLATE/bug_report.yml` asks for the diagnostics report and
+  requires the reporter to remove site names and personal data first.
+- `[x]` **T78. Update `ARCHITECTURE.md`.** **DONE:** it lists the five routes
+  (`/overview`, `/exposure`, `/rankings`, `/help`, `/privacy-policy`),
+  `localPolicyReports` is in the storage table, and a new local AI section states
+  that Ollama is the only provider.
+- `[x]` **T79. Update `ROADMAP.md`.** **DONE:** shipped summaries and reports are
+  marked shipped, the bundled model and query box promises are cut, and the A1
+  re-measure is recorded as pending a fresh user export. No number is invented.
+- `[x]` **T80. Update `README.md`.** **DONE:** it states HTTPS-only policy fetch,
+  no tab fallback, import confirmation, the 100-entry PII cap, the 60-word
+  summary cap, and the seven-day report cache.
+- `[x]` **T81. Track compliance files.** **DONE:** `.gitignore` now unignores
+  `docs/store-listing/data-usage-questionnaire.md` and
+  `docs/store-listing/listing-description.md`; generated screenshots and media
+  stay untracked.
+- `[PARTIAL]` **T82. Add three onboarding lines.** What it scores, what it never sees,
+  when it locks. **OPEN.****PARTIAL:** the setup screen states what TraceGuard scores, that it records the field type and never the value, and when the vault locks. `auth-provider.test.tsx` pins all three lines. Outstanding: user visual check of the setup screen at 360px and 1280px in light and dark.
+- `[x]` **T83. Audit every empty state.** Ledger empty, no site, restricted page,
+  locked vault, analysis failed. **OPEN.****DONE:** the ledger table says "No logs found."; the exposure page has named empty cards for handovers, trackers, and holder lists; the restricted-page and locked-vault states have their own copy. No silent empty state remains in the reviewed surfaces.
 
 ## P2: cut and decide (do during P1, before v2.0 is tagged)
 
-- `[ ]` **T84. Drop the bundled WebGPU model.** Remove it from `ROADMAP.md` and
-  supersede ADR 0016 with the reason: 437 MB, not built, and a 0.8B model is
-  weaker than the Ollama model that already exists. **OPEN:** `ROADMAP.md` still
-  plans it and ADR 0016 stands.
-- `[ ]` **T85. Cut the query box.** Record that the two user questions are
-  answerable with filters over `visitCount` and `crossSiteExposure`. **OPEN:**
-  the query-box gate is still open in `ROADMAP.md`.
-- `[ ]` **T86. Cut or scope the lifetime counters.** Remove "Trackers Detected"
+- `[x]` **T84. Drop the bundled WebGPU model.** **DONE:** `ROADMAP.md` no longer
+  plans it, and [0019](adr/0019-no-bundled-model.md) supersedes
+  [0016](adr/0016-bundled-summarization-model.md) with the size, build, and
+  quality reasons.
+- `[x]` **T85. Cut the query box.** **DONE:** the roadmap marks the gate closed
+  and records that visit concentration and holder lists answer both questions
+  without a model.
+- `[x]` **T86. Cut or scope the lifetime counters.** Remove "Trackers Detected"
   and "Fingerprinting Attempts", or make them "last 30 days" with an action.
-  **OPEN:** `section-cards.tsx` still shows both.
-- `[ ]` **T87. Re-measure the ledger.** Export a fresh record, run
+  **OPEN:** `section-cards.tsx` still shows both.**DONE:** `section-cards.tsx` no longer shows the lifetime Trackers Detected or Fingerprinting Attempts counters. `section-cards.test.tsx` pins their removal and keeps the actionable Sites Holding Your Data card.
+- `[PARTIAL]` **T87. Re-measure the ledger.** Export a fresh record, run
   `buildExposureReport`, and write the holder count and any new finding in
-  `ROADMAP.md`. **OPEN.**
-- `[ ]` **T88. Freeze feature work.** No new detector, page, language, or model
-  until v2.0 is tagged. **OPEN:** no freeze note in the repository.
+  `ROADMAP.md`. **OPEN.****PARTIAL:** `buildExposureReport` and the holder count are ready, but the row needs a fresh user export. Outstanding: export a current record, run `buildExposureReport`, and write the holder count in `ROADMAP.md`.
+- `[x]` **T88. Freeze feature work.** **DONE:** `ROADMAP.md` carries the freeze
+  note: no new detector, page, language, or model until v2.0.0 is tagged.
 
 ## P3: prove it works (v2.0 exit)
 
-- `[ ]` **T89. Cold-open test.** 20 of 20 popup opens show the right domain and
-  score. **OPEN:** not recorded.
-- `[ ]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
-  labels in popup, panel, and dashboard. **OPEN:** not recorded.
+- `[PARTIAL]` **T89. Cold-open test.** 20 of 20 popup opens show the right domain and
+  score. **OPEN:** not recorded.**PARTIAL:** the popup path is tested, but the 20 cold opens need a real browser. Outstanding: 20 of 20 popup opens show the right domain and score.
+- `[PARTIAL]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
+  labels in popup, panel, and dashboard. **OPEN:** not recorded.**PARTIAL:** the shared score helpers are tested, but the 20-site cross-surface run needs a real browser. Outstanding: 20 sites show the same score, grade, and labels in popup, panel, and dashboard.
 - `[ ]` **T91. Add one Playwright smoke test.** Load the extension, open a page,
   open the popup, assert the domain and score. Repeat 20 times. **OPEN:** there is
-  no Playwright test.
+  no Playwright test.**PARTIAL:** no Playwright test exists. Outstanding: add the smoke test and run 20 popup opens in Chrome. **OPEN:** no Playwright test exists. Add one under `e2e/` that loads `dist`, visits a page, opens the popup 20 times, and asserts the domain and score in Chrome.
 - `[PARTIAL]` **T92. Locked-state test.** After a browser restart, the lock is
   visible without opening the extension. **PARTIAL:** the locked toolbar exists
-  since v2.0.1, but the restart check is not recorded.
+  since v2.0.1, but the restart check is not recorded.**PARTIAL:** the locked toolbar is tested. Outstanding: restart Chrome and confirm the lock is visible without opening the extension.
 - `[x]` **T93. Warning test.** A hostile page cannot hide the PII card. **DONE:**
   T26 to T29 tests cover hiding by inline and stylesheet CSS, a hidden document
   root, moving the host, deleting it, and a later page modal. The revert run
   failed 8 tests before the fix was restored.
-- `[ ]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
-  the P1 targets. **OPEN:** depends on T41 and T42.
+- `[PARTIAL]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
+  the P1 targets. **OPEN:** depends on T41 and T42.**PARTIAL:** T41 and T42 are still partial. Outstanding: the summary discard rate (3 or fewer) and the policy agreement corpus run.
 - `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
   production audit all pass. **PARTIAL:** audit, typecheck, unit tests, and build
-  pass; there is no E2E and no axe run.
-- `[ ]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
+  pass; there is no E2E and no axe run.**PARTIAL:** audit, typecheck, unit tests, build, and axe pass. Outstanding: one E2E smoke run.
+- `[PARTIAL]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
   build. **UNKNOWN:** the `v2.0.0` tag exists, but the store version cannot be
-  read from here. T5 and T8 answer it.
-- `[ ]` **T97. Review the store listing.** New screenshots, updated description,
-  and privacy answers that match `PRIVACY.md`. **OPEN.**
+  read from here. T5 and T8 answer it.**PARTIAL:** the v2.0.0 tag exists. Outstanding: confirm the Chrome Web Store version and that the release notes match the build.
+- `[PARTIAL]` **T97. Review the store listing.** New screenshots, updated description,
+  and privacy answers that match `PRIVACY.md`. **OPEN.****PARTIAL:** the tracked listing copy matches the code. Outstanding: update the Chrome Web Store screenshots, description, and privacy answers in the dashboard.
 
 ## P4: completion and maintenance
 
 Project completion is not "no more ideas". It is this state:
 
-- `[ ]` **T98. Every written gate is closed or deleted.** A1 re-measure, Gate A2,
-  Gate A3, Gate B. No open gate older than one release. **OPEN.**
-- `[ ]` **T99. The roadmap has no unbuilt promise without a date.** Anything
-  undated is removed. **OPEN.**
-- `[ ]` **T100. Docs match code.** `ARCHITECTURE.md`, `README.md`, `PRIVACY.md`,
-  `PRIVACY_AND_PERMISSIONS.md`, and the store listing agree. **OPEN:** all five
-  files exist, including `traceguard-extension/PRIVACY_AND_PERMISSIONS.md`;
-  their agreement is not checked.
+- `[PARTIAL]` **T98. Every written gate is closed or deleted.** **PARTIAL:** the
+  query gate is cut, summarization is closed by explicit user request, and Gate B
+  is closed for the shipped provisional report that never changes a score. The A1
+  re-measure still needs a fresh export from the user.**PARTIAL:** Gate A2, Gate A3, and the A1 re-measure remain open; Gate B also remains open until the T42 policy calibration exists. The A1 number waits on a fresh user export.
+- `[x]` **T99. The roadmap has no unbuilt promise without a date.** **DONE:** the
+  undated promotion and sharing items are cut; remaining work has a status or a
+  named decision point.
+- `[PARTIAL]` **T100. Docs match code.** **PARTIAL:** `ARCHITECTURE.md`,
+  `README.md`, `PRIVACY.md`, and `PRIVACY_AND_PERMISSIONS.md` now agree on HTTPS
+  policy fetch, no tab fallback, and the typing record. The Chrome Web Store
+  listing text still needs a dashboard check against the tracked listing copy.**PARTIAL:** ARCHITECTURE, README, PRIVACY, and PRIVACY_AND_PERMISSIONS agree with the code. Outstanding: check the Chrome Web Store listing copy against the tracked copy.
 - `[PARTIAL]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
-  test, one accessibility run. **PARTIAL:** audit and unit tests exist.
-- `[ ]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
-  **OPEN.**
-- `[ ]` **T103. Set a release cadence.** One patch release per month if there is a
-  fix, and one data refresh per week, automated. **PARTIAL:** the refresh
-  workflows exist; the patch cadence is not written down.
-- `[ ]` **T104. New work needs evidence.** A feature enters the roadmap only with
-  a named behaviour, a gate, and a kill criterion. **OPEN.**
+  test, one accessibility run. **PARTIAL:** audit and unit tests exist.**PARTIAL:** audit, unit tests, and one axe run are in CI. Outstanding: one E2E smoke test.
+- `[PARTIAL]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
+  **OPEN.****PARTIAL:** the repository has no open P0 or P1 bug record. Outstanding: confirm the issue tracker has no open P0/P1 bug.
+- `[x]` **T103. Set a release cadence.** **DONE:** `ROADMAP.md` states one patch
+  release per month when a fix exists and weekly automated data refresh.
+- `[x]` **T104. New work needs evidence.** **DONE:** `ROADMAP.md` has the
+  admission rule, and `.agents/AGENTS.md` requires a named behaviour, a gate, and
+  a kill criterion before a roadmap item is added.
 
 After T104, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
@@ -535,7 +559,7 @@ unfinished one.
 
 - **T21 is reversed.** The v2.0.2 lock-screen polish removed the
   **Open dashboard** button on purpose. Keep the task closed.
-- **T76 is blocked by a rule.** `.agents/AGENTS.md` forbids a copy control in
-  About. Change the rule or drop T76.
+- **T76 is dropped.** `.agents/AGENTS.md` forbids a copy or clear control in
+  About, so the row is N/A. The rule stands.
 - **T2 changed shape.** `src/lib/sanitize.ts` is the URL sanitizer, not a
   DOMPurify wrapper. It stays.

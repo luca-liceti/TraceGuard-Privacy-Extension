@@ -130,7 +130,7 @@ function SettingItem({
                 <p className={`${descriptionClassName ?? "text-sm"} text-muted-foreground break-words`}>{description}</p>
             )}
             {note && (
-                <p className="text-sm text-warning break-words">{note}</p>
+                <p className="text-sm text-warning-text break-words">{note}</p>
             )}
         </>
     )
@@ -141,7 +141,7 @@ function SettingItem({
                 <div className="col-start-1 row-start-1 min-w-0"><Label htmlFor={controlId} className="text-base font-medium">{label}</Label></div>
                 <div className="col-start-1 row-start-2 min-w-0 space-y-0.5">
                     {description && <p className={`${descriptionClassName ?? "text-sm"} text-muted-foreground break-words`}>{description}</p>}
-                    {note && <p className="text-sm text-warning break-words">{note}</p>}
+                    {note && <p className="text-sm text-warning-text break-words">{note}</p>}
                 </div>
                 <div className="col-start-2 row-span-2 row-start-1 self-center">{children}</div>
             </div>
@@ -585,7 +585,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -607,7 +607,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -811,7 +811,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>

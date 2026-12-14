@@ -59,6 +59,17 @@
             }
         }
 
+        .dark .startup-loading {
+            background: #252525;
+            color: #f5f5f5;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .startup-loading::before {
+                animation: none;
+            }
+        }
+
         @keyframes startup-spin {
             to { transform: rotate(360deg); }
         }

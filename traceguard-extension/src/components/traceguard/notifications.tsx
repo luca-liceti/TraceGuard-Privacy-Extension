@@ -43,9 +43,20 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { useNotifications } from "@/lib/useStorage"
 import { NotificationEvent } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 
@@ -66,9 +77,9 @@ function formatTimeAgo(timestamp: number): string {
 function getSeverityIcon(severity: NotificationEvent['severity']) {
     switch (severity) {
         case 'critical':
-            return <AlertTriangle className="h-4 w-4 text-destructive" />
+            return <AlertTriangle className="h-4 w-4 text-destructive-text" />
         case 'warning':
-            return <AlertCircle className="h-4 w-4 text-warning" />
+            return <AlertCircle className="h-4 w-4 text-warning-text" />
         case 'info':
         default:
             return <Info className="h-4 w-4 text-primary" />
@@ -105,6 +116,7 @@ function localizeNotification(n: NotificationEvent, t: any): { title: string; me
 
 export function NotificationDropdown() {
     const { t } = useTranslation();
+    const [confirmClearOpen, setConfirmClearOpen] = useState(false);
     const navigate = useNavigate()
     const {
         notifications,
@@ -130,8 +142,14 @@ export function NotificationDropdown() {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="relative p-2">
-                    <Bell className="h-4 w-4" />
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="relative p-2"
+                    aria-label={t("Notifications")}
+                    title={t("Notifications")}
+                >
+                    <Bell className="h-4 w-4" aria-hidden="true" />
                     {unreadCount > 0 && (
                         <Badge
                             className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-destructive text-destructive-foreground border-0"
@@ -168,6 +186,15 @@ export function NotificationDropdown() {
                                     !notification.read && "bg-accent/50"
                                 )}
                                 onClick={() => handleNotificationClick(notification)}
+                                aria-label={`${localizeNotification(notification, t).title}. ${t("Press Delete to remove")}`}
+                                aria-keyshortcuts="Delete"
+                                onKeyDown={(e) => {
+                                    if (e.key === "Delete" || e.key === "Backspace") {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        removeNotification(notification.id)
+                                    }
+                                }}
                             >
                                 <div className="flex-shrink-0 mt-0.5">
                                     {getSeverityIcon(notification.severity)}
@@ -194,20 +221,12 @@ export function NotificationDropdown() {
                                         {formatTimeAgo(notification.timestamp)}
                                     </p>
                                 </div>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                                    onClick={(e) => {
-                                        e.preventDefault()
-                                        e.stopPropagation()
-                                        removeNotification(notification.id)
-                                    }}
-                                    onPointerDown={(e) => e.stopPropagation()}
-                                    onPointerUp={(e) => e.stopPropagation()}
+                                <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 flex-shrink-0"
                                 >
                                     <X className="h-3.5 w-3.5" />
-                                </Button>
+                                </span>
                             </DropdownMenuItem>
                         ))}
                     </ScrollArea>
@@ -224,16 +243,36 @@ export function NotificationDropdown() {
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            className="justify-center text-destructive cursor-pointer"
+                            className="justify-center text-destructive-text cursor-pointer"
                             onClick={(e) => {
                                 e.preventDefault()
-                                clearAll()
+                                setConfirmClearOpen(true)
                             }}
                         >
                             {t("Clear all notifications")}</DropdownMenuItem>
                     </>
                 )}
             </DropdownMenuContent>
+
+            <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t("Clear all notifications?")}</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {t("This removes every notification from this device. It cannot be undone.")}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                        <AlertDialogAction
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            onClick={() => clearAll()}
+                        >
+                            {t("Clear all notifications")}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </DropdownMenu>
     )
 }

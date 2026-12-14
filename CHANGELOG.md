@@ -2,6 +2,24 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.1.0
+
+**What's new**
+
+- The setup screen now says what TraceGuard scores, that it records the field type and never the value, and when the vault locks.
+- Icon buttons have screen-reader names, including the notification bell, lock, search, time range, theme, and dialog close.
+- Table expansion has a named button with `aria-expanded` and `aria-controls`, and the safety bar reports its detector, bounds, value, and text.
+- The settings and notification panels, five routes, and setup and unlock forms have an automated axe check in CI.
+
+**What was fixed**
+
+- Delete log and Clear all notifications ask for confirmation before removing data.
+- The per-notification remove control works with the keyboard, has a name, and is no longer a button inside a menu item.
+- Setup and unlock errors are announced with `role="alert"`, and the fields point at the error text.
+- The saved theme is applied before React mounts, and the loading spinner stops when reduced motion is requested.
+- Metadata labels moved from 10px to 11px, and the success, warning, alert, and destructive text colors now meet 4.5:1 contrast on the page and card backgrounds.
+- The lifetime Trackers Detected and Fingerprinting Attempts cards were removed.
+
 ## v2.0.2
 
 **What was fixed**

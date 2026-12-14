@@ -1,6 +1,6 @@
 # TraceGuard Privacy Policy
 
-Effective date: November 17, 2026
+Effective date: December 14, 2026
 
 TraceGuard is a **local-first privacy journal**. It analyzes the pages you visit on your own
 device to help you understand and change your browsing habits, and stores that analysis locally
@@ -35,8 +35,8 @@ history.
 ## What TraceGuard does NOT do
 
 - It never stores or transmits the contents of form fields, passwords, or other entered data.
-  To know that a field was filled in, TraceGuard only checks whether it is non-empty; the entered
-  value itself is never logged or sent anywhere.
+  TraceGuard records that typing started when the first input event fires. It does not read or
+  store the value or its length, and the entered data is never logged or sent anywhere.
 - It never stores cookie values or full request URLs. Cookie values that are transiently exposed
   by `document.cookie` are discarded immediately and never used, stored, or transmitted.
 - It does not use analytics, telemetry, advertising SDKs, or any form of cross-site tracking.

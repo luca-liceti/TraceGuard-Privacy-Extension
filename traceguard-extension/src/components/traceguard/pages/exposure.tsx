@@ -161,7 +161,7 @@ function AllowControl({
             // the light one. Hovering an allowed site turns the label red, the
             // same cue the settings list uses for a control that removes.
             className={cn(
-                "h-6 min-w-0 px-2 text-[10px] font-medium shadow-none",
+                "h-6 min-w-0 px-2 text-[11px] font-medium shadow-none",
                 allowed
                     ? "text-foreground data-[state=on]:hover:text-destructive"
                     : "text-muted-foreground"
@@ -242,8 +242,8 @@ function SiteRow({
                                 key={reason}
                                 variant="outline"
                                 className={cn(
-                                    "text-[10px] font-medium shadow-none",
-                                    "border-warning/30 bg-warning/10 text-warning"
+                                    "text-[11px] font-medium shadow-none",
+                                    "border-warning/30 bg-warning/10 text-warning-text"
                                 )}
                             >
                                 {reasonLabel(reason)}
@@ -376,7 +376,7 @@ function WatcherRow({ watcher, totalSites }: { watcher: Watcher; totalSites: num
                             })}
                         </span>
                         {watcher.categories.map(category => (
-                            <Badge key={category} variant="outline" className="text-[10px] shadow-none">
+                            <Badge key={category} variant="outline" className="text-[11px] shadow-none">
                                 {t(categoryLabelKey(category))}
                             </Badge>
                         ))}
@@ -398,7 +398,7 @@ function WatcherRow({ watcher, totalSites }: { watcher: Watcher; totalSites: num
             </button>
             {expanded && (
                 <div className="mt-2 space-y-1">
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("Sites it was seen on")}
                     </p>
                     <div className="flex flex-wrap gap-1">
@@ -409,7 +409,7 @@ function WatcherRow({ watcher, totalSites }: { watcher: Watcher; totalSites: num
                                 title={t("View details")}
                                 aria-label={`${t("View details")}: ${domain}`}
                                 onClick={() => openSiteDetails(domain)}
-                                className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                className="rounded border border-border/60 px-1.5 py-0.5 text-[11px] text-muted-foreground cursor-pointer transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
                                 {domain}
                             </button>
@@ -447,7 +447,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 p-4 pt-0 md:grid-cols-3">
                 <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("Personal information you entered")}
                     </p>
                     <p className="mt-1 text-2xl font-bold tabular-nums">{digest.handovers}</p>
@@ -460,7 +460,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                     {digest.fields.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1">
                             {digest.fields.map((fieldType) => (
-                                <Badge key={fieldType} variant="outline" className="text-[10px] shadow-none">
+                                <Badge key={fieldType} variant="outline" className="text-[11px] shadow-none">
                                     {t(fieldType)}
                                 </Badge>
                             ))}
@@ -469,7 +469,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                 </div>
 
                 <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("Sites below {{threshold}}", { threshold })}
                     </p>
                     <p className="mt-1 text-2xl font-bold tabular-nums">{digest.lowScoreSites}</p>
@@ -500,7 +500,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                 </div>
 
                 <div>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                         {t("Tracker companies seen")}
                     </p>
                     <p className="mt-1 text-2xl font-bold tabular-nums">{digest.trackerOrganizations.length}</p>
@@ -511,7 +511,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                     ) : (
                         <div className="mt-2 flex flex-wrap gap-1">
                             {digest.trackerOrganizations.map((organization) => (
-                                <Badge key={organization} variant="outline" className="text-[10px] shadow-none">
+                                <Badge key={organization} variant="outline" className="text-[11px] shadow-none">
                                     {organization}
                                 </Badge>
                             ))}

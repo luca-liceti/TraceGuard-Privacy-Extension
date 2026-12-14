@@ -30,6 +30,9 @@ import { useTranslation } from "react-i18next";
 
 type AuthState = "loading" | "setup" | "locked" | "unlocked"
 
+const SETUP_ERROR_ID = "setup-error"
+const UNLOCK_ERROR_ID = "unlock-error"
+
 interface AuthContextType {
   authState: AuthState
   unlock: (password: string) => Promise<boolean>
@@ -328,6 +331,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
               setup(password, userName.trim())
             }}>
+              <ul className="mb-5 grid gap-1 text-xs text-muted-foreground">
+                <li>{t("TraceGuard scores privacy signals for each site.")}</li>
+                <li>{t("It records the type of a form field, never the value you type.")}</li>
+                <li>{t("The vault locks when the browser closes or after your auto-lock timeout.")}</li>
+              </ul>
               <div className="grid gap-6">
                 <div className="grid gap-2">
                   <Label htmlFor="setup-name">{t("What should we call you?")}</Label>
@@ -338,6 +346,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
                     disabled={loading}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
                 </div>
@@ -349,6 +359,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
                   {password.length > 0 && (() => {
@@ -385,12 +397,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     disabled={loading}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
                 </div>
                 {error && (
-                  <div className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertCircle className="h-4 w-4" />
+                  <div id={SETUP_ERROR_ID} role="alert" className="flex items-center gap-2 text-sm text-destructive-text">
+                    <AlertCircle className="h-4 w-4" aria-hidden="true" />
                     <span>{error}</span>
                   </div>
                 )}
@@ -438,12 +452,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
                     autoFocus
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? UNLOCK_ERROR_ID : undefined}
                     required
                   />
                 </div>
                 {error && (
-                  <div className="flex items-center gap-2 text-sm text-destructive">
-                    <AlertCircle className="h-4 w-4" />
+                  <div id={UNLOCK_ERROR_ID} role="alert" className="flex items-center gap-2 text-sm text-destructive-text">
+                    <AlertCircle className="h-4 w-4" aria-hidden="true" />
                     <span>{error}</span>
                   </div>
                 )}

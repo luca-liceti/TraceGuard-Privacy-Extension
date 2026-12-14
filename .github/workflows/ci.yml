@@ -40,6 +40,10 @@ jobs:
       working-directory: ./traceguard-extension
       run: npm run test:coverage
 
+    - name: Accessibility check
+      working-directory: ./traceguard-extension
+      run: npx vitest run src/test/axe-routes.test.tsx
+
     - name: Typecheck
       working-directory: ./traceguard-extension
       run: npm run typecheck

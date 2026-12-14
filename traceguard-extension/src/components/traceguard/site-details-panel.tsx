@@ -392,7 +392,7 @@ export function SiteDetailsPanel({
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             <div className="font-medium text-xs text-foreground">{t.domain}</div>
-                                                                            <div className="text-[10px] text-muted-foreground">{t.organization || i18n.t("Unknown org")}</div>
+                                                                            <div className="text-[11px] text-muted-foreground">{t.organization || i18n.t("Unknown org")}</div>
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             {(() => { const b = getCategoryBadge(t.category); return <Badge variant={b.variant} className={`text-xs capitalize ${b.extra}`}>{t.category}</Badge> })()}
@@ -526,7 +526,7 @@ export function SiteDetailsPanel({
                                                                                     </Tooltip>
                                                                                 </TooltipProvider>
                                                                             </div>
-                                                                            <div className="text-[10px] text-muted-foreground">{c.domain}{c.organization ? ` · ${c.organization}` : ""}</div>
+                                                                            <div className="text-[11px] text-muted-foreground">{c.domain}{c.organization ? ` · ${c.organization}` : ""}</div>
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             {(() => { const b = getCategoryBadge(c.category); return <Badge variant={b.variant} className={`text-xs capitalize ${b.extra}`}>{c.category}</Badge> })()}
@@ -650,7 +650,7 @@ export function SiteDetailsPanel({
                                                                         <TableCell className="w-8 pl-4 pr-2">{rowIcon}</TableCell>
                                                                         <TableCell>
                                                                             <div className="font-medium text-xs text-foreground">{r.domain}</div>
-                                                                            <div className="text-[10px] text-muted-foreground">{r.organization || t("Unknown org")}</div>
+                                                                            <div className="text-[11px] text-muted-foreground">{r.organization || t("Unknown org")}</div>
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             <Badge variant="outline" className={`text-xs capitalize ${typeBadgeExtra}`}>
@@ -801,7 +801,7 @@ export function SiteDetailsPanel({
                                                                     <TableCell className="w-8 pl-4 pr-2">{riskIcon}</TableCell>
                                                                     <TableCell>
                                                                         <div className="font-medium text-xs text-foreground capitalize">{f.technique}</div>
-                                                                        <div className="text-[10px] text-muted-foreground">{f.scriptDomain || t("Unknown domain")}</div>
+                                                                        <div className="text-[11px] text-muted-foreground">{f.scriptDomain || t("Unknown domain")}</div>
                                                                     </TableCell>
                                                                     <TableCell>
                                                                         <Badge variant={riskCfg.variant} className={`text-xs capitalize ${riskCfg.extra}`}>{f.risk}</Badge>

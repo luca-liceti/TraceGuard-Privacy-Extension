@@ -91,6 +91,8 @@
 
 ## Plans
 
+- A new roadmap item needs a named behaviour, a gate, and a kill criterion before it is added. Work
+  that cannot name all three is not a roadmap item.
 - The task list for current work is `PLAN.md` at the repository root. Read it before starting work, and update the task's line in the same commit as the work. A plan that lives only in the chat is lost when the conversation is shortened, so write it down before starting the first task.
 
 ## Keeping these rules current

@@ -2,7 +2,7 @@
 // interpolated count, so the test needs the same instance the browser gets.
 import '@/lib/i18n';
 import { exportKey, generateAesKey } from '@/lib/crypto';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AuthProvider } from './auth-provider';
 
@@ -47,6 +47,80 @@ describe('AuthProvider auto-lock', () => {
 
         expect(screen.queryByRole('button', { name: 'Open dashboard' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Unlock Vault' })).toBeTruthy();
+    });
+
+    it('explains what it scores, what it never sees, and when it locks during setup', async () => {
+        await chrome.storage.local.clear();
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        expect(await screen.findByText('TraceGuard scores privacy signals for each site.')).toBeTruthy();
+        expect(screen.getByText('It records the type of a form field, never the value you type.')).toBeTruthy();
+        expect(screen.getByText('The vault locks when the browser closes or after your auto-lock timeout.')).toBeTruthy();
+    });
+
+    it('announces setup errors and links them to the fields', async () => {
+        await chrome.storage.local.clear();
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        fireEvent.change(await screen.findByLabelText('Master Password'), { target: { value: 'StrongPass1!' } });
+        fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'StrongPass1!' } });
+        const submit = screen.getByRole('button', { name: 'Create Vault' });
+        fireEvent.submit(submit.closest('form')!);
+
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toContain('Name is required');
+        const name = screen.getByLabelText('What should we call you?');
+        expect(name.getAttribute('aria-invalid')).toBe('true');
+        expect(name.getAttribute('aria-describedby')).toBe(alert.id);
+    });
+
+    it('announces a password mismatch on the setup fields', async () => {
+        await chrome.storage.local.clear();
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        fireEvent.change(await screen.findByLabelText('What should we call you?'), { target: { value: 'Luca' } });
+        fireEvent.change(screen.getByLabelText('Master Password'), { target: { value: 'StrongPass1!' } });
+        fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'Different1!' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create Vault' }));
+
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toContain('Passwords do not match');
+        expect(screen.getByLabelText('Master Password').getAttribute('aria-invalid')).toBe('true');
+        expect(screen.getByLabelText('Master Password').getAttribute('aria-describedby')).toBe(alert.id);
+    });
+
+    it('announces an incorrect unlock password and marks the field invalid', async () => {
+        await chrome.storage.session.remove('cryptoKeyHex');
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        const field = await screen.findByLabelText('Master Password');
+        fireEvent.change(field, { target: { value: 'wrong-password' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Unlock Vault' }));
+
+        const alert = await screen.findByRole('alert', {}, { timeout: 3000 });
+        expect(alert.textContent).toContain('Incorrect Master Password');
+        expect(field.getAttribute('aria-invalid')).toBe('true');
+        expect(field.getAttribute('aria-describedby')).toBe(alert.id);
     });
 
     it('states the lock cost while the user creates the vault', async () => {

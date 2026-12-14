@@ -59,13 +59,12 @@ context for the newly active tab. This is the permission behind Chrome's "Read y
 warning, so the form text should say plainly that the tab URL is read. The broad website host permission already includes localhost, so Local AI summaries request no additional permission.
 
 When Local Policy Reports is enabled, viewing an unrated site in the popup or side panel starts a
-report automatically if there is no saved report and a capable local Ollama model is loaded. The extension worker fetches up to four candidate policy pages without cookies or site
+report automatically if there is no saved report and a capable local Ollama model is loaded. The
+extension worker fetches up to four public HTTPS candidate policy pages without cookies or site
 credentials, then extracts static HTML without running page scripts. This uses the existing broad
 host permission and does not need a new permission; each policy host receives an ordinary request
 and can observe network metadata, including the user's IP address. If no fetched page has readable
-text, one inactive tab may open as a fallback so the browser can render JavaScript-built text. That
-fallback uses the browser's normal session and may send applicable cookies; it may briefly appear in
-the tab strip or history, and is closed after reading. Policy text and its page address go only to the
+text, no report is created and no tab is opened. Policy text and its page address go only to the
 user's Ollama server on this device.
 
 ## `notifications`
@@ -136,16 +135,16 @@ traffic entirely, and no requests, cookies, or headers are recorded while paused
 
 **Why it is needed:** The content script is declared for `*://*/*` because the extension scores
 whatever site the user opens, the observational `webRequest` listener needs the same scope to see
-third-party requests, and the service worker needs host access to fetch policy candidates.The manifest's `connect-src http: https:` allows the worker to contact policy hosts whose domains are
-not known in advance; it allows network connections, not remote scripts. The same broad host access
-also supports Ollama on localhost and Live Rating Lookup; the scheduled public-feed refreshes use
-fixed publisher hosts. Site analysis does not send
+third-party requests, and the service worker needs host access to fetch policy candidates. The
+manifest's `connect-src` allows HTTPS for policy hosts whose domains are not known in advance and
+HTTP only for `localhost:11434`, the Ollama server. It allows network connections, not remote
+scripts. The same broad host access also supports Live Rating Lookup; the scheduled public-feed
+refreshes use fixed publisher hosts. Site analysis does not send
 ordinary browsing-analysis data to an external server, but optional network features are separate:
 Live Rating Lookup can send a domain to ToS;DR, and policy-page requests reach the policy hosts.
 When the user enables Local Policy Reports, policy-page requests are made automatically for eligible
-unrated sites viewed in the popup or side panel when no saved report exists and a capable model is loaded. The static fetch omits cookies, but
-each policy host receives an ordinary request and can observe network metadata, including the user's
-IP address. A rendered-tab fallback may send applicable cookies through the browser's normal session
-and may appear in browser history. Local AI sends selected
-detector findings or policy text only to the user's own localhost Ollama server, as described in
-`PRIVACY.md`.
+unrated sites viewed in the popup or side panel when no saved report exists and a capable model is
+loaded. The static fetch omits cookies, but each policy host receives an ordinary request and can
+observe network metadata, including the user's IP address. No tab is opened for a policy page. Local
+AI sends selected detector findings or policy text only to the user's own localhost Ollama server,
+as described in `PRIVACY.md`.
