@@ -26,10 +26,13 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 756 tests with 6 skipped. `npx playwright test` passes
+`npm run test:run` passes 763 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T104: 87 DONE, 14 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T104: 89 DONE, 12 PARTIAL, 0 OPEN, 3 N/A.
+
+Runtime screenshots (draft release, not published):
+https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-0ab7731006f45eff2398
 
 ## Where the version stands
 
@@ -73,18 +76,20 @@ These block every user-visible improvement.
   footer warning, and the browser-start reminder.
 - `[PARTIAL]` **T7. Tag and release.** Tag `main` and push the tag. Done when the
   Release workflow is green and the store upload step runs or is skipped for a
-  known reason. **PARTIAL:** `v2.0.1` shipped this way; 2.0.2 has no tag.
-  Outstanding: tag `main` and push the tag after the user approves the release.
+  known reason. **PARTIAL:** `v2.0.1` shipped this way; 2.1.0 has no tag.
+  User action: approve the release; then tag `main` at the current version and
+  push the tag. No code change remains.
 - `[PARTIAL]` **T8. Verify the release.** Install from the store, not from `dist`, and
   open the popup on a normal page. Done when the store version matches the tag
   and the popup shows a score. **PARTIAL:** the store build is not verified.
-  Outstanding: install the store version and confirm the popup shows a score on
-  a normal page.
+  User action: install the published store build in a normal Chrome profile,
+  open the popup on a normal page, and confirm the score appears.
 - `[PARTIAL]` **T9. Fix the release process.** Every merged fix that ships gets its own
   tag within one week. Done when `CHANGELOG.md` and `git tag` have the same
-  newest version. **PARTIAL:** `CHANGELOG.md` says 2.0.2 and the newest tag says
+  newest version. **PARTIAL:** `CHANGELOG.md` says 2.1.0 and the newest tag says
   v2.0.1; the rule is written in `.agents/AGENTS.md`, but the drift remains
-  until 2.1.0 is tagged. Outstanding: tag and push the release.
+  until 2.1.0 is tagged. User action: approve and push the 2.1.0 tag; the drift
+  closes when the tag matches `CHANGELOG.md`.
 
 ## P1: v2.0, the trust release
 
@@ -247,13 +252,18 @@ the product feel finished.
   `factsKey` and `generatedAt`, and the summary card has **Refresh summary**.
 - `[PARTIAL]` **T38. Fix `isPolicyCapableModel`.** Stop hard-coding three tags.
   Accept a capability declaration, or warn without blocking. **PARTIAL:** the tag
-  set is a warning hint only. A 0.8B model can run a report and shows that it may
-  be less reliable; `site-details.test.tsx` asserts the `START_POLICY_REPORT`
-  call. The Help copy no longer says the small model cannot run one. A Chromium
-  check at 360px and 1280px in light and dark with qwen3.5:0.8b shows the
-  warning and Open model settings fit, with no cut-off. The report render still
-  needs a completed local report: the check page's HTTP policy link was refused
-  by the HTTPS-only capture rule, so that render was not seen.
+  set is a warning hint only. A 0.8B model can start a report and shows that it
+  may be less reliable; `site-details.test.tsx` asserts the
+  `START_POLICY_REPORT` call. The Help copy no longer says the small model
+  cannot run one. A Chromium check at 360px and 1280px in light and dark with
+  qwen3.5:0.8b shows the warning and Open model settings fit, with no cut-off.
+  A real qwen3.5:0.8b run read a 500+ character HTTPS policy and called the
+  model, but the support check discarded the estimate ("did not find a sentence
+  that supports any case"), so no completed report rendered. qwen3.5:9b could
+  not be loaded on this 14GB machine. User action: select a model that passes
+  the support check on a machine with enough memory, then open the completed
+  report at 360px and 1280px in light and dark. The images from the 0.8B attempt
+  are in `/tmp/tg-shots2/t38-report-*.png` on this machine.
 - `[x]` **T39. Label capped counts.** Say "up to the last 100 entries" for
   the personal-info count, or build it from `crossSiteExposure`. **DONE:**
   Your Footprint says "Up to the last 100 entries." beside the count, and
@@ -261,10 +271,16 @@ the product feel finished.
   light and dark shows the line fits under the count with no cut-off.
 - `[PARTIAL]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail
   behind a Help link. **PARTIAL:** the origin failure now shows a short line and
-  puts the setup detail behind Help. The other `PolicyReportError` text is still
-  English; locale entries wait for release preparation under `.agents/AGENTS.md`.
-  The visual check is not done: open the side panel error at 360px and 1280px in
-  light and dark and confirm the Help disclosure and Try again both fit.
+  puts the setup detail behind Help; `site-details.test.tsx` covers the copy.
+  The other `PolicyReportError` text is still English; locale entries wait for
+  release preparation under `.agents/AGENTS.md`. A runtime attempt could not
+  force a real origin 403: the report's model calls run in the extension worker,
+  and neither a Playwright route nor a patched `fetch` intercepted them; the
+  panel showed the support-check error instead. User action: restart Ollama with
+  an `OLLAMA_ORIGINS` value that does not include the extension origin (or unset
+  it), then open the side panel report at 360px and 1280px in light and dark and
+  confirm Help and Try again fit. The images of the other 403 state are in
+  `/tmp/tg-shots2/t40-origin-*.png`; they are not the origin copy.
 - `[x]` **T41. Run the quality test.** 30 summaries, at most 3 discarded,
   at most 3 that add nothing new, all under 60 words. **DONE:** the same 30
   cases (15 site, 15 Overview) ran on qwen3.5:0.8b with the shipped prompt and
@@ -287,9 +303,9 @@ the product feel finished.
   (30 samples, 80% usable, 50% agreement, 50% recall, at most 20% A/B on D/E).
   A smoke run returns `incomplete`. It measures the selection step only: the
   second, support-check call is not run, so the numbers compare models and
-  prompts rather than the confirmed report. The exact remaining check: run it
-  on a committed ToS;DR-graded corpus of at least 30 policy texts and record the
-  result; Gate B stays open until that exists.
+  prompts rather than the confirmed report. User action: supply or approve a committed ToS;DR-graded corpus of at least
+  30 policy texts; then the harness can run and record the result. Gate B stays
+  open until that exists.
 - `[x]` **T43. Re-key the cache.** Use policy URL, normalized content hash,
   model, and prompt version. **DONE:** the store keeps reports under
   `policyUrl|contentHash|model|promptVersion` and domains in a separate index.
@@ -451,12 +467,21 @@ the product feel finished.
   `progressbar` with the detector name, 0 to 100 bounds, a current value, and
   `aria-valuetext` (`42 out of 100` or `No data`). `rankings.test.tsx` covers
   both states.
-- `[PARTIAL]` **T74. Fix the loader.** **PARTIAL:** one helper,
-  `applyInitialTheme`, runs in all three entries before React mounts, the HTML
-  has a dark startup background, and `prefers-reduced-motion` stops the spinner.
-  The extension CSP blocks an inline HTML script, so this is the CSP-safe
-  pre-mount form. `theme-boot.test.ts` pins the order and CSS. Outstanding: user
-  first-paint check in light and dark at 360px and 1280px.
+- `[x]` **T74. Fix the loader.** **DONE:** `public/theme-boot.js` is a classic
+  external script in all three entry HTML files, so the saved theme is on
+  `<html>` before the first paint; the CSP blocks inline scripts, and a
+  same-origin external script is allowed. `applyInitialTheme` mirrors the saved
+  theme to localStorage for the next boot, and `prefers-reduced-motion` stops
+  the spinner. `theme-boot.test.ts` pins the script order and CSS;
+  `apply-initial-theme.test.ts` covers the mirror. A Chromium first-paint check
+  at 360px and 1280px in light and dark, with the saved theme set against the
+  opposite OS preference, holds the startup screen by blocking the app bundle:
+  the dark page reads class `dark`, `#252525` and "Loading TraceGuard"; the light
+  page reads white and the same loading text. The first animation frame of the
+  unblocked page has the same class and background. The light and dark images
+  differ by md5. Images: `t74c-first-{360,1280}-{light,dark}.png` in the draft
+  screenshot release linked above and `/tmp/tg-shots2` on this machine; not
+  committed.
 - `[x]` **T75. Add an accessibility check to CI.** **DONE:**
   `src/test/axe-routes.test.tsx` runs axe over five routes (overview, exposure,
   rankings, Help, privacy policy) and scans the open notifications and settings
@@ -513,8 +538,9 @@ the product feel finished.
 - `[PARTIAL]` **T87. Re-measure the ledger.** Export a fresh record, run
   `buildExposureReport`, and write the holder count and any new finding in
   `ROADMAP.md`. **PARTIAL:** `buildExposureReport` and the holder count are
-  ready, but the row needs a fresh user export. Outstanding: export a current
-  record, run `buildExposureReport`, and write the holder count in `ROADMAP.md`.
+  ready, but the row needs a fresh user export. User action: export a current
+  record from the dashboard and send the file; then `buildExposureReport` can
+  run and the holder count can be written in `ROADMAP.md`.
 - `[x]` **T88. Freeze feature work.** **DONE:** `ROADMAP.md` carries the freeze
   note: no new detector, page, language, or model until v2.0.0 is tagged.
 
@@ -547,21 +573,28 @@ the product feel finished.
   and the worker's stored score. The run passed; opening the popup in a
   foreground tab made it fail on the domain, then it passed again after the fix
   was restored.
-- `[PARTIAL]` **T92. Locked-state test.** After a browser restart, the lock is
-  visible without opening the extension. **PARTIAL:** the locked toolbar exists
-  since v2.0.1. A Playwright restart could not check it: the harness does not
-  fire `runtime.onStartup`, so the title stayed at the manifest default even on
-  a fresh launch. Outstanding: restart real Chrome and confirm the shield is
-  visible without opening the extension.
+- `[x]` **T92. Locked-state test.** After a browser restart, the lock is
+  visible without opening the extension. **DONE:** `background/index.ts` sets
+  the toolbar lock cue on every worker boot, not only in `onStartup`, because a
+  Playwright relaunch of a persistent profile does not fire
+  `runtime.onStartup`; `background-load.test.ts` covers the boot path. A real
+  close and relaunch of one persistent profile, then `chrome.action.getTitle`,
+  returns `TraceGuard is locked` with the vault present (`cryptoSalt`) and no
+  session key. The locked dashboard was captured after that relaunch at 360px
+  and 1280px in light and dark with the theme set before each page; every dark
+  image differs from its light image by md5. Images:
+  `t92b-lock-{360,1280}-{light,dark}.png` and `t92-restart-{360,1280}.png` in
+  the draft screenshot release linked above and `/tmp/tg-shots2` on this
+  machine; not committed.
 - `[x]` **T93. Warning test.** A hostile page cannot hide the PII card. **DONE:**
   T26 to T29 tests cover hiding by inline and stylesheet CSS, a hidden document
   root, moving the host, deleting it, and a later page modal. The revert run
   failed 8 tests before the fix was restored.
 - `[PARTIAL]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
   the P1 targets. **PARTIAL:** T41 is done: 1 discard in 30 runs, every accepted
-  audit under 60 words, and 0 accepted audits that added no fact number. T42
-  still needs the ToS;DR-graded corpus, so the policy agreement number does not
-  exist yet.
+  audit under 60 words, and 0 accepted audits that added no fact number. User
+  action: provide the T42 ToS;DR-graded corpus so the policy agreement number
+  can be measured; no other work remains.
 - `[x]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
   production audit all pass. **DONE:** CI run 49213582404 passed on
   `p1/t22-buffer-cap`: security audit, lint, unit tests, axe, Playwright
@@ -570,13 +603,14 @@ the product feel finished.
 - `[PARTIAL]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
   build. **PARTIAL:** the `v2.0.0` tag exists, but the store never received it.
   The live store version is 1.14.3, and the v2.0.1 release notes say v2.0.0 was
-  merged but never published. Outstanding: publish a store build whose version
-  matches its tag.
+  merged but never published. User action: upload a store build whose version
+  matches its tag in the Chrome Web Store dashboard and submit it for review.
 - `[PARTIAL]` **T97. Review the store listing.** New screenshots, updated description,
   and privacy answers that match `PRIVACY.md`. **PARTIAL:** the tracked copy
   matches the code, but the public listing still shows the 1.14.3 copy: a
-  different short description and no newer screenshots. Outstanding: update the
-  screenshots, description, and privacy answers in the dashboard.
+  different short description and no newer screenshots. User action: update the
+  screenshots, description, and privacy answers in the Chrome Web Store
+  dashboard from the tracked copy.
 
 ## P4: completion and maintenance
 
@@ -587,7 +621,8 @@ Project completion is not "no more ideas". It is this state:
   request, and Gate B is closed for the shipped provisional report that never
   changes a score. **PARTIAL:** the A1 re-measure still needs a fresh export
   from the user (T87), and Gate B stays open until the T42 calibration corpus
-  exists.
+  exists. User action: send a fresh dashboard export for the A1 re-measure and
+  provide the T42 corpus for Gate B. Both are external inputs; no code remains.
 - `[x]` **T99. The roadmap has no unbuilt promise without a date.** **DONE:** the
   undated promotion and sharing items are cut; remaining work has a status or a
   named decision point.
@@ -596,8 +631,8 @@ Project completion is not "no more ideas". It is this state:
   policy fetch, no tab fallback, and the typing record. The public store listing
   is the old 1.14.3 copy: its short description is "Real-time privacy scoring
   and protection." against the tracked "Scores every site on trackers, cookies
-  and policy...". Outstanding: update the listing in the dashboard, then
-  compare again.
+  and policy...". User action: update the listing in the Chrome Web Store
+  dashboard, then re-run the comparison.
 - `[x]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
   test, one accessibility run. **DONE:** all four run on every push to `main`
   or `dev` and every pull request. CI run 49213582404 passed every step on this

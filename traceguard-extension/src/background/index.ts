@@ -2163,4 +2163,11 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     evictTabBadge(tabId);
 });
 
+// Chrome can wake the worker without an install or browser-start event, so the
+// toolbar cue must not depend on those listeners. On every boot, mark the lock
+// state from the session key. This is also what a real browser restart shows:
+// the session key is gone, so the toolbar reads locked before any tab does.
+void getCryptoKey()
+    .then((key) => setToolbarLocked(!key))
+    .catch((error) => captureError('badge', error, 'toolbar_lock_boot_failed'));
 

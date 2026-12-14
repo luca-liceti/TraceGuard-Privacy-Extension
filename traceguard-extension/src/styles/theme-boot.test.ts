@@ -21,6 +21,16 @@ describe('pre-paint theme and reduced motion', () => {
             expect(source).toContain(`applyInitialTheme('${entry}')`);
         });
 
+        it(`${entry} loads the pre-paint theme script before the bundle`, () => {
+            const html = read(`src/${entry}/index.html`);
+            const boot = html.indexOf('<script src="/theme-boot.js"></script>');
+            const bundle = html.indexOf('type="module"');
+
+            expect(boot).toBeGreaterThanOrEqual(0);
+            expect(bundle).toBeGreaterThan(boot);
+            expect(read('public/theme-boot.js')).toContain("localStorage.getItem('theme')");
+        });
+
         it(`${entry} disables the startup spinner for reduced motion`, () => {
             const html = read(`src/${entry}/index.html`);
 
