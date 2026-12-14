@@ -8,8 +8,8 @@ there is lost.
 `ROADMAP.md` says what the product builds next. This file says what is being
 worked on now, in order, and what is already done.
 
-Last updated: December 14, 2026, at commit `72ea6c2` on branch
-`fix/lock-screen-polish`.
+Last updated: December 14, 2026. The checks below ran at commit `72ea6c2` on
+branch `fix/lock-screen-polish`.
 
 The P0 list and most of P1 to P4 were lost from this file when the conversation
 was shortened. They are restored here from the user's copy, with the status of
@@ -35,9 +35,6 @@ Checks at the commit above: `npm audit --omit=dev --audit-level=high` exits 0,
   `v2.0.1`. The top `CHANGELOG.md` section is v2.0.2.
 - So v2.0.2 is written, tested, and committed, but it is not tagged and not on
   the store. This is the same drift T9 exists to stop.
-- The branch has three untracked files that are not part of this plan:
-  `screenshot-digest-section.png`, `traceguard-extension/src/components/traceguard/empty-state.tsx`,
-  and `traceguard-extension/src/components/traceguard/page-header.tsx`.
 
 ## P0: ship the current build
 
@@ -45,8 +42,9 @@ These block every user-visible improvement.
 
 ### T1 to T9
 
-- `[x]` **T1. Fix the release audit.** Get `react-router-dom` to 7.18.5 or later
-  and `dompurify` to 3.5.0 or later. Done when
+- `[x]` **T1. Fix the release audit.** Run `npm audit fix` in
+  `traceguard-extension/`. Get `react-router-dom` to 7.18.5 or later and
+  `dompurify` to 3.5.0 or later. Done when
   `npm audit --omit=dev --audit-level=high` exits 0.
   **DONE:** router is 7.18.7, `dompurify` is absent from the manifest and the lock
   file, and the audit exits 0 with "found 0 vulnerabilities".
@@ -61,11 +59,12 @@ These block every user-visible improvement.
   `72ea6c2`.
 - `[x]` **T4. Refresh bundled data.** Run `npm run data:refresh` and commit it
   alone as `chore: refresh bundled feeds`. **DONE:** the blocklist refresh landed
-  in `38ecbe3` and the ratings refresh in `f735fa9`, and both scheduled refresh
-  workflows now keep them current.
+  in `38ecbe3` and the ratings refresh in `f735fa9`. Both scheduled refresh
+  workflows also exist; whether they have kept the data current since is not
+  recorded here.
 - `[ ]` **T5. Check the live store version.** Open the Chrome Web Store
-  dashboard and compare it to `package.json`, which is 2.0.2. Done when you know
-  the live version number. **UNKNOWN:** not recorded in the repository. Only the
+  dashboard and compare it to `package.json`. The plan was written when that file
+  said 1.25.7; it says 2.0.2 today. Done when you know the live version number. **UNKNOWN:** not recorded in the repository. Only the
   store dashboard can answer it.
 - `[x]` **T6. Write the changelog entry.** One new top section in
   `CHANGELOG.md`, naming the user-facing effect of this build. **DONE:** the
@@ -101,7 +100,9 @@ the product feel finished.
   v1.25.9.**
 - `[x]` **T13. Add a loading state.** `useCurrentSite` says "loading", not "no
   website", and uses the slim `state.currentSite` for the first paint. Done when
-  a valid cached page never flashes "Navigate to a website". **DONE in v1.25.9.**
+  a valid cached page never flashes "Navigate to a website". **DONE:**
+  `site-sync.ts` returns `isLoading: true` while the loaded domain differs, and
+  `use-current-site.test.tsx` covers both states (shipped in v1.25.9).
 - `[x]` **T14. Guard stale data.** Return a site only when `site.domain === domain`,
   reset on a domain change, and show read errors. Done when switching tabs never
   shows the previous site's details. **DONE in v1.25.9.**
@@ -272,7 +273,8 @@ the product feel finished.
   install warning no longer asks to read browsing history, or you document why it
   must stay. **OPEN:** `tabs` is still in the manifest.
 - `[ ]` **T64. Narrow `connect-src`.** Keep arbitrary HTTPS for policy pages and
-  limit `http:`. **OPEN:** it allows `http://localhost:11434 http: https:`.
+  limit `http:` if the code allows it. **OPEN:** it allows
+  `http://localhost:11434 http: https:`.
 - `[ ]` **T65. Fix the typing claim.** Do not read `target.value.length`. Fire on
   the first input event, or reword the claim. **OPEN:** `pii-detector.ts` still
   reads it.
@@ -310,7 +312,8 @@ the product feel finished.
 ### Support and docs (T76 to T83)
 
 - `[ ]` **T76. Wire the diagnostics copy.** Add one icon-only copy button to
-  Settings > About. **OPEN, and it needs a decision first:** `.agents/AGENTS.md`
+  Settings > About. The translation string already exists. **OPEN, and it needs
+  a decision first:** `.agents/AGENTS.md`
   says About deliberately has no copy or clear control, because Diagnostics is
   one toggle. Settle the rule, then build it.
 - `[ ]` **T77. Add an issue template.** One bug form with the diagnostics report
@@ -369,8 +372,8 @@ the product feel finished.
   production audit all pass. **PARTIAL:** audit, typecheck, unit tests, and build
   pass; there is no E2E and no axe run.
 - `[ ]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
-  build. **OPEN for 2.0.2 and later:** the v2.0.0 tag exists, but the store has
-  not verified since.
+  build. **UNKNOWN:** the `v2.0.0` tag exists, but the store version cannot be
+  read from here. T5 and T8 answer it.
 - `[ ]` **T97. Review the store listing.** New screenshots, updated description,
   and privacy answers that match `PRIVACY.md`. **OPEN.**
 
@@ -410,9 +413,6 @@ unfinished one.
 
 ## Open conflicts to settle
 
-- **T9 is live.** The changelog is at 2.0.2 and the newest tag is v2.0.1. The
-  shortest fix is to tag the two committed lock-screen fixes, after T5 says what
-  the store holds.
 - **T21 is reversed.** The v2.0.2 lock-screen polish removed the
   **Open dashboard** button on purpose. Keep the task closed.
 - **T76 is blocked by a rule.** `.agents/AGENTS.md` forbids a copy control in
