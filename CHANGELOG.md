@@ -2,6 +2,20 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.4.3
+
+**What's fixed**
+
+- Your Footprint and Rankings & Stats are rebuilt from the shadcn dashboard blocks. Each page now has one metric row, one chart card, one progress list, and table cards. The donuts and the boxed legends are gone.
+- The site ledger shows the reasons and the data types as plain text, so the table reads as a table instead of a row of badges.
+- The weekly digest is a compact strip, and the review status is a progress list.
+
+## v2.4.2
+
+**What's fixed**
+
+- The dashboard and side panel pages use the theme's page colour again, including the account creation and unlock screens. In dark mode the page was a fixed grey, about the same grey as the card, so the card had no visible edge. The startup frame is near-black now, so the first frame matches. Light mode is unchanged.
+
 ## v2.4.1
 
 **What's fixed**
