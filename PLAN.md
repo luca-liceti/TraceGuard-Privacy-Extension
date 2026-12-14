@@ -26,7 +26,10 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 755 tests with 6 skipped.
+`npm run test:run` passes 756 tests with 6 skipped. `npx playwright test` passes
+2 tests: the popup smoke test and the 20-site cross-surface test.
+
+Status counts across T1 to T104: 85 DONE, 16 PARTIAL, 0 OPEN, 3 N/A.
 
 ## Where the version stands
 
@@ -70,14 +73,18 @@ These block every user-visible improvement.
   footer warning, and the browser-start reminder.
 - `[PARTIAL]` **T7. Tag and release.** Tag `main` and push the tag. Done when the
   Release workflow is green and the store upload step runs or is skipped for a
-  known reason. **OPEN for 2.0.2:** `v2.0.1` shipped this way; 2.0.2 has no tag.**PARTIAL:** the release is not tagged. Outstanding: tag `main` and push the tag after the user approves the release.
+  known reason. **PARTIAL:** `v2.0.1` shipped this way; 2.0.2 has no tag.
+  Outstanding: tag `main` and push the tag after the user approves the release.
 - `[PARTIAL]` **T8. Verify the release.** Install from the store, not from `dist`, and
   open the popup on a normal page. Done when the store version matches the tag
-  and the popup shows a score. **UNKNOWN:** not recorded.**PARTIAL:** the store build is not verified. Outstanding: install the store version and confirm the popup shows a score on a normal page.
+  and the popup shows a score. **PARTIAL:** the store build is not verified.
+  Outstanding: install the store version and confirm the popup shows a score on
+  a normal page.
 - `[PARTIAL]` **T9. Fix the release process.** Every merged fix that ships gets its own
   tag within one week. Done when `CHANGELOG.md` and `git tag` have the same
-  newest version. **OPEN:** `CHANGELOG.md` says 2.0.2 and the newest tag says
-  v2.0.1. This is the drift the rule forbids.**PARTIAL:** the rule is written in `.agents/AGENTS.md`, but the drift remains until 2.1.0 is tagged. Outstanding: tag and push the release.
+  newest version. **PARTIAL:** `CHANGELOG.md` says 2.0.2 and the newest tag says
+  v2.0.1; the rule is written in `.agents/AGENTS.md`, but the drift remains
+  until 2.1.0 is tagged. Outstanding: tag and push the release.
 
 ## P1: v2.0, the trust release
 
@@ -479,7 +486,10 @@ the product feel finished.
   `auth-provider.test.tsx` pins all three lines. A Chromium review at 360px and
   1280px in light and dark shows all three lines and the form without clipping.
 - `[x]` **T83. Audit every empty state.** Ledger empty, no site, restricted page,
-  locked vault, analysis failed. **OPEN.****DONE:** the ledger table says "No logs found."; the exposure page has named empty cards for handovers, trackers, and holder lists; the restricted-page and locked-vault states have their own copy. No silent empty state remains in the reviewed surfaces.
+  locked vault, analysis failed. **DONE:** the ledger table says "No logs
+  found."; the exposure page has named empty cards for handovers, trackers,
+  and holder lists; the restricted-page and locked-vault states have their own
+  copy. No silent empty state remains in the reviewed surfaces.
 
 ## P2: cut and decide (do during P1, before v2.0 is tagged)
 
@@ -492,10 +502,14 @@ the product feel finished.
   without a model.
 - `[x]` **T86. Cut or scope the lifetime counters.** Remove "Trackers Detected"
   and "Fingerprinting Attempts", or make them "last 30 days" with an action.
-  **OPEN:** `section-cards.tsx` still shows both.**DONE:** `section-cards.tsx` no longer shows the lifetime Trackers Detected or Fingerprinting Attempts counters. `section-cards.test.tsx` pins their removal and keeps the actionable Sites Holding Your Data card.
+  **DONE:** `section-cards.tsx` no longer shows the lifetime Trackers Detected
+  or Fingerprinting Attempts counters. `section-cards.test.tsx` pins their
+  removal and keeps the actionable Sites Holding Your Data card.
 - `[PARTIAL]` **T87. Re-measure the ledger.** Export a fresh record, run
   `buildExposureReport`, and write the holder count and any new finding in
-  `ROADMAP.md`. **OPEN.****PARTIAL:** `buildExposureReport` and the holder count are ready, but the row needs a fresh user export. Outstanding: export a current record, run `buildExposureReport`, and write the holder count in `ROADMAP.md`.
+  `ROADMAP.md`. **PARTIAL:** `buildExposureReport` and the holder count are
+  ready, but the row needs a fresh user export. Outstanding: export a current
+  record, run `buildExposureReport`, and write the holder count in `ROADMAP.md`.
 - `[x]` **T88. Freeze feature work.** **DONE:** `ROADMAP.md` carries the freeze
   note: no new detector, page, language, or model until v2.0.0 is tagged.
 
@@ -506,8 +520,20 @@ the product feel finished.
   Chromium with the built extension, and every open shows the domain and the
   worker's stored score. This is the popup document opened as a background tab,
   not a toolbar click, so the toolbar path remains a manual check.
-- `[PARTIAL]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
-  labels in popup, panel, and dashboard. **OPEN:** not recorded.**PARTIAL:** the shared score helpers are tested, but the 20-site cross-surface run needs a real browser. Outstanding: 20 sites show the same score, grade, and labels in popup, panel, and dashboard.
+- `[x]` **T90. Cross-surface test.** 20 sites show the same score, grade, and
+  labels in popup, panel, and dashboard. **DONE:** `e2e/cross-surface.spec.ts`
+  serves 20 real domains (google.com, youtube.com, x.com, amazon.com, and 16
+  more) over HTTPS with a certificate for all of them, maps every domain to
+  127.0.0.1, and checks each site in the popup, the side panel, and the
+  dashboard. Every surface must show the domain, the worker's score, and the
+  same safety label; the panel and dashboard must show the same policy grade,
+  and any console error or empty-state sentence fails the run. All 20 domains
+  passed. The test found a real rejection: the analysis schema capped ToS;DR
+  points at 100 and documents at 20, while the seed has 117 points
+  (capcut.com) and 23 documents (vons.com), so those sites were dropped whole.
+  The caps are now 250 and 50, and `page-analysis.test.ts` covers a seed-sized
+  payload. The check opens extension pages as documents; a toolbar click is
+  still a manual check.
 - `[x]` **T91. Add one Playwright smoke test.** Load the extension, open a page,
   open the popup, assert the domain and score. Repeat 20 times. **DONE:**
   `e2e/popup-smoke.spec.ts` loads `dist` in Chromium, visits a page served for

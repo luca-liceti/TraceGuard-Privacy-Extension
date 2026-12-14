@@ -61,8 +61,12 @@ const detectionDetailsSchema = z.object({
         source: z.string().max(50),
         score: boundedCount.optional(),
         serviceId: boundedCount.optional(),
-        points: z.array(z.object({ title: boundedText, classification: boundedText }).strict()).max(100).optional(),
-        documents: z.array(z.object({ name: boundedText, url: z.string().max(2_048) }).strict()).max(20).optional(),
+        // The bundled ToS;DR seed already exceeds the original 100/20 caps
+        // (capcut.com has 117 points, vons.com has 23 documents). A payload for
+        // those sites was rejected whole, so no site appeared at all. Keep a
+        // bound, but leave room for the catalog and its growth.
+        points: z.array(z.object({ title: boundedText, classification: boundedText }).strict()).max(250).optional(),
+        documents: z.array(z.object({ name: boundedText, url: z.string().max(2_048) }).strict()).max(50).optional(),
         capturedAt: z.number().finite().optional(),
     }).strict().optional(),
     reputation: z.object({

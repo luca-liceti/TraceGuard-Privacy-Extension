@@ -128,6 +128,30 @@ describe('handlePageAnalysis site cache writes', () => {
         expect(await readSiteCache(key)).toEqual({});
     });
 
+    it('accepts a ToS;DR-sized policy payload', async () => {
+        // Real seed entries exceed the original caps: capcut.com has 117 points
+        // and vons.com has 23 documents. Those analyses used to be rejected
+        // whole, so the sites never appeared on any surface.
+        const points = Array.from({ length: 117 }, (_, index) => ({
+            title: `Point ${index}`,
+            classification: 'neutral',
+        }));
+        const documents = Array.from({ length: 23 }, (_, index) => ({
+            name: `Document ${index}`,
+            url: `https://alpha.example.com/legal/${index}`,
+        }));
+
+        await handlePageAnalysis(
+            {
+                ...payload('https://alpha.example.com/'),
+                detectionDetails: { policy: { source: 'tosdr', score: 20, points, documents } },
+            },
+            senderFor('https://alpha.example.com/'),
+        );
+
+        expect(await readSiteEntry('alpha.example.com', key)).toMatchObject({ domain: 'alpha.example.com' });
+    });
+
     it('rejects malformed detection details', async () => {
         await handlePageAnalysis(
             { ...payload('https://alpha.example.com/'), detectionDetails: { cookies: { total: 'many' } } },
