@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { buildCompanyProfile } from './company-profile';
+import { buildExposureReport } from './exposure';
+import type { SiteRiskData } from './types';
+
+function site(domain: string, wss: number, overrides: Partial<SiteRiskData> = {}): SiteRiskData {
+    return {
+        domain,
+        wss,
+        breakdown: { reputation: 90, tracking: 40, cookies: 80, input: 90, policy: 50, fingerprinting: 90 },
+        lastAnalyzed: 1_700_000_000_000,
+        visitCount: 3,
+        ...overrides,
+    };
+}
+
+function enriched(domain: string, trackers: Array<{ organization: string; category: string; domain: string }>) {
+    return site(domain, 60, {
+        enrichedDetails: {
+            trackers: {
+                items: trackers.map(item => ({
+                    url: `https://${item.domain}/tracker.js`,
+                    domain: item.domain,
+                    organization: item.organization,
+                    category: item.category as never,
+                    type: 'script',
+                    status: 'active',
+                    source: 'network',
+                    prevalence: null,
+                    fingerprinting: null,
+                })),
+                summary: { total: trackers.length, active: trackers.length, blockedByBrowser: 0, byCategory: {} },
+            },
+            cookies: {
+                items: [{
+                    name: '_ga',
+                    domain: '.a.com',
+                    category: 'analytics',
+                    organization: 'Google LLC',
+                    platform: 'Google Analytics',
+                    purpose: null,
+                    retentionPeriod: null,
+                    privacyUrl: null,
+                    httpOnly: false,
+                    secure: true,
+                    sameSite: 'Lax',
+                    expirationDate: null,
+                    isThirdParty: true,
+                    invasivenessWeight: 1,
+                    status: 'active',
+                }],
+                summary: { total: 1, active: 1, blockedByBrowser: 0, byCategory: {} },
+            },
+            networkRequests: { items: [], summary: { total: 0, thirdParty: 0, blockedByBrowser: 0, trackerRequests: 0 } },
+            headers: { items: [], summary: { score: 80, present: 4, missing: 2, grade: 'B' } },
+            fingerprinting: {
+                items: [{
+                    technique: 'canvas',
+                    detected: true,
+                    scriptDomain: 'a.com',
+                    organization: 'Google LLC',
+                    description: 'Canvas read',
+                    risk: 'medium',
+                }],
+                summary: { totalAttempts: 1, techniques: ['canvas'], riskLevel: 'medium' },
+            },
+            capturedAt: 1_700_000_000_000,
+        },
+    });
+}
+
+describe('buildCompanyProfile', () => {
+    it('collects the sites, resources, and data types tied to one company', () => {
+        const siteCache: Record<string, SiteRiskData> = {
+            'a.com': enriched('a.com', [
+                { organization: 'Google LLC', category: 'analytics', domain: 'google-analytics.com' },
+                { organization: 'Google LLC', category: 'advertising', domain: 'googletagmanager.com' },
+            ]),
+            'b.com': enriched('b.com', [
+                { organization: 'Google', category: 'analytics', domain: 'google-analytics.com' },
+            ]),
+            'c.com': enriched('c.com', [
+                { organization: 'Meta Platforms, Inc.', category: 'social', domain: 'connect.facebook.net' },
+            ]),
+        };
+        const report = buildExposureReport({
+            exposure: { email: ['a.com'], password: ['b.com'] },
+            siteCache,
+            now: 1_700_000_000_000,
+        });
+
+        const profile = buildCompanyProfile({ organization: 'Google', report, siteCache });
+
+        expect(profile.organization).toBe('Google');
+        expect(profile.siteCount).toBe(2);
+        expect(profile.trackerCount).toBe(3);
+        expect(profile.categories).toEqual(['advertising', 'analytics']);
+        expect(profile.dataTypes).toEqual(['email', 'password']);
+        expect(profile.trackerDomains).toEqual(['google-analytics.com', 'googletagmanager.com']);
+        expect(profile.cookieNames).toEqual(['_ga']);
+        expect(profile.fingerprintingTechniques).toEqual(['canvas']);
+        expect(profile.sites.map(entry => entry.domain)).toEqual(['a.com', 'b.com']);
+        expect(profile.sites[0].dataTypes).toEqual(['email']);
+        expect(profile.sites[1].dataTypes).toEqual(['password']);
+    });
+
+    it('returns an empty profile for a company with no matching trackers', () => {
+        const siteCache = { 'a.com': enriched('a.com', []) };
+        const report = buildExposureReport({ exposure: {}, siteCache, now: 0 });
+
+        const profile = buildCompanyProfile({ organization: 'Unknown Co', report, siteCache });
+
+        expect(profile.siteCount).toBe(0);
+        expect(profile.sites).toEqual([]);
+        expect(profile.trackerDomains).toEqual([]);
+    });
+});

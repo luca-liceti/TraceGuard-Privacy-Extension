@@ -17,10 +17,12 @@
  * =============================================================================
  */
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
 import { buildExposureReport } from '@/lib/exposure'
+import CompanyPage from './company'
 import ExposurePage, { buildSiteSummaries } from './exposure'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -67,11 +69,16 @@ function renderPage() {
     // through a toast, so both providers have to be present as they are in the
     // dashboard.
     return render(
-        <Toaster>
-            <SiteDetailsProvider>
-                <ExposurePage />
-            </SiteDetailsProvider>
-        </Toaster>
+        <MemoryRouter initialEntries={['/exposure']}>
+            <Toaster>
+                <SiteDetailsProvider>
+                    <Routes>
+                        <Route path="/exposure" element={<ExposurePage />} />
+                        <Route path="/company/:organization" element={<CompanyPage />} />
+                    </Routes>
+                </SiteDetailsProvider>
+            </Toaster>
+        </MemoryRouter>
     )
 }
 
@@ -180,9 +187,9 @@ describe('site ledger', () => {
         expect(await within(region).findByText('No matching sites')).toBeInTheDocument()
     })
 
-    it('expands a tracker company to the sites it covered', async () => {
+    it('opens a company page with its sites and the data entered there', async () => {
         await seed({
-            exposure: {},
+            exposure: { email: ['a.com'], password: ['b.com'] },
             siteCache: {
                 'a.com': trackedSite('a.com', 'Google LLC'),
                 'b.com': trackedSite('b.com', 'Google LLC'),
@@ -193,10 +200,43 @@ describe('site ledger', () => {
         const region = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
         expect(within(region).getByText('Google')).toBeInTheDocument()
 
-        fireEvent.click(within(region).getByRole('button', { name: 'Show sites for Google' }))
+        fireEvent.click(within(region).getByRole('button', { name: 'View company: Google' }))
 
-        expect(within(region).getByRole('button', { name: 'View details: a.com' })).toBeInTheDocument()
-        expect(within(region).getByRole('button', { name: 'View details: b.com' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'Google', level: 1 })).toBeInTheDocument()
+        const sites = screen.getByRole('region', { name: 'Sites it was seen on' })
+        expect(within(sites).getByRole('button', { name: 'View details: a.com' })).toBeInTheDocument()
+        expect(within(sites).getByRole('button', { name: 'View details: b.com' })).toBeInTheDocument()
+        expect(screen.getAllByText('email').length).toBeGreaterThan(0)
+        expect(screen.getAllByText('password').length).toBeGreaterThan(0)
+
+        fireEvent.click(within(sites).getByRole('button', { name: 'View details: a.com' }))
+        expect(await screen.findByRole('dialog', { name: 'a.com' })).toBeInTheDocument()
+    })
+
+    it('filters the ledger from the review status legend', async () => {
+        await seed({
+            exposure: { email: ['flagged.com'], password: ['flagged.com', 'safe.com'] },
+            siteCache: {
+                'flagged.com': site('flagged.com', { visitCount: 1, wss: 30 }),
+                'safe.com': site('safe.com', { visitCount: 12, wss: 92 }),
+            },
+        })
+        renderPage()
+
+        const status = await screen.findByRole('region', { name: 'Review status' })
+        const ledger = screen.getByRole('region', { name: 'Sites holding your data' })
+
+        fireEvent.click(within(status).getByRole('button', { name: 'Show sites that need review' }))
+        await waitFor(() => {
+            expect(within(ledger).queryByRole('button', { name: 'View details: safe.com' })).not.toBeInTheDocument()
+        })
+        expect(within(ledger).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
+
+        fireEvent.click(within(status).getByRole('button', { name: 'Show sites that are not flagged' }))
+        await waitFor(() => {
+            expect(within(ledger).queryByRole('button', { name: 'View details: flagged.com' })).not.toBeInTheDocument()
+        })
+        expect(within(ledger).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
     })
 })
 

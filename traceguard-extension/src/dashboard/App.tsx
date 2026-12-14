@@ -17,6 +17,7 @@ const OverviewPage = resilientLazy(() => import("@/components/traceguard/pages/o
 const HelpPage = resilientLazy(() => import("@/components/traceguard/pages/help"))
 const RankingsPage = resilientLazy(() => import("@/components/traceguard/pages/rankings"))
 const ExposurePage = resilientLazy(() => import("@/components/traceguard/pages/exposure"))
+const CompanyPage = resilientLazy(() => import("@/components/traceguard/pages/company"))
 const PrivacyPolicyPage = resilientLazy(() => import("@/components/traceguard/pages/privacy-policy"))
 import { SettingsProvider, useSettingsModal } from "@/components/traceguard/settings-context"
 import { SettingsModal } from "@/components/traceguard/settings-modal"
@@ -99,6 +100,7 @@ function AppContent() {
 
                         {/* Footprint ledger */}
                         <Route path="/exposure" element={<PageWrapper><ExposurePage /></PageWrapper>} />
+                        <Route path="/company/:organization" element={<PageWrapper><CompanyPage /></PageWrapper>} />
 
                         {/* Management Pages */}
                         <Route path="/rankings" element={<PageWrapper><RankingsPage /></PageWrapper>} />

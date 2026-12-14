@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T106: 92 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T107: 93 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -690,7 +690,25 @@ Project completion is not "no more ideas". It is this state:
   shots at 360px and 1280px in light and dark are in `/tmp/traceguard-visual` on
   this machine; not committed.
 
-After T106, the project is complete in the only sense that matters: it is stable,
+- `[x]` **T107. Make the ledger pages navigable and grayscale.** Replace the
+  colored donuts with the Overview's grayscale chart language, make the review
+  status legend filter the site ledger, and give every tracker company a full
+  page instead of an inline expansion. **DONE:** the review status and findings
+  by detector donuts use `var(--primary)` with stepped opacity, and the detector
+  score bars use one primary fill, so color is reserved for safety badges. The
+  review legend rows are buttons that filter the ledger to flagged or not
+  flagged sites. Detector rows and the findings donut legend filter the
+  lowest-scoring sites table to the sites behind that signal. A tracker company
+  name or its chevron opens `/company/:organization`, a full page with the
+  company's sites, tracker domains, cookies, fingerprinting techniques,
+  personal data types, safety scores, and links to each site's details. The
+  company profile aggregation is `buildCompanyProfile` in
+  `src/lib/company-profile.ts`, with unit tests. Focused tests pass 39 tests,
+  `npm run build` exits 0, and `npm run lint` reports 0 errors. Runtime shots at
+  360px and 1280px in light and dark are in `/tmp/traceguard-visual` on this
+  machine; not committed.
+
+After T107, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
 unfinished one.
 

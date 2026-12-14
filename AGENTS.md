@@ -17,3 +17,6 @@ Edit `.agents/AGENTS.md` instead.
 - Keep score and rank presentation context-specific: search/log rows may show a rank-only badge, while site detail headers retain their existing separate score and rank layout. Do not replace those layouts with `SafetyRating` without an explicit request.
 - `SearchCommand` filters only rendered `CommandItem`s, so render every cached site for search; exclude suggested domains from the full list to avoid duplicate cmdk values.
 - Your Footprint and Rankings & Stats use the shared `EmptyState` and the shadcn `Table`. Do not add a page-local empty state or a hand-built bar row.
+- Dashboard charts use grayscale (`var(--primary)` with stepped opacity), like the Overview. Reserve semantic color for safety badges and detector score bars.
+- A tracker company name opens `/company/:organization`, a full company page. Do not replace that page with an inline expansion.
+- Detector rows and the findings donut legend filter the lowest-scoring sites table to the sites behind that signal.

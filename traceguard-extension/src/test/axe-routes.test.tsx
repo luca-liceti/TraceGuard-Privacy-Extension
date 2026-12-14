@@ -10,6 +10,7 @@ import { NotificationDropdown } from '@/components/traceguard/notifications';
 import { SettingsModal } from '@/components/traceguard/settings-modal';
 import OverviewPage from '@/components/traceguard/pages/overview';
 import ExposurePage from '@/components/traceguard/pages/exposure';
+import CompanyPage from '@/components/traceguard/pages/company';
 import RankingsPage from '@/components/traceguard/pages/rankings';
 import HelpPage from '@/components/traceguard/pages/help';
 import PrivacyPolicyPage from '@/components/traceguard/pages/privacy-policy';
@@ -48,6 +49,7 @@ async function seriousViolations(container: HTMLElement) {
 const routes: Array<[string, ReactElement]> = [
     ['overview', <OverviewPage />],
     ['exposure', <ExposurePage />],
+    ['company', <CompanyPage />],
     ['rankings', <RankingsPage />],
     ['help', <HelpPage />],
     ['privacy policy', <PrivacyPolicyPage />],

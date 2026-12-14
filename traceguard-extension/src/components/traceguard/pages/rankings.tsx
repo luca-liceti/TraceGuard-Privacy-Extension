@@ -16,6 +16,7 @@ import {
 import {
   Activity,
   BadgeCheck,
+  ChevronRight,
   Cookie,
   FileText,
   Fingerprint,
@@ -91,15 +92,14 @@ const DETECTOR_LABELS: Record<FindingDetector, string> = {
   policy: "Privacy Policy",
 }
 
-// Detector colors use the theme's chart tokens, so a detector keeps its color
-// in the donut and its legend.
-const DETECTOR_COLORS: Record<FindingDetector, string> = {
-  tracking: "var(--chart-1)",
-  cookies: "var(--chart-2)",
-  inputs: "var(--chart-3)",
-  reputation: "var(--chart-4)",
-  policy: "var(--chart-5)",
+/** The detector log calls the input signal "inputs"; the score breakdown calls it "input". */
+function signalKeyForDetector(detector: FindingDetector): keyof ScoreBreakdown {
+  return detector === "inputs" ? "input" : detector
 }
+
+// The donut is grayscale, like the Overview charts. The largest slice is the
+// brightest; the rest recede so the shape reads before the color does.
+const GRAY_OPACITIES = [1, 0.72, 0.5, 0.32, 0.18] as const
 
 // The six signals that make up the WSS, in the order the score weights them.
 // `input` is the breakdown key; the detector log calls the same signal `inputs`.
@@ -206,15 +206,9 @@ function safetyBadgeClass(score: number): string {
 export function SafetyScoreBar({ label, score, hasData }: { label: string; score: number; hasData: boolean }) {
   const { t } = useTranslation()
   const rounded = Math.round(score)
-  const barClass = !hasData
-    ? "bg-muted-foreground/30"
-    : rounded >= 80
-      ? "bg-success"
-      : rounded >= 50
-        ? "bg-warning"
-        : rounded >= 20
-          ? "bg-alert"
-          : "bg-destructive"
+  // One accent, like the Overview. The score number and the risk badge carry
+  // the severity; a row of four saturated bars would drown them out.
+  const barClass = !hasData ? "bg-muted-foreground/30" : "bg-primary"
 
   return (
     <div
@@ -417,6 +411,7 @@ export default function RankingsPage() {
   // the reader while they look at it.
   const [now] = useState(() => Date.now())
   const [showAllSites, setShowAllSites] = useState(false)
+  const [detectorFocus, setDetectorFocus] = useState<keyof ScoreBreakdown | null>(null)
 
   const rangeStart = startOfRange(now, timeRange)
   const windowLogs = useMemo(
@@ -454,10 +449,10 @@ export default function RankingsPage() {
         detector,
         label: t(DETECTOR_LABELS[detector]),
         value: detectorCounts[detector],
-        fill: DETECTOR_COLORS[detector],
       }))
       .filter(entry => entry.value > 0)
-      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label)),
+      .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+      .map((entry, index) => ({ ...entry, opacity: GRAY_OPACITIES[index] ?? 0.18 })),
     [detectorCounts, t]
   )
   const totalFindings = detectorData.reduce((sum, entry) => sum + entry.value, 0)
@@ -473,7 +468,17 @@ export default function RankingsPage() {
       .sort((a, b) => a.wss - b.wss || a.domain.localeCompare(b.domain)),
     [sites]
   )
-  const visibleRankedSites = showAllSites ? rankedSites : rankedSites.slice(0, 5)
+  const focusedSites = useMemo(() => {
+    if (!detectorFocus) return rankedSites
+    return [...rankedSites].sort((a, b) => {
+      const aScore = a.breakdown[detectorFocus] ?? 101
+      const bScore = b.breakdown[detectorFocus] ?? 101
+      return aScore - bScore || a.wss - b.wss || a.domain.localeCompare(b.domain)
+    })
+  }, [detectorFocus, rankedSites])
+  const visibleRankedSites = showAllSites ? focusedSites : focusedSites.slice(0, 5)
+  const focusedSignal = detectorFocus ? SIGNALS.find(signal => signal.key === detectorFocus) : null
+  const focusedLabel = focusedSignal ? t(focusedSignal.label) : null
 
   const sitesBelow = sites.filter(([, site]) => site.wss < threshold).length
   const avgWss = sites.length > 0
@@ -501,11 +506,11 @@ export default function RankingsPage() {
     events: { label: t("Privacy findings"), color: "var(--primary)" },
   } satisfies ChartConfig
   const detectorChartConfig = {
-    tracking: { label: t("Tracking"), color: DETECTOR_COLORS.tracking },
-    cookies: { label: t("Cookies"), color: DETECTOR_COLORS.cookies },
-    inputs: { label: t("Input Fields"), color: DETECTOR_COLORS.inputs },
-    reputation: { label: t("Reputation"), color: DETECTOR_COLORS.reputation },
-    policy: { label: t("Privacy Policy"), color: DETECTOR_COLORS.policy },
+    tracking: { label: t("Tracking"), color: "var(--primary)" },
+    cookies: { label: t("Cookies"), color: "var(--primary)" },
+    inputs: { label: t("Input Fields"), color: "var(--primary)" },
+    reputation: { label: t("Reputation"), color: "var(--primary)" },
+    policy: { label: t("Privacy Policy"), color: "var(--primary)" },
   } satisfies ChartConfig
   const wssChartConfig = {
     count: { label: t("Sites"), color: "var(--primary)" },
@@ -721,7 +726,7 @@ export default function RankingsPage() {
                       isAnimationActive={false}
                     >
                       {detectorData.map(entry => (
-                        <Cell key={entry.detector} fill={entry.fill} />
+                        <Cell key={entry.detector} fill="var(--primary)" fillOpacity={entry.opacity} />
                       ))}
                     </Pie>
                     <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle">
@@ -734,23 +739,34 @@ export default function RankingsPage() {
                     </text>
                   </PieChart>
                 </ChartContainer>
-                <ul className="space-y-2">
+                <ul className="space-y-1">
                   {detectorData.map(entry => (
-                    <li key={entry.detector} className="flex items-center justify-between gap-3 text-sm">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="size-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: entry.fill }}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">{entry.label}</span>
-                      </span>
-                      <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                        <span className="font-medium">{entry.value}</span>
-                        <span className="w-9 text-right text-xs text-muted-foreground">
-                          {totalFindings > 0 ? `${Math.round((entry.value / totalFindings) * 100)}%` : "0%"}
+                    <li key={entry.detector}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDetectorFocus(signalKeyForDetector(entry.detector))
+                          document.getElementById("lowest-sites")?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+                        }}
+                        aria-label={`${t("Show sites with the lowest")} ${entry.label} ${t("score")}`}
+                        className="flex w-full items-center justify-between gap-3 rounded-md px-1.5 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="size-2.5 shrink-0 rounded-full bg-primary"
+                            style={{ opacity: entry.opacity }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{entry.label}</span>
                         </span>
-                      </span>
+                        <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                          <span className="font-medium">{entry.value}</span>
+                          <span className="w-9 text-right text-xs text-muted-foreground">
+                            {totalFindings > 0 ? `${Math.round((entry.value / totalFindings) * 100)}%` : "0%"}
+                          </span>
+                          <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -760,18 +776,30 @@ export default function RankingsPage() {
         </Card>
       </div>
 
-      <Card role="region" aria-label={t("Lowest-scoring sites")}>
+      <Card id="lowest-sites" role="region" aria-label={t("Lowest-scoring sites")}>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-4">
           <div className="min-w-0 space-y-1.5">
-            <CardTitle>{t("Lowest-scoring sites")}</CardTitle>
+            <CardTitle>
+              {focusedLabel
+                ? t("Sites with the lowest {{detector}} score", { detector: focusedLabel })
+                : t("Lowest-scoring sites")}
+            </CardTitle>
             <CardDescription>
-              {t("Ranked by current safety score, lowest first. Open a site to see what lowered its score.")}
+              {focusedLabel
+                ? t("Ranked by the current {{detector}} score, lowest first. Clear the filter to return to overall safety.", { detector: focusedLabel })
+                : t("Ranked by current safety score, lowest first. Open a site to see what lowered its score.")}
             </CardDescription>
           </div>
           <CardAction className="ml-auto">
-            <Badge variant="secondary" className="whitespace-nowrap font-medium">
-              {plural(sites.length, "{{count}} site", "{{count}} sites")}
-            </Badge>
+            {detectorFocus ? (
+              <Button variant="ghost" size="sm" className="h-8" onClick={() => setDetectorFocus(null)}>
+                {t("Clear filter")}
+              </Button>
+            ) : (
+              <Badge variant="secondary" className="whitespace-nowrap font-medium">
+                {plural(sites.length, "{{count}} site", "{{count}} sites")}
+              </Badge>
+            )}
           </CardAction>
         </CardHeader>
         <CardContent className="p-0">
@@ -789,13 +817,14 @@ export default function RankingsPage() {
                     <TableHead className="w-10 pl-6">#</TableHead>
                     <TableHead>{t("Site")}</TableHead>
                     <TableHead>{t("Safety score")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("Weakest area")}</TableHead>
+                    <TableHead className="hidden md:table-cell">{focusedLabel ?? t("Weakest area")}</TableHead>
                     <TableHead className="hidden pr-6 lg:table-cell">{t("Last analyzed")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visibleRankedSites.map((site, index) => {
                     const weakest = weakestArea(site)
+                    const focusScore = detectorFocus ? site.breakdown[detectorFocus] : null
                     return (
                       <TableRow key={site.domain}>
                         <TableCell className="pl-6 text-sm tabular-nums text-muted-foreground">{index + 1}</TableCell>
@@ -809,7 +838,11 @@ export default function RankingsPage() {
                           >
                             {site.domain.replace(/^www\./, "")}
                           </button>
-                          {weakest && (
+                          {detectorFocus ? (
+                            <span className={cn("mt-1 block text-xs font-medium md:hidden", typeof focusScore === "number" ? safetyTextClass(focusScore) : "text-muted-foreground")}>
+                              {focusedLabel}: {focusScore ?? "—"}
+                            </span>
+                          ) : weakest && (
                             <span className={cn("mt-1 block text-xs font-medium md:hidden", safetyTextClass(weakest.score))}>
                               {t("Weakest area")}: {t(weakest.label)} {weakest.score}
                             </span>
@@ -824,7 +857,11 @@ export default function RankingsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="hidden md:table-cell">
-                          {weakest ? (
+                          {detectorFocus ? (
+                            <span className={cn("text-xs font-medium", typeof focusScore === "number" ? safetyTextClass(focusScore) : "text-muted-foreground")}>
+                              {focusScore ?? "—"}
+                            </span>
+                          ) : weakest ? (
                             <span className={cn("text-xs font-medium", safetyTextClass(weakest.score))}>
                               {t(weakest.label)} {weakest.score}
                             </span>
@@ -843,7 +880,7 @@ export default function RankingsPage() {
             </div>
           )}
         </CardContent>
-        {rankedSites.length > 5 && (
+        {focusedSites.length > 5 && (
           <CardFooter className="border-t p-2">
             <Button
               variant="ghost"
@@ -853,7 +890,7 @@ export default function RankingsPage() {
             >
               {showAllSites
                 ? t("Show top 5")
-                : t("Show all {{count}} sites", { count: rankedSites.length })}
+                : t("Show all {{count}} sites", { count: focusedSites.length })}
             </Button>
           </CardFooter>
         )}
@@ -960,10 +997,17 @@ export default function RankingsPage() {
                         <TableRow key={row.detector}>
                           <TableCell className="pl-6">
                             <span className="flex flex-col gap-1">
-                              <span className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setDetectorFocus(current => current === row.detector ? null : row.detector)}
+                                aria-pressed={detectorFocus === row.detector}
+                                aria-label={`${t("Show sites with the lowest")} ${t(row.label)} ${t("score")}`}
+                                className="flex w-fit items-center gap-2 rounded-sm text-left hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                              >
                                 <Icon className="size-4 shrink-0 text-muted-foreground" />
                                 <span className="text-sm font-medium">{t(row.label)}</span>
-                              </span>
+                                <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                              </button>
                               {row.riskLevel && (
                                 <span className="flex items-center gap-2 sm:hidden">
                                   <Badge variant="outline" className={cn("px-1.5 text-xs", levelClass(row.riskLevel))}>

@@ -2,6 +2,20 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.4.0
+
+**What's new**
+
+- Tracker companies now open a full company page. It shows the sites where the company's code loaded, its tracker domains, cookies, fingerprinting techniques, the kinds of personal data you entered on those sites, each site's safety score, and a link to each site's details.
+- The review status legend on Your Footprint now filters the site ledger to flagged or not flagged sites.
+- Detector rows and the findings by detector legend on Rankings & Stats now open the sites behind that signal, ranked by that detector's score.
+- The review status and findings by detector donuts use grayscale, like the Overview charts. The detector score bars use one primary fill, so color is reserved for safety badges.
+
+**What was fixed**
+
+- A tracker company is no longer only an inline expansion. The company name and its chevron open a page with the browser Back button and a Back to Your Footprint link.
+- The company page states that it records the code that loaded, not what the company did with it.
+
 ## v2.3.0
 
 **What's new**
