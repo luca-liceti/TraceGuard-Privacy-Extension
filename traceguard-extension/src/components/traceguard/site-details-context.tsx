@@ -62,13 +62,15 @@ export function SiteDetailsProvider({ children }: { children: React.ReactNode })
     const cached: SiteRiskData | undefined = target ? siteCache[target.domain] : undefined
     const visit = target?.visit ?? null
 
-    // Prefer the exact journal row when the caller opened one; otherwise derive
-    // the score and level from the cached analysis so a bare domain still opens
-    // a populated panel.
-    const timestamp = visit?.timestamp
-        ?? (cached && typeof cached.lastAnalyzed === "number" ? cached.lastAnalyzed : 0)
-    const wss = visit?.wss ?? cached?.wss ?? 0
-    const safetyLevel = visit?.safetyLevel ?? getSafetyLevel(cached?.wss ?? 0)
+    // The journal row is a snapshot from when the table loaded. Prefer the live
+    // cache score so a deep-linked sheet updates when the canonical score
+    // changes, and always matches the popup and the side panel. Fall back to the
+    // row for sites the cache no longer holds.
+    const timestamp = cached && typeof cached.lastAnalyzed === "number"
+        ? cached.lastAnalyzed
+        : visit?.timestamp ?? 0
+    const wss = cached?.wss ?? visit?.wss ?? 0
+    const safetyLevel = cached ? getSafetyLevel(cached.wss) : visit?.safetyLevel ?? getSafetyLevel(0)
 
     return (
         <SiteDetailsContext.Provider value={value}>

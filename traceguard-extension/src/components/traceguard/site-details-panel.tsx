@@ -300,8 +300,8 @@ export function SiteDetailsPanel({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="flex items-center gap-1.5">
                             <span className="text-sm text-muted-foreground">{t("Safety score")}</span>
-                            <span className="text-lg font-bold leading-none text-foreground">{wss}</span>
-                            <Badge variant="outline" className={`px-2.5 py-0.5 ${getSafetyBgColor(safetyLevel)} ${getSafetyTextColor(safetyLevel)}`}>
+                            <span data-testid="site-details-score" className="text-lg font-bold leading-none text-foreground">{wss}</span>
+                            <Badge data-testid="site-details-level" variant="outline" className={`px-2.5 py-0.5 ${getSafetyBgColor(safetyLevel)} ${getSafetyTextColor(safetyLevel)}`}>
                                 {t(getSafetyLabel(safetyLevel))}
                             </Badge>
                         </span>

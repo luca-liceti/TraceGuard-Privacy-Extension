@@ -231,8 +231,13 @@ test('20 domains show the same verdict in the popup, the side panel, and the das
         const sheet = dashboard.getByRole('dialog');
         await expect(sheet).toBeVisible({ timeout: 30_000 });
         await expect(sheet.getByText(domain, { exact: true }).first()).toBeVisible();
-        const dashboardScore = Number((await sheet.locator('span.text-lg.font-bold').first().innerText()).trim());
+        const dashboardScoreText = sheet.getByTestId('site-details-score');
+        // Storage can still be settling when the sheet opens. Wait for the
+        // canonical score, then check it matches the popup.
+        await expect(dashboardScoreText).toHaveText(String(popupScore), { timeout: 15_000 });
+        const dashboardScore = Number((await dashboardScoreText.innerText()).trim());
         expect(dashboardScore).toBe(popupScore);
+        await expect(sheet.getByTestId('site-details-level')).toHaveText(label);
         const row = dashboard.locator('tbody tr', { hasText: domain }).first();
         await expect(row).toBeVisible();
         const rowLabel = (await row.locator('td').nth(2).innerText()).trim();
