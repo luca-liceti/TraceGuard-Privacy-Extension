@@ -27,7 +27,7 @@ Unlike traditional blockers that operate silently, TraceGuard provides transpare
 
 - **It does not block anything.** TraceGuard observes and scores. It has no blocking permission, and a request recorded as blocked was blocked by your browser or by another extension.
 - **It never sees what you type.** It records the type of field you interacted with, never the value, and it records on the first keystroke, so an abandoned form looks the same as a submitted one.
-- **It has no account, backend, or telemetry.** Optional ToS;DR lookups reveal the requested site domain to ToS;DR. When Local Policy Reports is enabled, TraceGuard requests policy pages directly from those sites; the static fetch omits cookies, but a rendered-tab fallback may use your browser session and send applicable cookies. Policy text and selected summary facts go only to Ollama on your device.
+- **It has no account, backend, or telemetry.** Optional ToS;DR lookups reveal the requested site domain to ToS;DR. When Local Policy Reports is enabled, TraceGuard fetches public HTTPS policy pages directly from those sites without cookies, never in a browser tab. Policy text and selected summary facts go only to Ollama on your device.
 - **It cannot see what a site did with your data afterwards**, or whether you reuse passwords.
 
 ## Screenshots

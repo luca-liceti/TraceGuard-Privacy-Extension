@@ -348,6 +348,53 @@ describe('background message router', () => {
         expect(jobMocks.startSummary).not.toHaveBeenCalled();
     });
 
+    it('rejects settings and vault messages from a content-script tab', async () => {
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const send = (message: unknown) => new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                message,
+                { id: chrome.runtime.id, tab: { id: 9 }, url: 'https://evil.example/' } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(false);
+        });
+
+        expect(await send({ type: 'SETTINGS_CHANGED', settings: { whitelist: ['evil.example'] } }))
+            .toEqual({ success: false, error: 'extension-view-required' });
+        expect(await send({ type: 'UNLOCK_VAULT', password: 'guess' }))
+            .toEqual({ success: false, error: 'extension-view-required' });
+        expect(await send({ type: 'ADD_TO_ALLOWLIST', domain: 'evil.example' }))
+            .toEqual({ success: false, error: 'extension-view-required' });
+
+        const stored = await chrome.storage.local.get('settings');
+        expect((stored.settings as { whitelist?: string[] } | undefined)?.whitelist ?? [])
+            .not.toContain('evil.example');
+    });
+
+    it('allows a dashboard loaded in a tab to change settings', async () => {
+        await chrome.storage.local.set({ settings: { whitelist: [] } });
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            onMessage(
+                { type: 'SETTINGS_CHANGED', settings: { whitelist: ['dashboard.example'] } },
+                {
+                    id: chrome.runtime.id,
+                    url: chrome.runtime.getURL('src/dashboard/index.html'),
+                    tab: { id: 11 },
+                } as chrome.runtime.MessageSender,
+                resolve,
+            );
+        });
+
+        // The dashboard persists settings itself; the worker must accept the
+        // message rather than reject it as a page-tab sender.
+        expect(response).toEqual({ success: true });
+    });
+
     it('captures the active policy and runs the report job', async () => {
         const report = {
             status: 'provisional',
@@ -367,15 +414,13 @@ describe('background message router', () => {
         }).mockResolvedValue([
             { id: 4, url: 'https://example.com/article' } as chrome.tabs.Tab,
         ]);
-        const page = {
-            ok: true,
-            url: 'https://example.com/privacy-policy',
-            title: 'Privacy Policy',
-            text: 'We collect personal data. '.repeat(30),
-        };
-        (chrome.tabs.sendMessage as unknown as {
-            mockResolvedValue: (value: unknown) => void;
-        }).mockResolvedValue(page);
+        const html = `<html><head><title>Privacy Policy</title></head><body><p>${
+            'We collect personal data. '.repeat(30)
+        }</p></body></html>`;
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(html, {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+        })));
         await import('./index');
 
         const onMessage = registeredMessageListener();
@@ -391,8 +436,35 @@ describe('background message router', () => {
         expect(response).toMatchObject({ ok: true, report: { score: 16, grade: 'E' } });
         expect(jobMocks.startPolicy).toHaveBeenCalledWith({
             domain: 'example.com',
-            page: { url: page.url, title: page.title, text: page.text },
+            page: expect.objectContaining({ title: 'Privacy Policy' }),
             model: 'qwen3.5:9b',
         });
+        expect(chrome.tabs.create).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
+    });
+
+    it('does not open a tab when static policy text cannot be fetched', async () => {
+        await chrome.storage.local.set({ settings: { enableLocalPolicyReports: true } });
+        (chrome.tabs.query as unknown as {
+            mockResolvedValue: (value: chrome.tabs.Tab[]) => void;
+        }).mockResolvedValue([
+            { id: 4, url: 'https://example.com/article' } as chrome.tabs.Tab,
+        ]);
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('gone', { status: 410 })));
+        await import('./index');
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            onMessage(
+                { type: 'START_POLICY_REPORT', domain: 'example.com', model: 'qwen3.5:9b', documents: [] },
+                { id: chrome.runtime.id, url: 'https://router-site.com/' } as chrome.runtime.MessageSender,
+                resolve,
+            );
+        });
+
+        expect(response).toMatchObject({ ok: false });
+        expect(jobMocks.startPolicy).not.toHaveBeenCalled();
+        expect(chrome.tabs.create).not.toHaveBeenCalled();
+        vi.unstubAllGlobals();
     });
 });

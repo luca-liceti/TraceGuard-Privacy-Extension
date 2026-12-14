@@ -31,8 +31,11 @@ through `chrome.storage`.
 
 The extension requests `storage`, `unlimitedStorage`, `sidePanel`, `tabs`, `notifications`,
 `alarms`, `downloads`, and `webRequest`, plus host permission `*://*/*`. The manifest's
-`connect-src` permits HTTP(S) requests to arbitrary hosts for policy pages; remote scripts remain
-blocked. `webRequest` is used in its observational form only: the extension monitors network
+`connect-src` permits HTTP to `localhost:11434` for a local Ollama server and HTTPS to policy
+pages; remote scripts remain blocked. `tabs` stays because Chrome hides `tab.url` on pages the
+content script cannot run on, such as `chrome://settings`, unless the extension holds it. The panel
+uses that URL to show its cannot-analyze state instead of the empty "navigate to a website" state.
+No page-supplied policy link is opened in a normal tab; policy pages are fetched without cookies. `webRequest` is used in its observational form only: the extension monitors network
 activity and never blocks anything. Stored request records are keyed opaquely; the full URL is held
 only in memory while the page is open and is not persisted. See record
 [0002](adr/0002-no-cookies-permission.md) for why `cookies` is deliberately absent.

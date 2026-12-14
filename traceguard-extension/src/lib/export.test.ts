@@ -122,7 +122,46 @@ describe('importAllData', () => {
 
     it('rejects a locked vault', async () => {
         await chrome.storage.session.remove('cryptoKeyHex');
-        await expect(importAllData('{}', null)).rejects.toThrow('Unlock your vault');
+        await expect(importAllData('{}', null, { allowPlaintext: true })).rejects.toThrow('Unlock your vault');
+    });
+
+    it('requires explicit confirmation for a plaintext backup', async () => {
+        const backup = JSON.stringify({ settings: { theme: 'dark' } });
+
+        await expect(importAllData(backup, null)).rejects.toThrow('not password-protected');
+        expect((await chrome.storage.local.get('settings')).settings).toBeUndefined();
+    });
+
+    it('rejects an invalid site entry and writes nothing', async () => {
+        const backup = JSON.stringify({
+            siteCache: { 'example.com': { domain: 'example.com', wss: 500, breakdown: {}, lastAnalyzed: 1 } },
+            settings: { theme: 'dark' },
+        });
+
+        await expect(importAllData(backup, null, { allowPlaintext: true }))
+            .rejects.toThrow('invalid site entry');
+        expect((await chrome.storage.local.get('settings')).settings).toBeUndefined();
+    });
+
+    it('strips a copied report grade and source from an imported site', async () => {
+        const backup = JSON.stringify({
+            siteCache: {
+                'example.com': {
+                    domain: 'example.com',
+                    wss: 80,
+                    breakdown: { policy: 100 },
+                    lastAnalyzed: 1,
+                    detectionDetails: { policy: { grade: 'A', source: 'tosdr', score: 100 } },
+                },
+            },
+        });
+
+        await importAllData(backup, null, { allowPlaintext: true });
+        const session = await chrome.storage.session.get<{ cryptoKeyHex?: string }>('cryptoKeyHex');
+        const cache = await readSiteCache(await importKey(session.cryptoKeyHex as string));
+        expect(cache['example.com'].detectionDetails?.policy).toEqual({ score: 100 });
+        expect(cache['example.com'].detectionDetails?.policy).not.toHaveProperty('grade');
+        expect(cache['example.com'].detectionDetails?.policy).not.toHaveProperty('source');
     });
 
     it('restores vault fields (re-encrypted) and plaintext fields (as-is)', async () => {
@@ -133,7 +172,7 @@ describe('importAllData', () => {
             state: { ups: 90 },
         });
 
-        const restored = await importAllData(backup, null);
+        const restored = await importAllData(backup, null, { allowPlaintext: true });
         expect([...restored].sort()).toEqual(['localPolicyReports', 'settings', 'siteCache', 'state'].sort());
 
         const local = (await chrome.storage.local.get(null)) as Record<string, any>;

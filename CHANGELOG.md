@@ -6,6 +6,7 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 
 **What was fixed**
 
+- A page tab can no longer send an unlock, settings, or allowlist message, and a personal-info answer must come from the tab that showed its card. A policy page is fetched without cookies and never opened in a normal tab, and only public HTTPS policy pages are fetched. Static policy text that cannot be read now means no report, not a background tab. Imported backups are checked entry by entry, a copied report grade or source is stripped, and an unencrypted backup needs explicit confirmation. The extension no longer allows plain HTTP for remote pages.
 - The toolbar now shows a locked shield icon while the vault is locked, instead of a LOCK text badge.
 - The locked screen no longer shows an Open dashboard button. The dashboard has its own unlock screen.
 - The vault warning is a small footer note on the lock screen, not a large block under the heading.

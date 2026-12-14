@@ -42,7 +42,7 @@ import { capturePolicyText, type PolicyCaptureDeps, type PolicyPageReply } from 
 import { startPolicyReportJob, startSummaryJob } from './ai-jobs';
 import { startPolicyReportMessageSchema, startSummaryMessageSchema } from '../lib/ai/job-messages';
 import { extractPolicyDocument } from '../lib/ai/policy-text';
-import { policyCandidates } from '../lib/policy-links';
+import { isAllowedPolicyUrl, policyCandidates } from '../lib/policy-links';
 import { evaluateNotificationBudget, readShownNotifications } from '../lib/notification-budget';
 import { buildPIILedgerContext, calculatePIIPenalty, evaluatePIIEntry, PIIEntryDecision, type PIILedgerContext } from '../lib/pii';
 import { scoreUps, buildHandovers, handoverBaseWeight } from '../lib/ups';
@@ -776,10 +776,10 @@ async function armAutoLock(force = false): Promise<void> {
 /**
  * Browser wiring for policy capture.
  *
- * Fetch static policy HTML first, then use an inactive tab only when no fetched
- * candidate yields enough valid text. The background fetch uses the existing
- * host permission, omits cookies, and does not execute page scripts. The fallback
- * uses the browser session and may send applicable cookies.
+ * Fetch static policy HTML only. The background fetch uses the existing host
+ * permission, omits cookies, and does not execute page scripts. A page-supplied
+ * link is never opened in a normal tab, because that would load it in the
+ * user's session with cookies attached.
  */
 async function readLimitedResponseText(response: Response, maxChars: number): Promise<string | null> {
     if (!response.body) return null;
@@ -803,10 +803,10 @@ async function readLimitedResponseText(response: Response, maxChars: number): Pr
 
 const policyCaptureDeps: PolicyCaptureDeps = {
     async fetchPage(url, timeoutMs) {
-        const target = new URL(url);
-        if ((target.protocol !== 'https:' && target.protocol !== 'http:') || isLocalUrl(url)) {
+        if (!isAllowedPolicyUrl(url)) {
             return { ok: false, reason: 'invalid-candidate' };
         }
+        const target = new URL(url);
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), timeoutMs);
         try {
@@ -836,7 +836,7 @@ const policyCaptureDeps: PolicyCaptureDeps = {
             } catch {
                 return { ok: false, reason: 'invalid-response-url' };
             }
-            if ((page.protocol !== 'https:' && page.protocol !== 'http:') || isLocalUrl(pageUrl)) {
+            if (!isAllowedPolicyUrl(pageUrl)) {
                 return { ok: false, reason: 'invalid-response-url' };
             }
             const document = extractPolicyDocument(html);
@@ -852,48 +852,6 @@ const policyCaptureDeps: PolicyCaptureDeps = {
             return { ok: false, reason: 'fetch-failed' };
         } finally {
             clearTimeout(timeout);
-        }
-    },
-    async openTab(url) {
-        try {
-            // The fragment makes the content script skip analysis, so reading a
-            // policy does not record its domain as a visited site.
-            const marked = url.includes('#') ? url : `${url}#tg-policy-capture`;
-            const tab = await chrome.tabs.create({ url: marked, active: false });
-            return typeof tab?.id === 'number' ? tab.id : null;
-        } catch (error) {
-            logEvent('background', 'warn', 'policy_fallback_tab_open_failed', 'Could not open a rendered policy fallback tab', {
-                error: error instanceof Error ? error.message : String(error),
-            });
-            return null;
-        }
-    },
-    async readPage(tabId, timeoutMs) {
-        const deadline = Date.now() + timeoutMs;
-        let last: PolicyPageReply = { ok: false, reason: 'timeout' };
-        while (Date.now() < deadline) {
-            try {
-                const reply = await chrome.tabs.sendMessage(tabId, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
-                if (reply) {
-                    last = reply;
-                    if (reply.ok) return reply;
-                    // These will not change while the page stays open.
-                    if (reply.reason === 'invalid-page-url' || reply.reason === 'untrusted-sender') return reply;
-                }
-            } catch {
-                // The content script has not been injected yet; keep waiting.
-            }
-            await new Promise(resolve => setTimeout(resolve, 400));
-        }
-        return last;
-    },
-    async closeTab(tabId) {
-        try {
-            await chrome.tabs.remove(tabId);
-        } catch (error) {
-            logEvent('background', 'warn', 'policy_fallback_tab_close_failed', 'Could not close a rendered policy fallback tab', {
-                error: error instanceof Error ? error.message : String(error),
-            });
         }
     },
 };
@@ -973,6 +931,16 @@ async function capturePolicyForActiveSite(expectedDomain: string, documents: unk
  * 
  * Think of it like a receptionist who directs calls to the right department.
  */
+const EXTENSION_PAGE_PREFIX = chrome.runtime.getURL('');
+/**
+ * A content script sender is a page tab. The dashboard can also live in a tab,
+ * but its URL starts with the extension origin and it keeps full privileges.
+ */
+function isPageTabSender(sender: chrome.runtime.MessageSender): boolean {
+    if (!sender.tab) return false;
+    return !(sender.url ?? '').startsWith(EXTENSION_PAGE_PREFIX);
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (_sender.id !== chrome.runtime.id) {
         logEvent('background', 'warn', 'message_rejected_unknown_sender', 'Rejected message from unknown sender', { senderId: _sender.id });
@@ -985,13 +953,24 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         tabId: _sender.tab?.id,
     });
 
+    // Privileged settings and vault messages belong to extension views. A
+    // content script runs with the extension id, but it must not change the
+    // allow list, the vault state, or the settings.
+    if (isPageTabSender(_sender) && new Set(['UNLOCK_VAULT', 'SETTINGS_CHANGED', 'ADD_TO_ALLOWLIST']).has(message.type)) {
+        logEvent('background', 'warn', 'message_rejected_content_script', 'Rejected a privileged message from a page tab', {
+            type: String(message.type),
+        });
+        sendResponse({ success: false, error: 'extension-view-required' });
+        return false;
+    }
+
     // Any message from the extension counts as activity, reset the idle timer.
     armAutoLock();
 
     // Long local AI jobs start here so closing the popup or panel does not
     // cancel them. The worker holds the message event open until the job ends.
     if (message.type === 'START_SUMMARY' || message.type === 'START_POLICY_REPORT') {
-        if (_sender.tab) {
+        if (isPageTabSender(_sender)) {
             sendResponse({ ok: false, error: 'extension-view-required' });
             return false;
         }
@@ -1167,9 +1146,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const domain = String(message.domain || '').toLowerCase();
         const safe = message.safe === true;
         const pending = pendingPIIConfirms.get(domain);
+        if (pending && pending.tabId !== undefined && _sender.tab?.id !== pending.tabId) {
+            logEvent('pii', 'warn', 'pii_confirm_wrong_tab', 'Ignored a PII answer from a tab that did not show the card', { domain });
+            sendResponse({ success: false, error: 'tab-mismatch' });
+            return true;
+        }
         if (pending) {
             pendingPIIConfirms.delete(domain);
             if (pending.timer) clearTimeout(pending.timer);
+            void forgetPiiCardTab(domain);
             pending.resolve(safe);
             sendResponse({ success: true });
             return true;
@@ -1177,10 +1162,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         // Nothing is waiting, which means the worker was replaced while the card
         // was on screen and the in-memory promise died with it. The handover is
         // already in the journal, so the answer is applied to that record
-        // instead of being silently discarded.
-        queueTelemetryWrite(() => answerAbandonedPIIConfirmation(domain, safe)).then(() => {
+        // instead of being silently discarded. The tab that received the card
+        // is remembered in session storage, so another tab cannot answer it.
+        void (async () => {
+            const stored = await chrome.storage.session.get('piiCardTabs');
+            const cardTabId = (stored.piiCardTabs as Record<string, number> | undefined)?.[domain];
+            if (cardTabId !== undefined && _sender.tab?.id !== cardTabId) {
+                logEvent('pii', 'warn', 'pii_confirm_wrong_tab_after_restart', 'Ignored a PII answer from a tab that did not show the card', { domain });
+                sendResponse({ success: false, error: 'tab-mismatch' });
+                return;
+            }
+            await queueTelemetryWrite(() => answerAbandonedPIIConfirmation(domain, safe));
+            await forgetPiiCardTab(domain);
             sendResponse({ success: true });
-        }).catch(error => {
+        })().catch(error => {
             recordError('PII confirmation answer failed', String(error));
             sendResponse({ success: false, error: String(error) });
         });
@@ -1193,6 +1188,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'PII_CONFIRM_BLOCKED') {
         const domain = String(message.domain || '').toLowerCase();
         const pending = domain ? pendingPIIConfirms.get(domain) : undefined;
+        if (pending && pending.tabId !== undefined && _sender.tab?.id !== pending.tabId) {
+            logEvent('pii', 'warn', 'pii_confirm_blocked_wrong_tab', 'Ignored a blocked-card report from another tab', { domain });
+            sendResponse({ success: false, error: 'tab-mismatch' });
+            return true;
+        }
         // Only a live card has a pending answer. Without one there is nothing to
         // fail safe, and a page could otherwise trigger notices by guessing names.
         if (!pending) {
@@ -1201,6 +1201,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
         pendingPIIConfirms.delete(domain);
         if (pending.timer) clearTimeout(pending.timer);
+        void forgetPiiCardTab(domain);
         // Fail safe: a card the user could not see never vouched for the site.
         pending.resolve(false);
         logEvent('pii', 'warn', 'pii_confirm_blocked', 'The page removed the PII confirmation card; the entry is penalized', { domain });
@@ -1475,8 +1476,41 @@ export async function piiLedgerNote(
 interface PendingPIIConfirm {
     resolve: (safe: boolean) => void;
     timer: ReturnType<typeof setTimeout> | null;
+    /** The tab that received the card. An answer from another tab is ignored. */
+    tabId?: number;
 }
 const pendingPIIConfirms = new Map<string, PendingPIIConfirm>();
+
+/**
+ * The tab that received each open card, kept in session storage so a worker
+ * restart does not lose the binding. It is not vault data and contains no page
+ * content, only the domain and a tab id.
+ */
+async function rememberPiiCardTab(domain: string, tabId: number): Promise<void> {
+    try {
+        const stored = await chrome.storage.session.get('piiCardTabs');
+        const tabs = { ...(stored.piiCardTabs as Record<string, number> | undefined), [domain]: tabId };
+        await chrome.storage.session.set({ piiCardTabs: tabs });
+    } catch (error) {
+        logEvent('pii', 'warn', 'pii_card_tab_save_failed', 'Could not remember the tab that showed a PII card', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+
+async function forgetPiiCardTab(domain: string): Promise<void> {
+    try {
+        const stored = await chrome.storage.session.get('piiCardTabs');
+        const tabs = { ...(stored.piiCardTabs as Record<string, number> | undefined) };
+        if (!(domain in tabs)) return;
+        delete tabs[domain];
+        await chrome.storage.session.set({ piiCardTabs: tabs });
+    } catch (error) {
+        logEvent('pii', 'warn', 'pii_card_tab_clear_failed', 'Could not clear a remembered PII card tab', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
 
 /**
  * Handovers recorded while a card is open for the same site. The card answers
@@ -1508,13 +1542,14 @@ async function askForSiteConfirmation(
                 pendingPIIConfirms.delete(event.site);
                 if (pending.timer) clearTimeout(pending.timer);
             }
+            void forgetPiiCardTab(event.site);
             resolve(safe);
         };
 
         // Fail-safe: an unanswered card (closed tab, missed card) falls back to
         // penalizing the entry on a risky site.
         const timer = setTimeout(() => finish(false), PII_CONFIRM_TIMEOUT_MS);
-        pendingPIIConfirms.set(event.site, { resolve: finish, timer });
+        pendingPIIConfirms.set(event.site, { resolve: finish, timer, tabId });
 
         // Show the card on the tab that actually emitted the PII event, so a
         // background tab can't produce a confusing prompt on an unrelated page.
@@ -1538,6 +1573,7 @@ async function askForSiteConfirmation(
         const cost = Math.round(handoverBaseWeight(event.fieldType, siteWSS));
         const safeCost = Math.round(handoverBaseWeight(event.fieldType, 100));
         const deliver = (id: number) => {
+            void rememberPiiCardTab(event.site, id);
             chrome.tabs.sendMessage(id, {
                 type: 'SHOW_PII_CONFIRM',
                 data: {

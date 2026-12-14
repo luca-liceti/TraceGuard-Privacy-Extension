@@ -82,13 +82,10 @@ only in the open view and are not saved. Turning the setting off stops future re
   for an unrated site shown in the side panel or popup when no saved report exists and the selected
   policy-capable Ollama model is loaded on this device. It looks for a policy using ToS;DR document
   links, links on the page, or common paths such as `/privacy-policy`, then fetches up to four
-  candidates without
-  cookies or other site credentials. Each policy host receives an ordinary page request and can
-  observe its network metadata, including your IP address. TraceGuard reads static HTML locally
-  without running page scripts. If none of those pages contains readable policy text, it may briefly
-  open one inactive tab so the browser can render the highest-ranked candidate. That fallback uses
-  your browser session and may send applicable cookies; it may appear in the tab strip or history, and
-  the tab is closed after reading. Up to 30,000 characters of the selected policy text and its page
+  candidates without cookies or other site credentials. Each policy host receives an ordinary page
+  request and can observe its network metadata, including your IP address. TraceGuard reads static
+  HTML locally without running page scripts. If none of those pages contains readable policy text,
+  no report is created and no tab is opened. Up to 30,000 characters of the selected policy text and its page
   address are sent only to Ollama on this device. The report is provisional, keeps the quotes it was
   based on, and never changes the site's score. It is stored on this device for seven days, so
   revisiting that site uses the saved report rather than reading the policy or running the model

@@ -264,6 +264,65 @@ const AppStateSchema = z.object({
     currentSite: z.unknown().optional(),
 }).passthrough();
 
+/** Most sites a single backup may restore. */
+const MAX_IMPORTED_SITES = 10_000;
+
+const SiteEntrySchema = z.object({
+    domain: z.string().min(1).max(253),
+    wss: z.number().finite().min(0).max(100),
+    breakdown: z.object({
+        reputation: z.number().finite().min(0).max(100).optional(),
+        tracking: z.number().finite().min(0).max(100).optional(),
+        cookies: z.number().finite().min(0).max(100).optional(),
+        fingerprinting: z.number().finite().min(0).max(100).optional(),
+        input: z.number().finite().min(0).max(100).optional(),
+        policy: z.number().finite().min(0).max(100).optional(),
+    }).passthrough(),
+    lastAnalyzed: z.union([z.number().finite(), z.string().max(50)]),
+    visitCount: z.number().int().min(0).max(1_000_000).optional(),
+    lastVisit: z.number().finite().optional(),
+    detectionDetails: z.record(z.string(), z.unknown()).optional(),
+    enrichedDetails: z.record(z.string(), z.unknown()).optional(),
+}).passthrough();
+
+const SiteCacheSchema = z.record(z.string().min(1).max(253), SiteEntrySchema);
+
+const TosdrCacheSchema = z.record(z.string().min(1).max(253), z.object({
+    data: z.object({
+        found: z.boolean(),
+        score: z.number().finite().min(0).max(100),
+        grade: z.string().max(4).optional(),
+        source: z.string().max(50).optional(),
+    }).passthrough(),
+    timestamp: z.number().finite(),
+}).passthrough());
+
+/**
+ * Validate every restored site entry and strip a copied report grade or source.
+ * A site entry describes what this browser measured; an imported grade would
+ * otherwise let a crafted backup turn the detector header into a report.
+ */
+function validateSiteCache(value: unknown): Record<string, SiteRiskData> {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        throw new Error('This backup\'s "siteCache" data is not valid.');
+    }
+    if (Object.keys(value).length > MAX_IMPORTED_SITES) {
+        throw new Error('This backup contains too many sites to import.');
+    }
+    const result = SiteCacheSchema.safeParse(value);
+    if (!result.success) throw new Error('This backup contains an invalid site entry.');
+    const sites = result.data as unknown as Record<string, SiteRiskData>;
+    for (const [domain, site] of Object.entries(sites)) {
+        if (site.domain !== domain) throw new Error('This backup contains a site entry for the wrong domain.');
+        const policy = (site.detectionDetails as Record<string, unknown> | undefined)?.policy;
+        if (policy && typeof policy === 'object') {
+            delete (policy as { grade?: unknown }).grade;
+            delete (policy as { source?: unknown }).source;
+        }
+    }
+    return sites;
+}
+
 /**
  * Restores a TraceGuard backup (plaintext or password-protected).
  *
@@ -273,7 +332,11 @@ const AppStateSchema = z.object({
  *
  * @returns The list of storage keys that were restored.
  */
-export async function importAllData(text: string, password: string | null): Promise<string[]> {
+export async function importAllData(
+    text: string,
+    password: string | null,
+    options: { allowPlaintext?: boolean } = {},
+): Promise<string[]> {
     if (text.length > MAX_BACKUP_BYTES) {
         throw new Error('This backup is too large to import (50 MB limit).');
     }
@@ -285,8 +348,19 @@ export async function importAllData(text: string, password: string | null): Prom
         throw new Error('This file is not valid JSON.');
     }
 
+    const isEnvelope = parsed !== null
+        && typeof parsed === 'object'
+        && (parsed as { format?: string }).format === 'traceguard-backup';
+    if (!isEnvelope
+        && parsed !== null
+        && typeof parsed === 'object'
+        && !Array.isArray(parsed)
+        && !options.allowPlaintext) {
+        throw new Error('This backup is not password-protected. Confirm that you want to import unencrypted data.');
+    }
+
     let data: Record<string, unknown>;
-    if (parsed && typeof parsed === 'object' && (parsed as { format?: string }).format === 'traceguard-backup') {
+    if (isEnvelope) {
         const envelope = parsed as { encrypted?: boolean; kdf?: { salt: number[] }; payload?: string };
         if (envelope.encrypted) {
             if (!password) throw new Error('This backup is password-protected. Enter its password to import.');
@@ -322,7 +396,7 @@ export async function importAllData(text: string, password: string | null): Prom
             ? typeof value === 'object' && value !== null && !Array.isArray(value)
             : Array.isArray(value);
         if (!valid) throw new Error(`This backup's "${k}" data is not valid.`);
-        vault.push([k, value]);
+        vault.push([k, k === 'siteCache' ? validateSiteCache(value) : value]);
     }
 
     const plain: Array<[string, unknown]> = [];
@@ -338,10 +412,13 @@ export async function importAllData(text: string, password: string | null): Prom
     }
     if ('tosdr_cache' in data) {
         const value = data.tosdr_cache;
-        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        if (typeof value !== 'object' || value === null || Array.isArray(value)
+            || Object.keys(value).length > MAX_IMPORTED_SITES) {
             throw new Error('This backup contains an invalid rating cache.');
         }
-        plain.push(['tosdr_cache', value]);
+        const result = TosdrCacheSchema.safeParse(value);
+        if (!result.success) throw new Error('This backup contains an invalid rating cache.');
+        plain.push(['tosdr_cache', result.data]);
     }
 
     const session = await chrome.storage.session.get<{ cryptoKeyHex?: string }>('cryptoKeyHex');

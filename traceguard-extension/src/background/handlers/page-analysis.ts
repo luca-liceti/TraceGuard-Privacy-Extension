@@ -35,11 +35,52 @@ export interface PageAnalysisDeps {
     ) => Promise<{ wss: number; reputation: number | undefined }>;
 }
 
+const boundedCount = z.number().int().min(0).max(1_000_000);
+const boundedText = z.string().max(255);
+const boundedTextList = z.array(boundedText).max(500);
+const detectionDetailsSchema = z.object({
+    tracking: z.object({
+        count: boundedCount,
+        // The content script sends counts. Older stored payloads may send
+        // names, so both are accepted and bounded.
+        known: z.union([boundedCount, boundedTextList]),
+        suspicious: z.union([boundedCount, boundedTextList]),
+    }).strict().optional(),
+    cookies: z.object({
+        total: boundedCount,
+        tracking: boundedCount,
+        thirdParty: boundedCount,
+    }).strict().optional(),
+    input: z.object({
+        total: boundedCount,
+        sensitive: boundedCount,
+        types: boundedTextList,
+    }).strict().optional(),
+    policy: z.object({
+        grade: z.string().max(4).optional(),
+        source: z.string().max(50),
+        score: boundedCount.optional(),
+        serviceId: boundedCount.optional(),
+        points: z.array(z.object({ title: boundedText, classification: boundedText }).strict()).max(100).optional(),
+        documents: z.array(z.object({ name: boundedText, url: z.string().max(2_048) }).strict()).max(20).optional(),
+        capturedAt: z.number().finite().optional(),
+    }).strict().optional(),
+    reputation: z.object({
+        checks: boundedTextList,
+        status: boundedText,
+    }).strict().optional(),
+}).strict().optional();
+
 const PageAnalysisSchema = z.object({
     url: z.string(),
     isInitialLoad: z.boolean().optional(),
-    scores: z.record(z.string(), z.number()),
-    detectionDetails: z.record(z.string(), z.any()).optional(),
+    // Only the six detector keys are read, and every score is 0 to 100. A
+    // payload cannot add a new score key or send an out-of-range value.
+    scores: z.record(
+        z.enum(['reputation', 'tracking', 'cookies', 'fingerprinting', 'input', 'policy']),
+        z.number().min(0).max(100),
+    ),
+    detectionDetails: detectionDetailsSchema,
     rawForEnrichment: z.object({
         cookies:        z.array(z.any()).max(500).optional(),
         trackers:       z.array(z.any()).max(500).optional(),

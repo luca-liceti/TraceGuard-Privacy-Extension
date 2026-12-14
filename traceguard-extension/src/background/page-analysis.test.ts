@@ -114,6 +114,32 @@ describe('handlePageAnalysis site cache writes', () => {
 
         expect(await readSiteCache(key)).toEqual({});
     });
+
+    it('rejects an out-of-range or unknown score', async () => {
+        await handlePageAnalysis(
+            { ...payload('https://alpha.example.com/'), scores: { ...SCORES, tracking: 101 } },
+            senderFor('https://alpha.example.com/'),
+        );
+        await handlePageAnalysis(
+            { ...payload('https://alpha.example.com/'), scores: { ...SCORES, madeUp: 50 } },
+            senderFor('https://alpha.example.com/'),
+        );
+
+        expect(await readSiteCache(key)).toEqual({});
+    });
+
+    it('rejects malformed detection details', async () => {
+        await handlePageAnalysis(
+            { ...payload('https://alpha.example.com/'), detectionDetails: { cookies: { total: 'many' } } },
+            senderFor('https://alpha.example.com/'),
+        );
+        await handlePageAnalysis(
+            { ...payload('https://alpha.example.com/'), detectionDetails: { unknownDetector: {} } },
+            senderFor('https://alpha.example.com/'),
+        );
+
+        expect(await readSiteCache(key)).toEqual({});
+    });
 });
 
 describe('handlePageAnalysis while the vault is locked', () => {

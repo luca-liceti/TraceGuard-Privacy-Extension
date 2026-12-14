@@ -21,7 +21,7 @@ type MessageListener = (
 
 function registeredMessageListener(): MessageListener {
     const addListener = chrome.runtime.onMessage.addListener as unknown as { mock: { calls: unknown[][] } };
-    return addListener.mock.calls[0][0] as MessageListener;
+    return addListener.mock.calls[addListener.mock.calls.length - 1][0] as MessageListener;
 }
 
 const SCORES = {
@@ -57,21 +57,26 @@ async function seedState() {
     return key;
 }
 
-function send(listener: MessageListener, message: unknown): Promise<unknown> {
+function sendFrom(listener: MessageListener, message: unknown, tabId: number): Promise<unknown> {
     return new Promise((resolve) => {
         listener(
             message,
-            { id: chrome.runtime.id, tab: { id: 7 } } as chrome.runtime.MessageSender,
+            { id: chrome.runtime.id, tab: { id: tabId } } as chrome.runtime.MessageSender,
             resolve,
         );
     });
 }
 
+function send(listener: MessageListener, message: unknown): Promise<unknown> {
+    return sendFrom(listener, message, 7);
+}
+
 describe('blocked PII confirmation card', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
         vi.resetModules();
         jobMocks.startSummary.mockReset();
         jobMocks.startPolicy.mockReset();
+        await chrome.storage.local.clear();
     });
 
     it('ignores a blocked report when no card is waiting', async () => {
@@ -86,6 +91,96 @@ describe('blocked PII confirmation card', () => {
 
         expect(response).toEqual({ success: true });
         expect(chrome.notifications.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a PII answer from a tab that did not show the card', async () => {
+        await import('./index');
+        const key = await seedState();
+        const listener = registeredMessageListener();
+
+        void send(listener, {
+            type: 'PII_DETECTED',
+            data: {
+                site: DOMAIN,
+                fieldType: 'password',
+                sensitivity: 'HIGH',
+                pageContext: { isLoginPage: false, isCheckoutPage: false },
+            },
+        });
+
+        await vi.waitFor(() => {
+            expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(7, expect.objectContaining({
+                type: 'SHOW_PII_CONFIRM',
+            }));
+        });
+
+        const wrongTab = await sendFrom(listener, {
+            type: 'PII_CONFIRM_RESULT',
+            domain: DOMAIN,
+            safe: true,
+        }, 8);
+        expect(wrongTab).toEqual({ success: false, error: 'tab-mismatch' });
+
+        const stored = await chrome.storage.local.get('piiDetections') as { piiDetections?: string };
+        const records = await decryptData<PIIJournalRecord[]>(key, stored.piiDetections ?? '');
+        const record = records?.find((entry) => entry.site === DOMAIN && entry.fieldType === 'password');
+        expect(record).toBeDefined();
+        expect(isPending(record)).toBe(true);
+
+        const rightTab = await sendFrom(listener, {
+            type: 'PII_CONFIRM_RESULT',
+            domain: DOMAIN,
+            safe: true,
+        }, 7);
+        expect(rightTab).toEqual({ success: true });
+
+        // Let the answer finish writing before the next test resets storage.
+        await vi.waitFor(async () => {
+            const after = await chrome.storage.local.get('piiDetections') as { piiDetections?: string };
+            const settled = await decryptData<PIIJournalRecord[]>(key, after.piiDetections ?? '');
+            expect(isPending(settled?.find((entry) => entry.site === DOMAIN))).toBe(false);
+        });
+    });
+
+    it('binds an answer to the card tab after a worker restart', async () => {
+        await import('./index');
+        await seedState();
+        const firstListener = registeredMessageListener();
+
+        void send(firstListener, {
+            type: 'PII_DETECTED',
+            data: {
+                site: DOMAIN,
+                fieldType: 'password',
+                sensitivity: 'HIGH',
+                pageContext: { isLoginPage: false, isCheckoutPage: false },
+            },
+        });
+
+        await vi.waitFor(async () => {
+            const stored = await chrome.storage.session.get('piiCardTabs');
+            expect((stored.piiCardTabs as Record<string, number> | undefined)?.[DOMAIN]).toBe(7);
+        });
+
+        // A new worker has no in-memory promise. The session record must still
+        // keep the answer tied to tab 7.
+        vi.resetModules();
+        await import('./index');
+        const restartedListener = registeredMessageListener();
+
+        const wrongTab = await sendFrom(restartedListener, {
+            type: 'PII_CONFIRM_RESULT',
+            domain: DOMAIN,
+            safe: true,
+        }, 8);
+        expect(wrongTab).toEqual({ success: false, error: 'tab-mismatch' });
+
+        const rightTab = await sendFrom(restartedListener, {
+            type: 'PII_CONFIRM_RESULT',
+            domain: DOMAIN,
+            safe: true,
+        }, 7);
+        expect(rightTab).toEqual({ success: true });
     });
 
     it('fails safe and warns outside the page when the card is deleted', async () => {

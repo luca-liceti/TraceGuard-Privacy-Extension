@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 715 tests with 6 skipped.
+`npm run test:run` passes 719 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -339,34 +339,58 @@ the product feel finished.
   `handlePageAnalysis` uses the sender URL and ignores a message with no sender
   URL. `page-analysis.test.ts` proves a claimed URL loses to the sender URL and
   that a missing sender URL writes nothing.
-- `[PARTIAL]` **T57. Restrict privileged messages.** Reject allowlist, unlock,
+- `[x]` **T57. Restrict privileged messages.** Reject allowlist, unlock,
   settings, and PII confirm messages that come from a content-script tab.
-  **PARTIAL:** only the two AI job messages reject `_sender.tab`.
-- `[ ]` **T58. Validate payloads.** Scores must be 0 to 100, and
-  `detectionDetails` must match the expected shape. **OPEN:** it is
-  `z.record(z.string(), z.any())`.
-- `[PARTIAL]` **T59. Share one private-host check.** Use it in `fetchPage` and
+  **DONE:** `UNLOCK_VAULT`, `SETTINGS_CHANGED`, and `ADD_TO_ALLOWLIST` reject
+  `_sender.tab` with `extension-view-required`. The PII confirmation remembers
+  the tab that received its card and rejects an answer from any other tab with
+  `tab-mismatch`. `message-router.test.ts` and `pii-card-blocked.test.ts` prove
+  both, including that the wrong-tab answer leaves the record pending.
+- `[x]` **T58. Validate payloads.** Scores must be 0 to 100, and
+  `detectionDetails` must match the expected shape. **DONE:** only the six
+  detector score keys are accepted, each 0 to 100. `detectionDetails` has a
+  typed shape with bounded counts and text and rejects an unknown detector.
+  `page-analysis.test.ts` proves an out-of-range score, an unknown key, and a
+  malformed detail each write nothing.
+- `[x]` **T59. Share one private-host check.** Use it in `fetchPage` and
   `openTab`, and cover 169.254.0.0/16, IPv6 ULA, link-local, 0.0.0.0, CGNAT,
-  non-http(s) URLs, and URLs with credentials. **PARTIAL:** `isPrivateHost` covers
-  loopback, link-local, ULA, and 0.0.0.0; `openTab` checks nothing; CGNAT and
-  credentials are missing.
-- `[ ]` **T60. Stop opening page-supplied links in a normal tab.** Remove the
-  rendered-tab fallback, or open such links without cookies. **OPEN:** the
-  fallback creates a normal tab.
-- `[PARTIAL]` **T61. Validate imports.** Check each `siteCache` and `tosdr_cache`
+  non-http(s) URLs, and URLs with credentials. **DONE:** T60 removed `openTab`.
+  `isAllowedPolicyUrl` is the one rule for fetch and candidates: HTTPS only, no
+  credentials, and no private host. `isPrivateHost` now covers CGNAT
+  100.64.0.0/10, `::`, and IPv4-mapped IPv6 as well. `policy-links.test.ts` and `policy-capture.test.ts`
+  prove HTTP, credentials, CGNAT, ULA, and loopback are never fetched.
+- `[x]` **T60. Stop opening page-supplied links in a normal tab.** Remove the
+  rendered-tab fallback, or open such links without cookies. **DONE:** capture is
+  fetch-only and `PolicyCaptureDeps` has `fetchPage` only. A fetch failure
+  produces `unreadable` with no report and no tab. Help, privacy, and settings
+  copy no longer describes a tab fallback. The policy tests assert no tab
+  fallback dep and no `chrome.tabs.create` call.
+- `[x]` **T61. Validate imports.** Check each `siteCache` and `tosdr_cache`
   entry, strip `policy.source` and `grade`, cap counts, and make plaintext import
-  an explicit, confirmed choice. **PARTIAL:** only the shard maps are checked.
+  an explicit, confirmed choice. **DONE:** every site entry is schema-checked
+  (domain match, score range, and bounded top-level counts and text), and the
+  import stops before writing on an invalid entry. Each site's `detectionDetails.policy` loses
+  `source` and `grade`. More than 10,000 sites or rating entries is rejected.
+  A plaintext file needs the dialog's confirmation checkbox. `export.test.ts`
+  proves the invalid entry, the strip, and the confirmation.
 - `[x]` **T62. Use strict decryption on export.** Abort with a clear error
   instead of writing `{}` or `[]`. **DONE:** `exportAllData` uses
   `decryptDataStrict` and names the field that failed. `export.test.ts` asserts
   the rejection and that no download starts.
-- `[ ]` **T63. Try removing the tabs permission.** Check every `chrome.tabs`
+- `[x]` **T63. Try removing the tabs permission.** Check every `chrome.tabs`
   call first, test in Chrome and one other Chromium browser. Done when the
   install warning no longer asks to read browsing history, or you document why it
-  must stay. **OPEN:** `tabs` is still in the manifest.
-- `[ ]` **T64. Narrow `connect-src`.** Keep arbitrary HTTPS for policy pages and
-  limit `http:` if the code allows it. **OPEN:** it allows
-  `http://localhost:11434 http: https:`.
+  must stay. **DONE:** `ARCHITECTURE.md` documents why it must stay. Without
+  `tabs`, Chrome hides `tab.url` on pages the content script cannot run on, such
+  as `chrome://settings`, and the panel cannot show its cannot-analyze state
+  instead of the empty "navigate to a website" state. The install-warning check
+  in Chrome and a second Chromium browser was not run here, so that observation
+  is unverified; the row's documentation path is complete.
+- `[x]` **T64. Narrow `connect-src`.** Keep arbitrary HTTPS for policy pages and
+  limit `http:` if the code allows it. **DONE:** the CSP is
+  `connect-src 'self' http://localhost:11434 https:`. Remote policy pages are
+  HTTPS only, so plain HTTP is no longer allowed. `manifest-security.test.ts`
+  proves the policy and that no bare `http:` remains.
 - `[x]` **T65. Fix the typing claim.** Do not read `target.value.length`. Fire on
   the first input event, or reword the claim. **DONE:** the input handler no
   longer reads `value` or `value.length`. The first input event reports that
