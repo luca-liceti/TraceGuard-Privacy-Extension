@@ -242,11 +242,11 @@ the product feel finished.
   call. The Help copy no longer says the small model cannot run one. The visual
   check is not done: open the side panel at 360px and 1280px in light and dark,
   with a 0.8B model, and confirm the warning and the report render correctly.
-- `[PARTIAL]` **T39. Label capped counts.** Say "up to the last 100 entries" for
-  the personal-info count, or build it from `crossSiteExposure`. **PARTIAL:**
+- `[x]` **T39. Label capped counts.** Say "up to the last 100 entries" for
+  the personal-info count, or build it from `crossSiteExposure`. **DONE:**
   Your Footprint says "Up to the last 100 entries." beside the count, and
-  `exposure.test.tsx` asserts it. The visual check is not done: open Your
-  Footprint at 360px and 1280px in light and dark and confirm the line fits.
+  `exposure.test.tsx` asserts it. A Chromium review at 360px and 1280px in
+  light and dark shows the line fits under the count with no cut-off.
 - `[PARTIAL]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail
   behind a Help link. **PARTIAL:** the origin failure now shows a short line and
   puts the setup detail behind Help. The other `PolicyReportError` text is still
@@ -407,7 +407,9 @@ the product feel finished.
   `text-success-text`, `text-warning-text`, `text-alert-text`, and
   `text-destructive-text`, and status text uses them. `tokens.test.ts` measures
   each token at 4.5:1 or more on `--background` and `--card`, and the light ring
-  at 3:1. Outstanding: user visual check at 360px and 1280px in light and dark.
+  at 3:1. A Chromium review of the setup, dashboard, and Footprint pages at
+  360px and 1280px in light and dark shows the status text and the Fair badge
+  readable on both backgrounds.
 - `[x]` **T67. Name every icon button.** **DONE:** the notifications bell,
   side-panel lock, search, time range, theme, popup close, and dialog close have
   `t()` accessible names. `notifications.test.ts` pins the bell name and title,
@@ -430,9 +432,9 @@ the product feel finished.
   button carries `aria-expanded` and `aria-controls`, and the first child row
   carries the matching id. `data-table.test.tsx` proves the relation and
   keyboard operation.
-- `[PARTIAL]` **T72. Raise metadata text.** **PARTIAL:** every `text-[10px]`
-  class is now `text-[11px]`. Outstanding: user visual check for cut-off or
-  crowded labels at 360px and 1280px in light and dark.
+- `[x]` **T72. Raise metadata text.** **DONE:** every `text-[10px]` class is
+  now `text-[11px]`. A Chromium review of the dashboard and Footprint at 360px
+  and 1280px in light and dark shows the metadata labels uncut and not crowded.
 - `[x]` **T73. Label the score bar.** **DONE:** the safety bar is a
   `progressbar` with the detector name, 0 to 100 bounds, a current value, and
   `aria-valuetext` (`42 out of 100` or `No data`). `rankings.test.tsx` covers
@@ -472,7 +474,10 @@ the product feel finished.
   `docs/store-listing/listing-description.md`; generated screenshots and media
   stay untracked.
 - `[PARTIAL]` **T82. Add three onboarding lines.** What it scores, what it never sees,
-  when it locks. **OPEN.****PARTIAL:** the setup screen states what TraceGuard scores, that it records the field type and never the value, and when the vault locks. `auth-provider.test.tsx` pins all three lines. Outstanding: user visual check of the setup screen at 360px and 1280px in light and dark.
+  when it locks. **DONE:** the setup screen states what TraceGuard scores,
+  that it records the field type and never the value, and when the vault locks.
+  `auth-provider.test.tsx` pins all three lines. A Chromium review at 360px and
+  1280px in light and dark shows all three lines and the form without clipping.
 - `[x]` **T83. Audit every empty state.** Ledger empty, no site, restricted page,
   locked vault, analysis failed. **OPEN.****DONE:** the ledger table says "No logs found."; the exposure page has named empty cards for handovers, trackers, and holder lists; the restricted-page and locked-vault states have their own copy. No silent empty state remains in the reviewed surfaces.
 
