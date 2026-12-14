@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSummaryPrompt, listOllamaModels, listRunningOllamaModels, summarizeWithOllama } from './ollama';
+import { MAX_SUMMARY_WORDS, SUMMARY_WORD_TARGET } from './limits';
 import type { SummaryRequest } from './types';
 
 const request: SummaryRequest = {
@@ -103,8 +104,9 @@ describe('Ollama summary prompt', () => {
         expect(prompt).toContain('the evidence');
         expect(prompt).toContain('one thing the reader can check');
         // The ask is stricter than the guard, so a small model has room to
-        // overshoot and still pass the 60-word check.
-        expect(prompt).toContain('under 45 words');
+        // overshoot and still pass the hard word check.
+        expect(prompt).toContain(`under ${SUMMARY_WORD_TARGET} words`);
+        expect(SUMMARY_WORD_TARGET).toBeLessThan(MAX_SUMMARY_WORDS);
         expect(prompt).not.toContain('four short sentences');
         expect(prompt).not.toContain('five short sentences');
         // The generic implication sentence added length without evidence.
@@ -261,7 +263,7 @@ describe('Ollama summaries', () => {
         });
         const retryBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
         expect(retryBody.messages.at(-1).content).toContain('too long');
-        expect(retryBody.messages.at(-1).content).toContain('45 words');
+        expect(retryBody.messages.at(-1).content).toContain(`${SUMMARY_WORD_TARGET} words`);
     });
 
     it('uses a fresh abort controller for each retry attempt', async () => {

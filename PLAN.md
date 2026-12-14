@@ -157,12 +157,14 @@ the product feel finished.
   `UNLOCK_VAULT` path opens the target and clears the id. Covered by tests for
   the locked click, the unlock, and a plaintext notification.
 - `[x]` **T25. Measure the buffer quota.** Confirm a long locked session
-  does not hit the 10 MB session limit silently. **DONE:** with the site buffer
-  at its 4 MB JSON cap (about 5.4 MB encrypted) and the other session writers at
-  their caps, 500 clipped diagnostic events and 100 stored summaries with a full
-  32-fact key, the whole session area measures 8,997,080 bytes against the
-  10 MB limit. `storage.test.ts` writes every one of those values and sums all
-  session keys, so raising a cap above the budget fails the test.
+  does not hit the 10 MB session limit silently. **DONE:** the detector log
+  buffer now has its own bound (1,000 entries or 512 KB, newest kept, trim
+  logged at warn), so the only buffer that grew with every navigation while
+  locked is capped. `storage.test.ts` fills the site buffer to its 4 MB JSON
+  cap, writes 5,000 detector logs through `addDetectorLogs` while locked, and
+  adds the 500-event diagnostic and 100-summary caps. The whole session area
+  measures 9,590,454 bytes against the 10 MB limit. Removing the log trim fails
+  the test at 11,962,310 bytes.
 
 ### The PII warning (T26 to T29)
 
@@ -518,8 +520,9 @@ the product feel finished.
   failed 8 tests before the fix was restored.
 - `[PARTIAL]` **T94. AI numbers recorded.** Summary quality and policy agreement meet
   the P1 targets. **PARTIAL:** T41 is done: 1 discard in 30 runs, every accepted
-  audit under 60 words, none that added nothing new. T42 still needs the
-  ToS;DR-graded corpus, so the policy agreement number does not exist yet.
+  audit under 60 words, and 0 accepted audits that added no fact number. T42
+  still needs the ToS;DR-graded corpus, so the policy agreement number does not
+  exist yet.
 - `[PARTIAL]` **T95. Green CI.** Typecheck, unit tests, E2E, axe, and the
   production audit all pass. **PARTIAL:** audit, typecheck, unit tests, build,
   axe, and the new E2E smoke test pass locally. Outstanding: the first green CI

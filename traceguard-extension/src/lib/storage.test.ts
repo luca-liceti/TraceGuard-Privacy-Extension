@@ -33,6 +33,9 @@ import {
     getBufferedVisitCount,
     BUFFERED_SITE_MAX,
     BUFFERED_SITE_BYTES,
+    BUFFERED_LOG_MAX,
+    BUFFERED_LOG_BYTES,
+    trimBufferedDetectorLogs,
 } from './storage';
 import { deriveKeyFromPassword, generateSalt, exportKey, encryptData, decryptData } from './crypto';
 
@@ -137,12 +140,57 @@ describe('locked-vault site buffer', () => {
             ])),
         });
 
+        // The detector log buffer has its own writer and its own cap. The
+        // journal must exist as ciphertext, or a locked write lands in the
+        // plaintext journal instead of the buffer.
+        await chrome.storage.local.set({ detectorLogs: 'encrypted-journal' });
+        await storage.addDetectorLogs(Array.from({ length: 5_000 }, (_, index) => ({
+            detector: 'cookies' as const,
+            domain: `log-${index}.example`,
+            score: 50,
+            details: {},
+            message: 'm'.repeat(300),
+        })), null);
+
         const session = await chrome.storage.session.get(null);
         const totalChars = Object.values(session).reduce<number>((sum, value) => sum + JSON.stringify(value).length, 0);
         // Chrome allows 10 MB for the whole session area. Every stored value
         // here is JSON or base64, so one character is one byte.
         expect(totalChars).toBeLessThan(10 * 1024 * 1024);
     }, 20_000);
+
+    it('trims the locked detector log buffer to both limits and keeps the newest', () => {
+        const logs = Array.from({ length: BUFFERED_LOG_MAX + 20 }, (_, index) => ({
+            id: String(index),
+            timestamp: index,
+            detector: 'cookies' as const,
+            domain: `s${index}.example`,
+            score: 50,
+            details: {},
+            message: 'm',
+        }));
+
+        expect(trimBufferedDetectorLogs(logs)).toBe(20);
+        expect(logs).toHaveLength(BUFFERED_LOG_MAX);
+        expect(logs[0].id).toBe('20');
+        expect(logs[logs.length - 1].id).toBe(String(BUFFERED_LOG_MAX + 19));
+    });
+
+    it('trims the locked detector log buffer by bytes when records are large', () => {
+        const logs = Array.from({ length: 100 }, (_, index) => ({
+            id: String(index),
+            timestamp: index,
+            detector: 'cookies' as const,
+            domain: `s${index}.example`,
+            score: 50,
+            details: {},
+            message: 'm'.repeat(20_000),
+        }));
+
+        expect(trimBufferedDetectorLogs(logs)).toBeGreaterThan(0);
+        expect(new TextEncoder().encode(JSON.stringify(logs)).length).toBeLessThanOrEqual(BUFFERED_LOG_BYTES);
+        expect(logs[logs.length - 1].id).toBe('99');
+    });
 
     it('keeps a buffer below the cap unchanged', () => {
         const map = {

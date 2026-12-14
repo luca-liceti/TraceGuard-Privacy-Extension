@@ -159,6 +159,54 @@ export function trimBufferedSiteCache(map: Record<string, SiteRiskData>): number
     return removed;
 }
 
+/**
+ * Limits for the locked-vault detector log buffer. The flush path keeps at
+ * most 5,000 logs, but that journal is read back only after an unlock, and the
+ * session area is shared with the site buffer and every other writer. Without
+ * a bound here, a long locked session grew this buffer for every navigation
+ * and could reach the 10 MB quota silently. Base64 adds about a third, so the
+ * 512 KB JSON budget stores at roughly 0.7 MB and keeps the measured total
+ * under the quota even when every other writer is at its cap.
+ */
+export const BUFFERED_LOG_MAX = 1_000;
+export const BUFFERED_LOG_BYTES = 512 * 1024;
+
+/**
+ * Trims the locked-vault detector log buffer, dropping the oldest entries
+ * first, the same order the flush and the site buffer use. The trim is logged
+ * at warn because the dropped entries were never written to disk. The newest
+ * entry is always kept, so the current page's findings survive even if one
+ * record is larger than the whole budget.
+ */
+export function trimBufferedDetectorLogs(logs: import('./types').DetectorLogEntry[]): number {
+    if (logs.length === 0) return 0;
+    const encoder = new TextEncoder();
+    const sizeOf = (entry: unknown) => encoder.encode(JSON.stringify(entry) ?? '').length;
+
+    const overCount = Math.max(0, logs.length - BUFFERED_LOG_MAX);
+    const totalBytes = logs.reduce((sum, entry) => sum + sizeOf(entry) + 1, 2);
+    if (overCount === 0 && totalBytes <= BUFFERED_LOG_BYTES) return 0;
+
+    // Walk from the newest entry and keep what fits both limits.
+    let keptBytes = 2;
+    let kept = 0;
+    for (let index = logs.length - 1; index >= 0 && kept < BUFFERED_LOG_MAX; index -= 1) {
+        const size = sizeOf(logs[index]) + 1;
+        if (kept > 0 && keptBytes + size > BUFFERED_LOG_BYTES) break;
+        keptBytes += size;
+        kept += 1;
+    }
+    const removed = logs.length - kept;
+    if (removed === 0) return 0;
+    logs.splice(0, removed);
+    logEvent('storage', 'warn', 'buffered_detector_logs_trimmed', 'Trimmed the locked-vault detector log buffer to its limits', {
+        removed,
+        remaining: logs.length,
+        bytes: keptBytes,
+    });
+    return removed;
+}
+
 /** Stores one site analysis while the vault is locked, then trims to the cap. */
 export async function bufferSiteData(site: SiteRiskData): Promise<void> {
     if (!site?.domain) return;
@@ -253,7 +301,9 @@ async function persistDetectorLogs(
             id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
             timestamp: Date.now()
         }));
-        await writeBuffer('bufferedDetectorLogs', [...buffered, ...stamped]);
+        const combined = [...buffered, ...stamped];
+        trimBufferedDetectorLogs(combined);
+        await writeBuffer('bufferedDetectorLogs', combined);
         return;
     } else {
         logs = (raw || []) as import('./types').DetectorLogEntry[];

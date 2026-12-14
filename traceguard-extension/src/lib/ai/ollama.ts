@@ -1,6 +1,6 @@
 import { logEvent } from '../diagnostics';
 import { validateSummary } from './fact-guard';
-import { MAX_FACT_LABEL_CHARS, MAX_FACT_VALUE_CHARS, MAX_FACTS_PER_REQUEST, MAX_SUMMARY_WORDS, SUMMARY_CHAR_TARGET, SUMMARY_NUM_CTX, SUMMARY_WORD_TARGET } from './limits';
+import { MAX_FACT_LABEL_CHARS, MAX_FACT_VALUE_CHARS, MAX_FACTS_PER_REQUEST, SUMMARY_CHAR_TARGET, SUMMARY_NUM_CTX, SUMMARY_WORD_TARGET } from './limits';
 import type { FactViolation, SummaryRequest, SummaryResult } from './types';
 
 const OLLAMA_ORIGIN = 'http://localhost:11434';
