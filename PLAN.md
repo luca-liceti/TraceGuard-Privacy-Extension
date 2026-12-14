@@ -61,9 +61,9 @@ These block every user-visible improvement.
   in `38ecbe3` and the ratings refresh in `f735fa9`. Both scheduled refresh
   workflows also exist; whether they have kept the data current since is not
   recorded here.
-- `[PARTIAL]` **T5. Check the live store version.** **PARTIAL:** the repository
-  cannot read the live store. Outstanding: open the Chrome Web Store dashboard
-  and record the live version next to `package.json`.
+- `[x]` **T5. Check the live store version.** **DONE:** the public listing shows
+  version 1.14.3, updated October 3, 2026, against 2.1.0 in `package.json`. The
+  store is far behind the repository.
 - `[x]` **T6. Write the changelog entry.** One new top section in
   `CHANGELOG.md`, naming the user-facing effect of this build. **DONE:** the
   v2.0.2 section exists and describes the lock icon, the removed button, the
@@ -513,7 +513,10 @@ the product feel finished.
   was restored.
 - `[PARTIAL]` **T92. Locked-state test.** After a browser restart, the lock is
   visible without opening the extension. **PARTIAL:** the locked toolbar exists
-  since v2.0.1, but the restart check is not recorded.**PARTIAL:** the locked toolbar is tested. Outstanding: restart Chrome and confirm the lock is visible without opening the extension.
+  since v2.0.1. A Playwright restart could not check it: the harness does not
+  fire `runtime.onStartup`, so the title stayed at the manifest default even on
+  a fresh launch. Outstanding: restart real Chrome and confirm the shield is
+  visible without opening the extension.
 - `[x]` **T93. Warning test.** A hostile page cannot hide the PII card. **DONE:**
   T26 to T29 tests cover hiding by inline and stylesheet CSS, a hidden document
   root, moving the host, deleting it, and a later page modal. The revert run
@@ -528,10 +531,15 @@ the product feel finished.
   axe, and the new E2E smoke test pass locally. Outstanding: the first green CI
   run with the E2E step.
 - `[PARTIAL]` **T96. Tag v2.0.0.** Store version 2.0.0, and release notes match the
-  build. **UNKNOWN:** the `v2.0.0` tag exists, but the store version cannot be
-  read from here. T5 and T8 answer it.**PARTIAL:** the v2.0.0 tag exists. Outstanding: confirm the Chrome Web Store version and that the release notes match the build.
+  build. **PARTIAL:** the `v2.0.0` tag exists, but the store never received it.
+  The live store version is 1.14.3, and the v2.0.1 release notes say v2.0.0 was
+  merged but never published. Outstanding: publish a store build whose version
+  matches its tag.
 - `[PARTIAL]` **T97. Review the store listing.** New screenshots, updated description,
-  and privacy answers that match `PRIVACY.md`. **OPEN.****PARTIAL:** the tracked listing copy matches the code. Outstanding: update the Chrome Web Store screenshots, description, and privacy answers in the dashboard.
+  and privacy answers that match `PRIVACY.md`. **PARTIAL:** the tracked copy
+  matches the code, but the public listing still shows the 1.14.3 copy: a
+  different short description and no newer screenshots. Outstanding: update the
+  screenshots, description, and privacy answers in the dashboard.
 
 ## P4: completion and maintenance
 
@@ -548,13 +556,17 @@ Project completion is not "no more ideas". It is this state:
   named decision point.
 - `[PARTIAL]` **T100. Docs match code.** **PARTIAL:** `ARCHITECTURE.md`,
   `README.md`, `PRIVACY.md`, and `PRIVACY_AND_PERMISSIONS.md` now agree on HTTPS
-  policy fetch, no tab fallback, and the typing record. The Chrome Web Store
-  listing text still needs a dashboard check against the tracked listing copy.**PARTIAL:** ARCHITECTURE, README, PRIVACY, and PRIVACY_AND_PERMISSIONS agree with the code. Outstanding: check the Chrome Web Store listing copy against the tracked copy.
+  policy fetch, no tab fallback, and the typing record. The public store listing
+  is the old 1.14.3 copy: its short description is "Real-time privacy scoring
+  and protection." against the tracked "Scores every site on trackers, cookies
+  and policy...". Outstanding: update the listing in the dashboard, then
+  compare again.
 - `[PARTIAL]` **T101. CI covers the real risks.** Audit, unit tests, one E2E smoke
   test, one accessibility run. **PARTIAL:** audit, unit tests, axe, and the E2E
   smoke test are wired into CI. Outstanding: the first green CI run.
-- `[PARTIAL]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
-  **OPEN.****PARTIAL:** the repository has no open P0 or P1 bug record. Outstanding: confirm the issue tracker has no open P0/P1 bug.
+- `[x]` **T102. No P0 or P1 bug is open.** P2 bugs can wait for the next patch.
+  **DONE:** `gh issue list --state open` returns an empty list, so no P0 or P1
+  bug is open.
 - `[x]` **T103. Set a release cadence.** **DONE:** `ROADMAP.md` states one patch
   release per month when a fix exists and weekly automated data refresh.
 - `[x]` **T104. New work needs evidence.** **DONE:** `ROADMAP.md` has the
