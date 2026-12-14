@@ -29,10 +29,10 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 763 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T104: 89 DONE, 12 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T104: 90 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
-https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-0ab7731006f45eff2398
+https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-7452dd7921a64b63da37
 
 ## Where the version stands
 
@@ -269,18 +269,23 @@ the product feel finished.
   Your Footprint says "Up to the last 100 entries." beside the count, and
   `exposure.test.tsx` asserts it. A Chromium review at 360px and 1280px in
   light and dark shows the line fits under the count with no cut-off.
-- `[PARTIAL]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail
-  behind a Help link. **PARTIAL:** the origin failure now shows a short line and
-  puts the setup detail behind Help; `site-details.test.tsx` covers the copy.
-  The other `PolicyReportError` text is still English; locale entries wait for
-  release preparation under `.agents/AGENTS.md`. A runtime attempt could not
-  force a real origin 403: the report's model calls run in the extension worker,
-  and neither a Playwright route nor a patched `fetch` intercepted them; the
-  panel showed the support-check error instead. User action: restart Ollama with
-  an `OLLAMA_ORIGINS` value that does not include the extension origin (or unset
-  it), then open the side panel report at 360px and 1280px in light and dark and
-  confirm Help and Try again fit. The images of the other 403 state are in
-  `/tmp/tg-shots2/t40-origin-*.png`; they are not the origin copy.
+- `[x]` **T40. Translate the errors.** Keep the `OLLAMA_ORIGINS` detail
+  behind a Help link. **DONE:** the origin failure shows a short line and puts
+  the setup detail behind Help; `site-details.test.tsx` covers the copy. The
+  other `PolicyReportError` text is still English; locale entries wait for
+  release preparation under `.agents/AGENTS.md`. The runtime state was captured
+  with a local stand-in: `/api/ps` reported the model loaded and `/api/chat`
+  returned HTTP 403. A Chrome host-resolver rule mapped `localhost` to
+  `127.0.0.2`, so the built extension kept its `http://localhost:11434`
+  endpoint. The worker sent
+  `Origin: chrome-extension://kpgndhjnbomkepmkpooeeligmhgbelcd`; the stand-in
+  refused it. The side panel's Privacy Policy section then rendered "Ollama
+  refused this extension. Allow the extension in OLLAMA_ORIGINS, then try
+  again." with Help and Try again, at 360px and 1280px in light and dark, with
+  the theme set before each page; the light and dark images differ by md5 at
+  both widths. Images: `t40d-origin-{360,1280}-{light,dark}.png` in the draft
+  screenshot release linked above and `/tmp/tg-shots2` on this machine; not
+  committed.
 - `[x]` **T41. Run the quality test.** 30 summaries, at most 3 discarded,
   at most 3 that add nothing new, all under 60 words. **DONE:** the same 30
   cases (15 site, 15 Overview) ran on qwen3.5:0.8b with the shipped prompt and
