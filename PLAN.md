@@ -26,19 +26,19 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 763 tests with 6 skipped. `npx playwright test` passes
+`npm run test:run` passes 767 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T104: 90 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T105: 91 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
 
 ## Where the version stands
 
-- `traceguard-extension/package.json` is at 2.1.1. The newest git tag is
-  `v2.0.1`. The top `CHANGELOG.md` section is v2.1.1.
-- So 2.1.1 is written and tested, but it is not tagged and not on the store.
+- `traceguard-extension/package.json` is at 2.2.0. The newest git tag is
+  `v2.0.1`. The top `CHANGELOG.md` section is v2.2.0.
+- So 2.2.0 is written and tested, but it is not tagged and not on the store.
   This is the same drift T9 exists to stop.
 
 ## P0: ship the current build
@@ -68,7 +68,7 @@ These block every user-visible improvement.
   workflows also exist; whether they have kept the data current since is not
   recorded here.
 - `[x]` **T5. Check the live store version.** **DONE:** the public listing shows
-  version 1.14.3,   updated October 3, 2026, against 2.1.1 in `package.json`. The
+  version 1.14.3,   updated October 3, 2026, against 2.2.0 in `package.json`. The
   store is far behind the repository.
 - `[x]` **T6. Write the changelog entry.** One new top section in
   `CHANGELOG.md`, naming the user-facing effect of this build. **DONE:** the
@@ -76,7 +76,7 @@ These block every user-visible improvement.
   footer warning, and the browser-start reminder.
 - `[PARTIAL]` **T7. Tag and release.** Tag `main` and push the tag. Done when the
   Release workflow is green and the store upload step runs or is skipped for a
-  known reason. **PARTIAL:** `v2.0.1` shipped this way; 2.1.1 has no tag.
+  known reason. **PARTIAL:** `v2.0.1` shipped this way; 2.2.0 has no tag.
   User action: approve the release; then tag `main` at the current version and
   push the tag. No code change remains.
 - `[PARTIAL]` **T8. Verify the release.** Install from the store, not from `dist`, and
@@ -86,9 +86,9 @@ These block every user-visible improvement.
   open the popup on a normal page, and confirm the score appears.
 - `[PARTIAL]` **T9. Fix the release process.** Every merged fix that ships gets its own
   tag within one week. Done when `CHANGELOG.md` and `git tag` have the same
-  newest version. **PARTIAL:** `CHANGELOG.md` says 2.1.1 and the newest tag says
+  newest version. **PARTIAL:** `CHANGELOG.md` says 2.2.0 and the newest tag says
   v2.0.1; the rule is written in `.agents/AGENTS.md`, but the drift remains
-  until 2.1.1 is tagged. User action: approve and push the 2.1.1 tag; the drift
+  until 2.2.0 is tagged. User action: approve and push the 2.2.0 tag; the drift
   closes when the tag matches `CHANGELOG.md`.
 
 ## P1: v2.0, the trust release
@@ -658,7 +658,19 @@ Project completion is not "no more ideas". It is this state:
   admission rule, and `.agents/AGENTS.md` requires a named behaviour, a gate, and
   a kill criterion before a roadmap item is added.
 
-After T104, the project is complete in the only sense that matters: it is stable,
+- `[x]` **T105. Refresh the two ledger pages.** Rebuild Your Footprint and
+  Rankings & Stats on the shadcn card and table structure, with one shared
+  empty state and, on Rankings, 30-day counts in place of the lifetime totals.
+  **DONE:** both
+  pages use `CardHeader` with `CardAction`, the shadcn `Table` for the top
+  offenders and the risk breakdown, and `EmptyState`. The risk breakdown shows
+  "No data" when a detector has no events; `riskLevelFor` and the footprint
+  summary counts are tested. Runtime shots at 360px and 1280px in light and
+  dark: `exposure-{360,1280}-{light,dark}.png` and
+  `rankings-{360,1280}-{light,dark}.png` in `/tmp/tg-ui` on this machine; not
+  committed.
+
+After T105, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
 unfinished one.
 

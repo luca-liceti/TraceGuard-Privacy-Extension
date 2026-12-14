@@ -2,6 +2,20 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.2.0
+
+**What's new**
+
+- Your Footprint and Rankings & Stats have a new layout built from the shadcn card and table parts.
+- Your Footprint opens with four counts: sites that received data, data types handed over, tracker companies, and entries to review.
+- Rankings & Stats opens with 30-day risk events and personal-data entries, plus current sites below your threshold and current average site safety.
+- Top offenders and the risk breakdown are now tables. The threat categories have a named color legend.
+
+**What was fixed**
+
+- A detector with no events no longer reads Low in the risk breakdown. It reads No data.
+- The lifetime threat and personal-data totals on Rankings & Stats were replaced by 30-day counts, matching the rule that removed the lifetime counters from Overview.
+
 ## v2.1.1
 
 **What was fixed**
