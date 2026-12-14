@@ -168,6 +168,26 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
 });
 
 /**
+ * The card's last line of defence. A page can delete any DOM node, so when it
+ * deletes the card's host, the warning moves to a system notification the page
+ * cannot reach. The entry itself is already penalized by the blocked handler.
+ */
+async function notifyBlockedPiiCard(domain: string): Promise<void> {
+    try {
+        await chrome.notifications.create('pii-card-blocked', {
+            type: 'basic',
+            iconUrl: 'src/assets/icons/icon-128.png',
+            title: i18n.t('TraceGuard warning blocked'),
+            message: i18n.t('A page hid a warning about personal info on {{domain}}. Treat the site as unsafe and open the dashboard.', { domain }),
+            priority: 2,
+            requireInteraction: true,
+        });
+    } catch (error) {
+        captureError('pii', error, 'pii_card_blocked_notice_failed');
+    }
+}
+
+/**
  * Completes a click that happened while the vault was locked. The unlock has
  * just flushed the buffer, so the notification list can be decrypted now.
  */
@@ -1164,6 +1184,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             recordError('PII confirmation answer failed', String(error));
             sendResponse({ success: false, error: String(error) });
         });
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // PII_CONFIRM_BLOCKED: The page removed or hid the confirmation card
+    // -------------------------------------------------------------------------
+    if (message.type === 'PII_CONFIRM_BLOCKED') {
+        const domain = String(message.domain || '').toLowerCase();
+        const pending = domain ? pendingPIIConfirms.get(domain) : undefined;
+        // Only a live card has a pending answer. Without one there is nothing to
+        // fail safe, and a page could otherwise trigger notices by guessing names.
+        if (!pending) {
+            sendResponse({ success: true });
+            return true;
+        }
+        pendingPIIConfirms.delete(domain);
+        if (pending.timer) clearTimeout(pending.timer);
+        // Fail safe: a card the user could not see never vouched for the site.
+        pending.resolve(false);
+        logEvent('pii', 'warn', 'pii_confirm_blocked', 'The page removed the PII confirmation card; the entry is penalized', { domain });
+        void notifyBlockedPiiCard(domain);
+        sendResponse({ success: true });
         return true;
     }
 

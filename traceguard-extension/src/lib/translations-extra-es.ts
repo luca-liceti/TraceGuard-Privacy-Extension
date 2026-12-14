@@ -3,6 +3,7 @@ export const es = [
   "1 error",
   "1 sitio",
   "1 visita aún sin guardar",
+  "Una página ocultó un aviso sobre información personal en {{domain}}. Considera el sitio inseguro y abre el panel de control.",
   "Un sitio o resultado de rastreador parece incorrecto",
   "Todos los niveles de alerta. Hasta cinco alertas del sistema por sesión del navegador.",
   "Analizando la política",
@@ -197,6 +198,7 @@ export const es = [
   "No se pudieron leer las visitas pendientes de guardar.",
   "TraceGuard no puede analizar esta página. Solo lee páginas http y https.",
   "TraceGuard está bloqueado",
+  "Aviso de TraceGuard bloqueado",
   "Desbloquea TraceGuard para guardar la actividad registrada desde que se inició el navegador. Si cierras el navegador antes, se perderá.",
   "Área más débil",
 ];

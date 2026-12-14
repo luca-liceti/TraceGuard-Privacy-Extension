@@ -13,6 +13,9 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - The locked-vault site buffer now stops at 500 sites or 4 MB of buffered records, whichever comes first, and drops the oldest analysis first. It used to grow without a limit toward the 10 MB session quota. The lock screen says how many visits are waiting to be saved, so a long locked session shows what is at risk before you close the browser. If the buffer cannot be read, the screen says so instead of showing nothing.
 - The confirmation card no longer drops its history line while the vault is locked. It says that the history is unavailable until you unlock, instead of showing nothing.
 - Clicking a notification while the vault is locked now opens the page it points at after you unlock, instead of losing the target.
+- The personal-info warning card now opens in a protected top layer. A page can no longer hide or restyle it with CSS, move it out of view, or cover it with its own popup. Escape counts as keeping the warning.
+- If a page deletes the warning card or hides the whole document, TraceGuard treats the warning as unanswered, applies the penalty, and shows a system notification instead.
+- The in-page status toast uses the same protection, so a page cannot hide or restyle it either.
 
 ## v2.0.1
 

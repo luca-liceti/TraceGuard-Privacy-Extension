@@ -3,6 +3,7 @@ export const de: Record<string, string> = {
   "1 error": "1 Fehler",
   "1 site": "1 Website",
   "1 visit not saved yet": "1 Besuch noch nicht gespeichert",
+  "A page hid a warning about personal info on {{domain}}. Treat the site as unsafe and open the dashboard.": "Eine Seite hat eine Warnung zu persönlichen Daten auf {{domain}} verborgen. Behandle die Website als unsicher und öffne das Dashboard.",
   "A site or tracker result looks wrong": "Eine Website oder ein Tracker-Ergebnis scheint falsch zu sein",
   "All alert levels. Up to five system alerts per browser session.": "Alle Warnstufen. Bis zu fünf Systemwarnungen pro Browsersitzung.",
   "Analyzing the policy": "Richtlinie wird analysiert",
@@ -197,6 +198,7 @@ export const de: Record<string, string> = {
   "The visits waiting to be saved could not be read.": "Die noch nicht gespeicherten Besuche konnten nicht gelesen werden.",
   "TraceGuard cannot analyze this page. It only reads http and https pages.": "TraceGuard kann diese Seite nicht analysieren. Es liest nur http- und https-Seiten.",
   "TraceGuard is locked": "TraceGuard ist gesperrt",
+  "TraceGuard warning blocked": "TraceGuard-Warnung blockiert",
   "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.": "Entsperren Sie TraceGuard, um die seit dem Browserstart aufgezeichnete Aktivität zu speichern. Wenn Sie den Browser vorher schließen, geht sie verloren.",
   "Weakest area": "Schwächster Bereich",
 };

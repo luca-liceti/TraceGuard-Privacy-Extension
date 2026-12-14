@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 676 tests with 6 skipped.
+`npm run test:run` passes 689 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -165,17 +165,39 @@ the product feel finished.
 
 ### The PII warning (T26 to T29)
 
-- `[ ]` **T26. Stop the page from hiding the PII card.** Put the card in a
+- `[x]` **T26. Stop the page from hiding the PII card.** Put the card in a
   top-layer `dialog.showModal()` inside the closed shadow root, and restore the
-  host's display with a `MutationObserver`. **OPEN:** `src/content/pii-confirm.ts`
-  has the closed shadow root only.
-- `[ ]` **T27. Apply the same fix to the toast.** `src/content/toast.ts` has the
-  same weakness. **OPEN.**
-- `[ ]` **T28. Add a fallback for critical warnings.** If the page removes the
-  host, use a system notification or the side panel. **OPEN.**
-- `[ ]` **T29. Add a hostile-page test.** A test page hides the host with CSS and
+  host's display with a `MutationObserver`. **DONE:** the card opens in a modal
+  `<dialog>` from a closed shadow, with its host beside `<body>` and every host
+  style inline `!important`. The guard re-applies the style after inline or
+  stylesheet tampering, puts the host back after a move, and blocks at most
+  three moves. A page modal opened later is covered by re-opening the card on
+  top. Hiding `<html>` cannot be fixed from inside the document, so a poll
+  reports it and the worker fails safe. The audit agent rendered the card CSS in
+  Chrome at 360px and 1280px in both themes and found it readable, with buttons
+  fitting at 360px; there was no click-through of the live extension page.
+- `[x]` **T27. Apply the same fix to the toast.** `src/content/toast.ts` has the
+  same weakness. **DONE:** the toast uses the same protected host, enters the
+  top layer with a manual popover when the API exists, and keeps a responsive
+  `max-width` at narrow widths. Four tests cover the closed root, the style
+  guard, the popover request, and the six-second dismissal.
+- `[x]` **T28. Add a fallback for critical warnings.** If the page removes the
+  host, use a system notification or the side panel. **DONE:** deletion, a
+  repeated move, or a hidden document root sends `PII_CONFIRM_BLOCKED`. The
+  worker only accepts it for a card that is actually waiting, resolves that card
+  as unsafe so the penalty is applied, logs it, and shows a `requireInteraction`
+  system notification. `pii-card-blocked.test.ts` proves the journal record is
+  settled as not exempt with a negative score impact, not just that a notice was
+  created.
+- `[x]` **T29. Add a hostile-page test.** A test page hides the host with CSS and
   removes it, and the warning must still reach the user. Done when the test fails
-  on today's code and passes after the fix. **OPEN.**
+  on today's code and passes after the fix. **DONE:** `pii-confirm.test.ts` and
+  `toast.test.ts` cover inline and stylesheet `!important` hiding, a move into a
+  hidden wrapper, deletion, a hidden document root, a later page modal, and
+  Escape. I reverted the style and tree observers and the `showModal` call: five
+  tests failed. I then reverted the root poll, the page-modal re-open, and
+  `pending.resolve(false)`: three more tests failed. Restoring them made all of
+  them pass.
 
 ### Summaries (T30 to T41)
 

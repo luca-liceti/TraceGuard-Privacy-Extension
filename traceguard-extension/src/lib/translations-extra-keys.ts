@@ -3,6 +3,7 @@ export const translationKeys = [
   "1 error",
   "1 site",
   "1 visit not saved yet",
+  "A page hid a warning about personal info on {{domain}}. Treat the site as unsafe and open the dashboard.",
   "A site or tracker result looks wrong",
   "All alert levels. Up to five system alerts per browser session.",
   "Analyzing the policy",
@@ -197,6 +198,7 @@ export const translationKeys = [
   "The visits waiting to be saved could not be read.",
   "TraceGuard cannot analyze this page. It only reads http and https pages.",
   "TraceGuard is locked",
+  "TraceGuard warning blocked",
   "Unlock TraceGuard to save the activity recorded since the browser started. If you close the browser first, it is lost.",
   "Weakest area",
 ] as const;
