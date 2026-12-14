@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.1.1
+
+**What was fixed**
+
+- The unlock screen is back to its original single-card layout. The vault-lock footer note is gone, so the screen shows the password field and one **Unlock Vault** button again. The setup screen still states when the vault locks.
+
 ## v2.1.0
 
 **What's new**

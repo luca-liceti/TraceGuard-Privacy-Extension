@@ -1,7 +1,7 @@
 "use client"
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react"
-import { Key, ShieldUser, AlertCircle, Lock } from "lucide-react"
+import { Key, ShieldUser, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -471,10 +471,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 </Button>
               </div>
             </form>
-            <p className="mt-4 flex items-start gap-2 text-[11px] leading-4 text-muted-foreground">
-              <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-              <span>{vaultLockWarning}</span>
-            </p>
             {bufferedVisits !== 0 && (
               <p className="mt-2 text-center text-[11px] leading-4 text-muted-foreground">
                 {bufferedVisits === null

@@ -31,7 +31,9 @@ describe('AuthProvider auto-lock', () => {
         await chrome.storage.session.remove('cryptoKeyHex');
 
         await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
-        expect(screen.getByText('The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.')).toBeTruthy();
+        // The lock screen keeps its original single-card layout: the unlock
+        // field and one button, with no lock-cost footer under them.
+        expect(screen.queryByText('The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.')).toBeNull();
     });
 
     it('does not offer a dashboard shortcut on the lock screen', async () => {
