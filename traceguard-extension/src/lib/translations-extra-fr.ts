@@ -36,6 +36,7 @@ export const fr: Record<string, string> = {
   "Guides to TraceGuard's scores, settings, local data, and optional network features.": "Guides sur les scores, les paramètres, les données locales et les fonctionnalités réseau facultatives de TraceGuard.",
   "Help topics": "Rubriques d'aide",
   "Hide password": "Masquer le mot de passe",
+  "History is unavailable while the vault is locked. Unlock to see who else holds this.": "L'historique n'est pas disponible tant que le coffre est verrouillé. Déverrouillez-le pour voir qui d'autre le détient.",
   "How is a local policy report different from a rating?": "En quoi un rapport de politique local diffère-t-il d'une évaluation ?",
   "How this site says it handles your data, read on this device.": "La façon dont ce site déclare traiter vos données, lue sur cet appareil.",
   "I forgot my Master Password": "J'ai oublié mon mot de passe principal",

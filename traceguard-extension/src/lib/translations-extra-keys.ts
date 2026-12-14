@@ -36,6 +36,7 @@ export const translationKeys = [
   "Guides to TraceGuard's scores, settings, local data, and optional network features.",
   "Help topics",
   "Hide password",
+  "History is unavailable while the vault is locked. Unlock to see who else holds this.",
   "How is a local policy report different from a rating?",
   "How this site says it handles your data, read on this device.",
   "I forgot my Master Password",

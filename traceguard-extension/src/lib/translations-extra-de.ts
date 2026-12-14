@@ -36,6 +36,7 @@ export const de: Record<string, string> = {
   "Guides to TraceGuard's scores, settings, local data, and optional network features.": "Anleitungen zu TraceGuards Scores, Einstellungen, lokalen Daten und optionalen Netzwerkfunktionen.",
   "Help topics": "Hilfethemen",
   "Hide password": "Passwort verbergen",
+  "History is unavailable while the vault is locked. Unlock to see who else holds this.": "Der Verlauf ist nicht verfügbar, solange der Tresor gesperrt ist. Entsperren Sie ihn, um zu sehen, wer sonst noch darüber verfügt.",
   "How is a local policy report different from a rating?": "Wie unterscheidet sich ein lokaler Richtlinienbericht von einer Bewertung?",
   "How this site says it handles your data, read on this device.": "Wie diese Website nach eigenen Angaben mit deinen Daten umgeht, auf diesem Gerät gelesen.",
   "I forgot my Master Password": "Ich habe mein Master-Passwort vergessen",

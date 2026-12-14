@@ -36,6 +36,7 @@ export const es = [
   "Guías sobre las puntuaciones, los ajustes, los datos locales y las funciones de red opcionales de TraceGuard.",
   "Temas de ayuda",
   "Ocultar contraseña",
+  "El historial no está disponible mientras la bóveda está bloqueada. Desbloquéala para ver quién más lo tiene.",
   "¿En qué se diferencia un informe local de la política de una valoración?",
   "Cómo dice este sitio que trata tus datos, leído en este dispositivo.",
   "He olvidado mi contraseña maestra",

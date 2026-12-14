@@ -77,6 +77,30 @@ describe('locked-vault site buffer', () => {
         expect(map['h0.example']).toBeUndefined();
     });
 
+    it('keeps a full buffer under the session quota (T25)', async () => {
+        const map: Record<string, any> = {};
+        const padding = 'x'.repeat(10_000);
+        let index = 0;
+        let approxBytes = 2;
+        while (approxBytes < BUFFERED_SITE_BYTES - 20_000 && index < 1000) {
+            const domain = `q${index}.example`;
+            const site = { ...bufferedSite(domain, index), padding };
+            map[domain] = site;
+            approxBytes += JSON.stringify(site).length + domain.length + 6;
+            index += 1;
+        }
+        expect(index).toBeGreaterThan(300);
+        expect(trimBufferedSiteCache(map)).toBe(0);
+
+        await writeBuffer('bufferedSiteCache', map);
+        const stored = (await chrome.storage.session.get('bufferedSiteCache')).bufferedSiteCache as string;
+        expect(typeof stored).toBe('string');
+        // Base64 text is one byte per character. The 10 MB session quota is
+        // shared by every buffer, so this proves the site buffer cannot fill it
+        // on its own.
+        expect(stored.length).toBeLessThan(6 * 1024 * 1024);
+    });
+
     it('keeps a buffer below the cap unchanged', () => {
         const map = {
             'a.example': bufferedSite('a.example', 1),

@@ -26,7 +26,7 @@ each task checked against the code on the date above.
 
 Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 (which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 662 tests with 6 skipped.
+`npm run test:run` passes 670 tests with 6 skipped.
 
 ## Where the version stands
 
@@ -142,13 +142,23 @@ the product feel finished.
   `getBufferedVisitCount` feeds the lock-screen line, covered by tests for 3
   visits, 1 visit, and 0, and the locked write path has a handler test. The new
   line still needs the visual check at 360px and 1280px in both themes.
-- `[ ]` **T23. Keep the ledger line in the PII card while locked.** Read buffered
-  exposure, or say that history is unavailable. **OPEN:** `formatPIILedgerNote`
-  in `background/index.ts` returns nothing when there is no ledger context.
-- `[ ]` **T24. Make notification clicks survive the lock.** Store a pending
-  target and open it after unlock. **OPEN:** no pending-target storage exists.
-- `[ ]` **T25. Measure the buffer quota.** Confirm a long locked session does not
-  hit the 10 MB session limit silently. **OPEN:** no measurement or test.
+- `[PARTIAL]` **T23. Keep the ledger line in the PII card while locked.** Read
+  buffered exposure, or say that history is unavailable. **PARTIAL:** chose the
+  honest fallback. `formatPIILedgerNote` returns "History is unavailable while
+  the vault is locked. Unlock to see who else holds this." when locked, instead
+  of a partial count from the buffer that would read as complete. Unit tests
+  cover locked, unlocked, and no-ledger. The card still needs the visual check
+  on a real page.
+- `[x]` **T24. Make notification clicks survive the lock.** Store a pending
+  target and open it after unlock. **DONE:** a locked click keeps the id in
+  `pendingNotificationTarget` (session storage) and opens the lock screen; the
+  `UNLOCK_VAULT` path opens the target and clears the id. Covered by tests for
+  the locked click, the unlock, and a plaintext notification.
+- `[PARTIAL]` **T25. Measure the buffer quota.** Confirm a long locked session
+  does not hit the 10 MB session limit silently. **PARTIAL:** a full buffer of
+  about 400 records of 10 KB stores under 6 MB in the test, so site data alone
+  cannot fill the 10 MB session quota. The other session buffers are not
+  measured.
 
 ### The PII warning (T26 to T29)
 

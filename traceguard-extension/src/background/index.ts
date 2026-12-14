@@ -121,27 +121,65 @@ async function createNotification(
     }
 }
 
-chrome.notifications.onClicked.addListener(async (notificationId) => {
+const PENDING_NOTIFICATION_TARGET = 'pendingNotificationTarget';
+const DASHBOARD_URL = 'src/dashboard/index.html';
+
+/**
+ * Opens what a notification click points at. Returns 'locked' when the list is
+ * encrypted and the vault is closed, so the caller can keep the click for the
+ * unlock instead of losing it to the dashboard home page.
+ */
+async function openNotificationTarget(notificationId: string): Promise<'opened' | 'not-found' | 'locked'> {
     // Notifications are stored encrypted whenever the vault has been set up,
-    // so decrypt before looking up the clicked id. Without this, every click
-    // would fall through to the generic dashboard.
+    // so decrypt before looking up the clicked id.
     const key = await getCryptoKey();
     const result = await chrome.storage.local.get('notifications');
     const raw = result.notifications;
     let notifications: any[] = [];
     if (typeof raw === 'string') {
-        if (key) notifications = (await decryptData<any[]>(key, raw)) || [];
+        if (!key) return 'locked';
+        notifications = (await decryptData<any[]>(key, raw)) || [];
     } else {
         notifications = Array.isArray(raw) ? raw : [];
     }
     const notification = notifications.find((n: any) => n.id === notificationId);
-    
-    if (notification && notification.actionUrl) {
-        chrome.tabs.create({ url: chrome.runtime.getURL(`src/dashboard/index.html#${notification.actionUrl}`) });
-    } else {
-        chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html') });
+    if (!notification) return 'not-found';
+    const path = notification.actionUrl;
+    chrome.tabs.create({ url: chrome.runtime.getURL(path ? `${DASHBOARD_URL}#${path}` : DASHBOARD_URL) });
+    return 'opened';
+}
+
+chrome.notifications.onClicked.addListener(async (notificationId) => {
+    try {
+        const result = await openNotificationTarget(notificationId);
+        if (result === 'opened') return;
+        if (result === 'locked') {
+            // The click cannot be resolved until the list is readable. Keep the
+            // id, and show the lock screen now so the click has a visible result.
+            await chrome.storage.session.set({ [PENDING_NOTIFICATION_TARGET]: notificationId });
+        }
+        chrome.tabs.create({ url: chrome.runtime.getURL(DASHBOARD_URL) });
+    } catch (error) {
+        logEvent('background', 'warn', 'notification_click_failed', 'Could not open the clicked notification', {
+            error: String(error),
+        });
+        chrome.tabs.create({ url: chrome.runtime.getURL(DASHBOARD_URL) });
     }
 });
+
+/**
+ * Completes a click that happened while the vault was locked. The unlock has
+ * just flushed the buffer, so the notification list can be decrypted now.
+ */
+async function openPendingNotificationTarget(): Promise<void> {
+    const stored = await chrome.storage.session.get(PENDING_NOTIFICATION_TARGET);
+    const id = stored[PENDING_NOTIFICATION_TARGET];
+    if (typeof id !== 'string' || !id) return;
+    const result = await openNotificationTarget(id);
+    // 'locked' keeps the target for the next unlock. 'not-found' clears it:
+    // the lock screen already opened for this click, so a second tab is noise.
+    if (result !== 'locked') await chrome.storage.session.remove(PENDING_NOTIFICATION_TARGET);
+}
 
 const DATABASE_REFRESH_ALARM = 'databaseRefresh';
 const CLEANUP_ALARM = 'cleanupLogs';
@@ -1160,6 +1198,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 logEvent('background', 'warn', 'unlock_site_sync_failed', 'Could not refresh the active site after unlock', { error: String(error) });
             }))
             .then(() => setToolbarLocked(false))
+            // A notification clicked while locked was kept for this moment, when
+            // the list is readable again. A failure is reported and must not
+            // fail the unlock itself.
+            .then(() => openPendingNotificationTarget().catch(error => {
+                logEvent('background', 'warn', 'pending_notification_open_failed', 'Could not open the notification target after unlock', { error: String(error) });
+            }))
             .then(() => sendResponse({ success: true }))
             .catch(error => {
                 // A failed flush must not leave the unlock request unanswered.
@@ -1311,11 +1355,20 @@ function siteCountLabel(count: number): string {
     return count === 1 ? i18n.t('1 site') : i18n.t('{{count}} sites', { count });
 }
 
-/** Turns the prior-exposure counts into the one line shown on the card. */
-function formatPIILedgerNote(
+/**
+ * Turns the prior-exposure counts into the one line shown on the card. While
+ * the vault is locked the ledger cannot be read, so the card says so instead
+ * of dropping the line: a missing line reads as "nothing is known", which is
+ * not the same as "not available".
+ */
+export function formatPIILedgerNote(
     context: PIILedgerContext | null | undefined,
     fieldType: string,
+    vaultLocked = false,
 ): string | undefined {
+    if (vaultLocked) {
+        return i18n.t('History is unavailable while the vault is locked. Unlock to see who else holds this.');
+    }
     if (!context) return undefined;
     const field = i18n.t(fieldType);
 
@@ -1378,7 +1431,7 @@ async function askForSiteConfirmation(
     decision: PIIEntryDecision,
     siteWSS: number,
     tabId?: number,
-    ledgerContext?: PIILedgerContext | null,
+    ledgerNote?: string,
 ): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
         const finish = (safe: boolean) => {
@@ -1428,7 +1481,7 @@ async function askForSiteConfirmation(
                     message: i18n.t(decision.message),
                     siteWSS,
                     costNote: i18n.t('Here it costs {{cost}} points. On a site we could vouch for, {{safeCost}}.', { cost, safeCost }),
-                    ledgerNote: formatPIILedgerNote(ledgerContext, event.fieldType),
+                    ledgerNote,
                     texts,
                 }
             }).catch((error) => {
@@ -1684,6 +1737,9 @@ async function handlePIIDetection(message: any, tabId?: number) {
         // Read the ledger before writing the handover. The card is asking about
         // prior exposure, so the entry it is gating must not count itself.
         const ledgerContext = await readPIILedgerContext(key, event.site, event.fieldType);
+        // A locked vault cannot read the ledger, so the card says the history is
+        // unavailable rather than showing no line at all.
+        const ledgerNote = formatPIILedgerNote(ledgerContext, event.fieldType, !key);
 
         // Write the handover before the card, not after. The card decides the
         // penalty; it must never decide whether the entry exists.
@@ -1707,7 +1763,7 @@ async function handlePIIDetection(message: any, tabId?: number) {
                 recordError('PII finalize failed', String(error));
             });
         };
-        askForSiteConfirmation(event, decision, siteWSS, tabId, ledgerContext)
+        askForSiteConfirmation(event, decision, siteWSS, tabId, ledgerNote)
             .then(finalizeQueued)
             .catch((error) => {
                 recordError('PII confirmation failed', String(error));
