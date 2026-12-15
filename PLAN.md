@@ -749,12 +749,14 @@ Project completion is not "no more ideas". It is this state:
   below your threshold in `section-cards.tsx`. `StatCard` is compact and pins
   its footer to the bottom. `WeeklyDigestSection` is three `StatCard`s.
   `SafetyBadge` in `src/components/traceguard/safety-badge.tsx` is used by the
-  Overview table, the Footprint ledger, Rankings, and the company page.
+  Overview table and its expanded visits, the command-palette site list, the
+  Footprint ledger, Rankings, and the company page. A grouped Overview row
+  passes the worst visit's own score, so the band word and the tooltip agree.
   `buildCompanyProfile` matches hosts with and without `www.` and the company
   table says when no data was entered. The Rankings table is flush in its card
   and the Weakest area column and helper are gone. The tracker company cell
   lines up with its header and the sites covered column is right-aligned.
-  Focused tests pass 51 tests (6 skipped translation release checks), `npm run
+  Focused tests pass 53 tests (6 skipped translation release checks), `npm run
   build` (which runs the typecheck) exits 0, and `npm run lint` reports 0
   errors. Runtime shots at 360px and 1280px in light and dark are in
   `/tmp/tg-visual3` on this machine; not committed. The shots came from a dev

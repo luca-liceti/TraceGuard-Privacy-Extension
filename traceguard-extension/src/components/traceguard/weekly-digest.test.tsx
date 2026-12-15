@@ -205,6 +205,22 @@ describe('weekly digest', () => {
         expect(within(section).getByText('Beta Metrics')).toBeInTheDocument()
     })
 
+    it('caps the digest lists and counts the rest', async () => {
+        const siteCache: Record<string, unknown> = {}
+        for (let index = 1; index <= 5; index++) {
+            siteCache[`low${index}.example`] = trackedSite(`low${index}.example`, 20 + index, `Org ${index}`)
+        }
+        await chrome.storage.local.set({ piiDetections: [], 'siteCache:v1:00': siteCache })
+        renderFootprint()
+
+        const section = await screen.findByRole('region', { name: 'Weekly digest' })
+        // Five low-scoring sites and five tracker companies: the strip shows
+        // three sites and four companies, then counts the rest.
+        expect(within(section).getByText('and 2 more')).toBeInTheDocument()
+        expect(within(section).getByText('and 1 more')).toBeInTheDocument()
+        expect(within(section).queryByText('low4.example')).not.toBeInTheDocument()
+    })
+
     it('does not show a digest for a week with no activity', async () => {
         renderFootprint()
 

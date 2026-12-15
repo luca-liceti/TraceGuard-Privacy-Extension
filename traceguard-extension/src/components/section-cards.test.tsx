@@ -28,12 +28,15 @@ test('shows three actionable tiles and no lifetime tracker counters', () => {
 
     const holding = screen.getByText('Sites holding your data')
     expect(holding.parentElement).toHaveTextContent('3')
+    expect(screen.getByRole('link', { name: /Sites holding your data/ })).toHaveAttribute('href', '/exposure')
 
     const companies = screen.getByText('Tracker companies')
     expect(companies.parentElement).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: /Tracker companies/ })).toHaveAttribute('href', '/exposure')
 
     const below = screen.getByText('Sites below 60')
     expect(below.parentElement).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: /Sites below 60/ })).toHaveAttribute('href', '/rankings')
 
     expect(screen.queryByText('Trackers Detected')).not.toBeInTheDocument()
     expect(screen.queryByText('Fingerprinting Attempts')).not.toBeInTheDocument()

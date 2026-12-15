@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import '@/lib/i18n'
@@ -58,7 +58,9 @@ describe('SearchCommand', () => {
         expect(screen.getByRole('option', { name: /site-0\.com.*Excellent/i })).toBeInTheDocument()
         expect(screen.getByRole('option', { name: /protonmail\.com.*Excellent/i })).toBeInTheDocument()
         expect(screen.queryByRole('option', { name: /site-48\.com/i })).not.toBeInTheDocument()
-        expect(screen.getByRole('option', { name: /site-0\.com.*Excellent/i }).textContent).not.toContain('80')
+        const option = screen.getByRole('option', { name: /site-0\.com.*Excellent/i })
+        expect(option.textContent).not.toContain('80')
+        expect(within(option).getByText('Excellent')).toHaveAttribute('title', 'Safety score: 80/100')
     })
 
     it('finds cached sites beyond the displayed top-ten list when searching', async () => {

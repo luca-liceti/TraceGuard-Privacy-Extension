@@ -25,8 +25,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
-import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor } from "@/lib/theme-utils"
-import { getSafetyLabel } from "@/lib/risk-utils"
+import { getGradeTextColor } from "@/lib/theme-utils"
+import { SafetyBadge } from "@/components/traceguard/safety-badge"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { captureError } from "@/lib/diagnostics"
 import { storage } from "@/lib/storage"
@@ -76,6 +76,7 @@ export const schema = z.object({
   timestamp: z.number(),
   wss: z.number(),
   safetyLevel: z.string(),
+  safetyWss: z.number().optional(),
   trackers: z.number(),
   cookies: z.number(),
   inputs: z.string(),
@@ -126,12 +127,16 @@ export function buildDomainGroups(visits: SiteVisit[]): DomainGroup[] {
     // WSS: average
     const avgWss = Math.round(sorted.reduce((s, v) => s + v.wss, 0) / sorted.length)
 
-    // Safety Level: worst-case
-    const worstSafety = sorted.reduce((worst, v) => {
-      return (SAFETY_ORDER[v.safetyLevel] ?? 99) < (SAFETY_ORDER[worst] ?? 99)
-        ? v.safetyLevel
-        : worst
-    }, sorted[0].safetyLevel)
+    // Safety Level: worst-case, and the score that goes with it. The badge
+    // shows the worst band, so its tooltip names the worst visit's score, not
+    // the average, or the word and the number would contradict each other.
+    const worstVisit = sorted.reduce((worst, v) => {
+      const vOrder = SAFETY_ORDER[v.safetyLevel] ?? 99
+      const worstOrder = SAFETY_ORDER[worst.safetyLevel] ?? 99
+      if (vOrder !== worstOrder) return vOrder < worstOrder ? v : worst
+      return v.wss < worst.wss ? v : worst
+    }, sorted[0])
+    const worstSafety = worstVisit.safetyLevel
 
     // Trackers: max
     const maxTrackers = Math.max(...sorted.map(v => v.trackers))
@@ -166,6 +171,7 @@ export function buildDomainGroups(visits: SiteVisit[]): DomainGroup[] {
       timestamp: newest.timestamp,
       wss: avgWss,
       safetyLevel: worstSafety,
+      safetyWss: worstVisit.wss,
       trackers: maxTrackers,
       cookies: maxCookies,
       inputs: anyPii,
@@ -334,13 +340,7 @@ function GroupedTableBody({
 
               {/* Safety Level: worst-case */}
               <TableCell>
-                <Badge
-                  variant="secondary"
-                  title={`${t("Safety score")}: ${s.wss}/100`}
-                  className={`px-2.5 py-0.5 ${getSafetyBgColor(s.safetyLevel)} ${getSafetyTextColor(s.safetyLevel)}`}
-                >
-                  {t(getSafetyLabel(s.safetyLevel))}
-                </Badge>
+                <SafetyBadge score={s.safetyWss ?? s.wss} className="px-2.5 py-0.5" />
               </TableCell>
 
               {/* Trackers: max */}
@@ -488,12 +488,7 @@ function GroupedTableBody({
 
                 {/* Safety Level */}
                 <TableCell>
-                  <Badge
-                    variant="secondary"
-                    className={`px-2 py-0 text-xs ${getSafetyBgColor(visit.safetyLevel)} ${getSafetyTextColor(visit.safetyLevel)}`}
-                  >
-                    {t(visit.safetyLevel)}
-                  </Badge>
+                  <SafetyBadge score={visit.wss} className="px-2 py-0 text-xs" />
                 </TableCell>
 
                 {/* Trackers */}

@@ -205,15 +205,15 @@ export default function CompanyPage() {
                                             >
                                                 {site.domain}
                                             </button>
-                                            {site.dataTypes.length > 0 && (
-                                                <div className="mt-1 flex flex-wrap gap-1 md:hidden">
-                                                    {site.dataTypes.map(fieldType => (
-                                                        <Badge key={fieldType} variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
-                                                            {t(fieldType)}
-                                                        </Badge>
-                                                    ))}
-                                                </div>
-                                            )}
+                                            <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+                                                {site.dataTypes.length > 0 ? site.dataTypes.map(fieldType => (
+                                                    <Badge key={fieldType} variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
+                                                        {t(fieldType)}
+                                                    </Badge>
+                                                )) : (
+                                                    <span className="text-xs text-muted-foreground">{t("No personal data entered")}</span>
+                                                )}
+                                            </div>
                                         </TableCell>
                                         <TableCell className="py-3 align-top">
                                             {site.wss !== null ? (

@@ -46,14 +46,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { useSiteCache } from "@/lib/useStorage"
 import { storage } from "@/lib/storage"
 import { ExportDataDialog } from "./export-data-dialog"
 import { useSettingsModal } from "./settings-context"
 import { SiteDetailsPanel } from "./site-details-panel"
-import { getSafetyLabel, getSafetyLevel } from "@/lib/risk-utils"
-import { getSafetyBgColor, getSafetyTextColor } from "@/lib/theme-utils"
+import { SafetyBadge } from "./safety-badge"
+import { getSafetyLevel } from "@/lib/risk-utils"
 import { SiteRiskData } from "@/lib/types"
 import { useAuth } from "@/components/traceguard/auth-provider"
 
@@ -209,9 +208,6 @@ export function SearchCommand() {
 
   const SiteItem = ({ domain, data }: { domain: string; data: SiteRiskData }) => {
     const wss = data.wss || 0
-    const safetyLevel = getSafetyLevel(wss)
-    const colorClass = getSafetyTextColor(safetyLevel)
-    const badgeBackgroundClass = getSafetyBgColor(safetyLevel)
     return (
       <CommandItem
         key={String(domain)}
@@ -223,9 +219,7 @@ export function SearchCommand() {
           <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{domain}</span>
         </div>
-        <Badge variant="secondary" className={`shrink-0 px-2.5 py-0.5 ${badgeBackgroundClass} ${colorClass}`}>
-          {t(getSafetyLabel(safetyLevel))}
-        </Badge>
+        <SafetyBadge score={wss} className="shrink-0" />
       </CommandItem>
     )
   }

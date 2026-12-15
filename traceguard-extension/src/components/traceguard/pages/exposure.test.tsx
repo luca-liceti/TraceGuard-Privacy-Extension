@@ -217,11 +217,12 @@ describe('site ledger', () => {
         expect(await screen.findByRole('dialog', { name: 'a.com' })).toBeInTheDocument()
     })
 
-    it('fills the Data held column when the ledger and the cache differ by www', async () => {
+    it('fills the Data held column when the ledger and the cache differ by www, and says when a site holds nothing', async () => {
         await seed({
             exposure: { email: ['www.a.com'] },
             siteCache: {
                 'a.com': trackedSite('a.com', 'Google LLC'),
+                'b.com': trackedSite('b.com', 'Google LLC'),
             },
         })
         renderPage()
@@ -230,10 +231,14 @@ describe('site ledger', () => {
         fireEvent.click(within(companies).getByRole('button', { name: 'View company: Google' }))
 
         const sites = await screen.findByRole('region', { name: 'Sites it was seen on' })
-        const row = within(sites).getAllByRole('row')
-            .find(candidate => within(candidate).queryByRole('button', { name: 'View details: a.com' }))!
-        const cells = within(row).getAllByRole('cell')
-        expect(within(cells[2]).getByText('email')).toBeInTheDocument()
+        const rowFor = (domain: string) => within(sites).getAllByRole('row')
+            .find(candidate => within(candidate).queryByRole('button', { name: `View details: ${domain}` }))!
+
+        const filled = within(rowFor('a.com')).getAllByRole('cell')
+        expect(within(filled[2]).getByText('email')).toBeInTheDocument()
+
+        const empty = within(rowFor('b.com')).getAllByRole('cell')
+        expect(within(empty[2]).getByText('No personal data entered')).toBeInTheDocument()
     })
 
     it('filters the ledger from the review status legend', async () => {

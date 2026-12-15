@@ -28,7 +28,7 @@ const visit: SiteVisit = {
     domain: 'example.com',
     timestamp: 1_700_000_000_000,
     wss: 80,
-    safetyLevel: 'Good',
+    safetyLevel: 'Excellent',
     trackers: 1,
     cookies: 2,
     inputs: 'No',
@@ -37,12 +37,20 @@ const visit: SiteVisit = {
     fingerprintingAttempts: 1,
 }
 
+// The newer visit scored lower, so the grouped row is Good while its average
+// WSS is 75. The badge must follow the worst visit's own score, not the average.
+const lowerVisit: SiteVisit = {
+    ...visit,
+    id: 'visit-2',
+    timestamp: visit.timestamp + 1_000,
+    wss: 70,
+    safetyLevel: 'Good',
+}
+
 function renderTable() {
     return render(
         <MemoryRouter>
-            <DataTable
-                data={[visit, { ...visit, id: 'visit-2', timestamp: visit.timestamp + 1_000 }]}
-            />
+            <DataTable data={[visit, lowerVisit]} />
         </MemoryRouter>,
     )
 }
@@ -66,6 +74,24 @@ test('expands a domain with a named button and aria-controls, not a button row',
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(document.getElementById('visit-list-example.com')).not.toBeNull()
+})
+
+test('pairs the worst band with its own score in the summary and in each visit row', () => {
+    renderTable()
+
+    // Collapsed: the summary badge shows the worst band and the score that
+    // produced it, not the 75 average, which would read as a better band.
+    const summary = screen.getByText('Good')
+    expect(summary).toHaveAttribute('title', 'Safety score: 70/100')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand visits for example.com' }))
+
+    const goodBadges = screen.getAllByText('Good')
+    expect(goodBadges).toHaveLength(2)
+    for (const badge of goodBadges) {
+        expect(badge).toHaveAttribute('title', 'Safety score: 70/100')
+    }
+    expect(screen.getByText('Excellent')).toHaveAttribute('title', 'Safety score: 80/100')
 })
 
 test('asks before deleting a log', async () => {

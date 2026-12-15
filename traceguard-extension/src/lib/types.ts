@@ -439,6 +439,8 @@ export interface DomainGroup {
         timestamp: number;
         wss: number;
         safetyLevel: string;
+        /** The WSS of the worst visit, so the badge tooltip matches its band. */
+        safetyWss?: number;
         trackers: number;
         cookies: number;
         inputs: string;
