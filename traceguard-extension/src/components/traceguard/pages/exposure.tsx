@@ -9,7 +9,6 @@ import {
     Key,
     Plus,
     Search,
-    ShieldAlert,
     ShieldCheck,
 } from "lucide-react"
 
@@ -20,7 +19,6 @@ import { EmptyState } from "@/components/traceguard/empty-state"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { StatCard } from "@/components/ui/stat-card"
 import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { LoadingSpinner } from "@/components/ui/pending"
@@ -44,16 +42,17 @@ import type { WeeklyDigest } from "@/lib/digest"
  * type), and it does not claim to stop a site from keeping what it already
  * has. Keeping that honest is the whole point of the page.
  *
- * The weekly digest is three small tiles when the week has activity. Below it
- * the sites section is a toolbar and a grid of equal-height cards, one card
- * per site that received data. Tracker companies are context and sit below in
- * one ranked list card. Counts live in the section headers and filters, not in
- * a separate metric row.
+ * The page reads as a ledger sheet, not a tile dashboard. Under the header the
+ * weekly window is one compact band with three plain columns. Below it, the
+ * sites that received data are numbered rows in a single list card, and the
+ * tracker companies sit beside them in a narrow ranked column on wide screens
+ * (below the sites on narrow ones). Every count sits in the section or filter
+ * that uses it, so the page has no separate metric row.
  */
 
 /** How many tracker companies show before the "Show all" control. */
 export const WATCHER_PREVIEW_COUNT = 8
-/** How many site cards show before the "Show all" control. */
+/** How many site rows show before the "Show all" control. */
 export const SITE_PREVIEW_COUNT = 6
 
 /** Count-aware label, so a single tracker never reads "1 trackers". */
@@ -89,7 +88,7 @@ function useReasonLabel() {
 /**
  * The allow-list entry that vouches for a domain, if one does.
  *
- * This has to read the list exactly the way the engine does, or a card could
+ * This has to read the list exactly the way the engine does, or a row could
  * claim a site is allowed while the PII gate still penalizes it. An entry
  * vouches for its own host and for any subdomain of it, so `patreon.com`
  * covers `www.patreon.com` and not the other way around.
@@ -104,12 +103,12 @@ function allowEntryFor(domain: string, whitelist: string[]): string | undefined 
 }
 
 /**
- * Allow and un-allow a site, from the card that names it.
+ * Allow and un-allow a site, from the row that names it.
  *
  * The same action already exists while you type, through the confirmation card
  * in `content/pii-confirm.ts`, and this writes the same list, so the two cannot
  * disagree about which sites are trusted. It is also the only control on this
- * page that lowers safety, which is why the state stays visible on the card and
+ * page that lowers safety, which is why the state stays visible on the row and
  * a second click takes it back.
  */
 function useAllowList() {
@@ -130,9 +129,9 @@ function useAllowList() {
     const toggleAllow = React.useCallback(async (domain: string) => {
         const host = domain.toLowerCase()
         const covering = allowEntryFor(host, whitelist)
-        // Removing every covering entry is what actually un-allows the card:
+        // Removing every covering entry is what actually un-allows the row:
         // dropping only the first one would leave a parent or duplicate entry
-        // vouching for it, and the card would still read as allowed.
+        // vouching for it, and the row would still read as allowed.
         const next = covering === undefined
             ? [...whitelist, host]
             : whitelist.filter(entry => !entryCovers(host, entry))
@@ -146,7 +145,7 @@ function useAllowList() {
                 description: domain,
             })
         } catch (error) {
-            // No toast on failure: the card keeps its old state, and the error
+            // No toast on failure: the row keeps its old state, and the error
             // goes to the durable log rather than reading as a successful change.
             captureError('dashboard', error, 'whitelist_save_failed')
         } finally {
@@ -158,7 +157,7 @@ function useAllowList() {
 }
 
 /**
- * The allow control on one site card.
+ * The allow control on one site row.
  *
  * A toggle rather than two buttons: `aria-pressed` carries the state for screen
  * readers, and the label flips between Allow and Allowed so the current state
@@ -204,7 +203,7 @@ function AllowControl({
     )
 }
 
-/** The data types on one card, each as its own text node so a test can read one. */
+/** The data types on one row, each as its own text node so a test can read one. */
 function FieldTypeList({ fieldTypes }: { fieldTypes: string[] }) {
     const { t } = useTranslation()
     return (
@@ -224,7 +223,6 @@ export interface SiteSummary {
     fieldTypes: string[]
     wss: number | null
     lastSeen: number | null
-    visitCount: number
     surprising: boolean
     reasons: SurpriseReason[]
 }
@@ -234,7 +232,7 @@ export interface SiteSummary {
  *
  * The exposure report groups by data type, which answers "who has my email?"
  * but hides the site-level question: "what does this one site have, and is it
- * worth trusting?" This flattens the same records by domain so the card grid
+ * worth trusting?" This flattens the same records by domain so the ranked list
  * can answer that without a second aggregation pass in the component.
  */
 export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
@@ -249,7 +247,6 @@ export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
                     fieldTypes: [group.fieldType],
                     wss: site.wss,
                     lastSeen: site.lastSeen,
-                    visitCount: site.visitCount,
                     surprising: site.surprising,
                     reasons: [...site.reasons],
                 })
@@ -263,7 +260,6 @@ export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
             if (site.lastSeen !== null && (existing.lastSeen === null || site.lastSeen > existing.lastSeen)) {
                 existing.lastSeen = site.lastSeen
             }
-            existing.visitCount = Math.max(existing.visitCount, site.visitCount)
             existing.surprising = existing.surprising || site.surprising
             for (const reason of site.reasons) {
                 if (!existing.reasons.includes(reason)) existing.reasons.push(reason)
@@ -272,7 +268,7 @@ export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
     }
 
     // The sites that need a look lead. Within each group the lowest safety score
-    // is the most useful first card, then the site that holds the most data.
+    // is the most useful first row, then the site that holds the most data.
     return [...byDomain.values()].sort((a, b) => {
         if (a.surprising !== b.surprising) return a.surprising ? -1 : 1
         const aScore = a.wss ?? 101
@@ -284,11 +280,12 @@ export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
 }
 
 /**
- * THE WEEK'S DIGEST, AS THREE SMALL TILES
+ * THE WEEK'S DIGEST, AS ONE COMPACT BAND
  *
- * It shows the same records as the site cards below, limited to seven days.
- * The window is stated in the header: the cards are all-time and the two must
- * not blur together.
+ * It shows the same records as the rows below, limited to seven days. The
+ * window is stated in the band header: the rows are all-time and the two must
+ * not blur together. Plain columns divided by rules, with no stat tiles: the
+ * digest is a note above the ledger, not a second dashboard.
  */
 function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; threshold: number }) {
     const { t } = useTranslation()
@@ -298,25 +295,36 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
     // are enough to recognise the week; the rest are counted, not listed.
     const lowScoreSites = digest.lowScoreSiteList.slice(0, 3)
     const trackerOrganizations = digest.trackerOrganizations.slice(0, 4)
+    const columnLabel = "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
 
     return (
-        <section aria-label={t("Weekly digest")} className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <section aria-label={t("Weekly digest")} className="border-y">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Weekly digest")}</h2>
-                <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                    {t("Last 7 days")}
-                </Badge>
+                <span className="text-xs text-muted-foreground">{t("Last 7 days")}</span>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <StatCard
-                    title={t("Personal information you entered")}
-                    value={digest.handovers}
-                    icon={Key}
-                    subtitle={
-                        <div className="space-y-1">
-                            <p>{plural(digest.handoverSites, "{{count}} site", "{{count}} sites")}</p>
+            <div className="grid grid-cols-1 divide-y border-t @[640px]/footprint:grid-cols-3 @[640px]/footprint:divide-x @[640px]/footprint:divide-y-0">
+                <div className="py-3 @[640px]/footprint:pr-4">
+                    <p className={columnLabel}>{t("Personal information you entered")}</p>
+                    {digest.handovers === 0 ? (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                            {t("No personal information entered this week.")}
+                        </p>
+                    ) : (
+                        <>
+                            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm">
+                                <span className="font-semibold tabular-nums">{digest.handovers}</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {plural(digest.handovers, "entry", "entries")}
+                                </span>
+                                <span className="text-muted-foreground/60" aria-hidden="true">·</span>
+                                <span className="font-semibold tabular-nums">{digest.handoverSites}</span>
+                                <span className="text-xs text-muted-foreground">
+                                    {plural(digest.handoverSites, "site", "sites")}
+                                </span>
+                            </p>
                             {digest.fields.length > 0 && (
-                                <p className="line-clamp-2">
+                                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                                     {digest.fields.map((field, index) => (
                                         <React.Fragment key={field}>
                                             {index > 0 && ", "}
@@ -325,76 +333,82 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                                     ))}
                                 </p>
                             )}
-                            <p>{t('Up to the last 100 entries.')}</p>
-                        </div>
-                    }
-                />
+                            <p className="mt-1 text-[11px] text-muted-foreground/80">
+                                {t("Up to the last 100 entries.")}
+                            </p>
+                        </>
+                    )}
+                </div>
 
-                <StatCard
-                    title={t("Sites below {{threshold}}", { threshold })}
-                    value={digest.lowScoreSites}
-                    icon={ShieldAlert}
-                    iconColor="text-warning-text"
-                    subtitle={
-                        lowScoreSites.length === 0 ? (
-                            <p>{t("No site scored below {{threshold}} this week.", { threshold })}</p>
-                        ) : (
-                            <ul className="space-y-0.5">
-                                {lowScoreSites.map((site) => (
-                                    <li key={site.domain} className="flex items-start justify-between gap-2">
-                                        <button
-                                            type="button"
-                                            title={site.domain}
-                                            aria-label={`${t("View details")}: ${site.domain}`}
-                                            onClick={() => openSiteDetails(site.domain)}
-                                            className="min-w-0 break-words rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                        >
-                                            {site.domain}
-                                        </button>
-                                        <SafetyBadge score={site.wss} className="mt-0.5 shrink-0 px-1.5 py-0 text-[11px]" />
-                                    </li>
-                                ))}
-                                {digest.lowScoreSites > lowScoreSites.length && (
-                                    <li>{t("and {{count}} more", { count: digest.lowScoreSites - lowScoreSites.length })}</li>
-                                )}
-                            </ul>
-                        )
-                    }
-                />
+                <div className="py-3 @[640px]/footprint:px-4">
+                    <p className={columnLabel}>{t("Sites below {{threshold}}", { threshold })}</p>
+                    {lowScoreSites.length === 0 ? (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                            {t("No site scored below {{threshold}} this week.", { threshold })}
+                        </p>
+                    ) : (
+                        <ul className="mt-1.5 space-y-1">
+                            {lowScoreSites.map((site) => (
+                                <li key={site.domain} className="flex items-start justify-between gap-2">
+                                    <button
+                                        type="button"
+                                        title={site.domain}
+                                        aria-label={`${t("View details")}: ${site.domain}`}
+                                        onClick={() => openSiteDetails(site.domain)}
+                                        className="min-w-0 break-words rounded-sm text-left text-xs font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                    >
+                                        {site.domain}
+                                    </button>
+                                    <SafetyBadge score={site.wss} className="shrink-0 px-1.5 py-0 text-[11px]" />
+                                </li>
+                            ))}
+                            {digest.lowScoreSites > lowScoreSites.length && (
+                                <li className="text-xs text-muted-foreground">
+                                    {t("and {{count}} more", { count: digest.lowScoreSites - lowScoreSites.length })}
+                                </li>
+                            )}
+                        </ul>
+                    )}
+                </div>
 
-                <StatCard
-                    title={t("Tracker companies seen")}
-                    value={digest.trackerOrganizations.length}
-                    icon={Building2}
-                    subtitle={
-                        trackerOrganizations.length === 0 ? (
-                            <p>{t("No tracker companies were recorded this week.")}</p>
-                        ) : (
-                            <ul className="space-y-0.5">
-                                {trackerOrganizations.map((organization) => (
-                                    <li key={organization} className="truncate" title={organization}>{organization}</li>
-                                ))}
-                                {digest.trackerOrganizations.length > trackerOrganizations.length && (
-                                    <li>{t("and {{count}} more", { count: digest.trackerOrganizations.length - trackerOrganizations.length })}</li>
-                                )}
-                            </ul>
-                        )
-                    }
-                />
+                <div className="py-3 @[640px]/footprint:pl-4">
+                    <p className={columnLabel}>{t("Tracker companies seen")}</p>
+                    {trackerOrganizations.length === 0 ? (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                            {t("No tracker companies were recorded this week.")}
+                        </p>
+                    ) : (
+                        <ul className="mt-1.5 space-y-1">
+                            {trackerOrganizations.map((organization) => (
+                                <li key={organization} className="break-words text-xs font-medium" title={organization}>
+                                    {organization}
+                                </li>
+                            ))}
+                            {digest.trackerOrganizations.length > trackerOrganizations.length && (
+                                <li className="text-xs text-muted-foreground">
+                                    {t("and {{count}} more", { count: digest.trackerOrganizations.length - trackerOrganizations.length })}
+                                </li>
+                            )}
+                        </ul>
+                    )}
+                </div>
             </div>
         </section>
     )
 }
 
 /**
- * One site card in the grid.
+ * One row in the site ledger.
  *
- * The card answers the site-level question in one place: which site, how safe
+ * The row answers the site-level question in one place: which site, how safe
  * it is now, what data it holds, why it is flagged, when it was last seen, and
  * whether it is on the allow list. The domain opens the full details panel.
+ * The row number is the reading order: sites that need a look come first, then
+ * the lowest safety score.
  */
-function SiteCard({
+function SiteRow({
     site,
+    index,
     allowed,
     allowSaving,
     allowReady,
@@ -403,6 +417,7 @@ function SiteCard({
     onOpen,
 }: {
     site: SiteSummary
+    index: number
     allowed: boolean
     allowSaving: boolean
     allowReady: boolean
@@ -414,26 +429,30 @@ function SiteCard({
     const lastSeen = formatDate(site.lastSeen)
 
     return (
-        <Card className="flex h-full flex-col">
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 p-4 pb-2">
-                <CardTitle className="min-w-0">
+        <li className="flex items-start gap-2.5 px-4 py-3.5 sm:gap-3 sm:px-5">
+            <span
+                aria-hidden="true"
+                className="w-5 shrink-0 pt-1 text-right text-[11px] tabular-nums text-muted-foreground"
+            >
+                {String(index + 1).padStart(2, "0")}
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-start justify-between gap-2">
                     <button
                         type="button"
                         title={site.domain}
                         aria-label={`${t("View details")}: ${site.domain}`}
                         onClick={() => onOpen(site.domain)}
-                        className="inline max-w-full break-words rounded-sm text-left text-base font-semibold tracking-tight hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className="inline min-w-0 max-w-full break-words rounded-sm text-left text-base font-semibold tracking-tight hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                         {site.domain}
                     </button>
-                </CardTitle>
-                {site.wss !== null ? (
-                    <SafetyBadge score={site.wss} className="shrink-0" />
-                ) : (
-                    <span className="shrink-0 text-xs text-muted-foreground">{t("Not analyzed")}</span>
-                )}
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-2 p-4 pt-0">
+                    {site.wss !== null ? (
+                        <SafetyBadge score={site.wss} className="shrink-0" />
+                    ) : (
+                        <span className="shrink-0 text-xs text-muted-foreground">{t("Not analyzed")}</span>
+                    )}
+                </div>
                 <p className="text-sm text-foreground">
                     <FieldTypeList fieldTypes={site.fieldTypes} />
                 </p>
@@ -443,20 +462,20 @@ function SiteCard({
                         <span>{site.reasons.map(reasonLabel).join(" · ")}</span>
                     </p>
                 )}
-            </CardContent>
-            <CardFooter className="mt-auto flex items-center justify-between gap-2 border-t px-4 py-2.5">
-                <span className="min-w-0 text-xs leading-tight text-muted-foreground">
-                    {t("Last seen {{date}}", { date: lastSeen ?? "—" })}
-                </span>
-                <AllowControl
-                    domain={site.domain}
-                    allowed={allowed}
-                    saving={allowSaving}
-                    ready={allowReady}
-                    onToggle={onToggleAllow}
-                />
-            </CardFooter>
-        </Card>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1.5">
+                    <span className="min-w-0 text-xs leading-tight text-muted-foreground">
+                        {t("Last seen {{date}}", { date: lastSeen ?? "—" })}
+                    </span>
+                    <AllowControl
+                        domain={site.domain}
+                        allowed={allowed}
+                        saving={allowSaving}
+                        ready={allowReady}
+                        onToggle={onToggleAllow}
+                    />
+                </div>
+            </div>
+        </li>
     )
 }
 
@@ -500,23 +519,23 @@ function WatcherList({
                             to={`/company/${encodeURIComponent(watcher.organization)}`}
                             title={watcher.organization}
                             aria-label={label}
-                            className="flex w-full items-center gap-3 px-6 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="block px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                         >
-                            <span className="min-w-0 flex-1">
-                                <span className="block break-words text-sm font-medium">{watcher.organization}</span>
-                                {categories && (
-                                    <span className="mt-0.5 block break-words text-xs text-muted-foreground">
-                                        {categories}
-                                    </span>
-                                )}
+                            <span className="flex items-start justify-between gap-2">
+                                <span className="min-w-0 break-words text-sm font-medium">{watcher.organization}</span>
+                                <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                             </span>
-                            <span className="hidden w-24 shrink-0 sm:block lg:w-36" aria-hidden="true">
-                                <Progress value={percent} className="h-1.5" />
+                            {categories && (
+                                <span className="mt-0.5 block break-words text-xs text-muted-foreground">
+                                    {categories}
+                                </span>
+                            )}
+                            <span className="mt-2 flex items-center gap-2">
+                                <Progress value={percent} className="h-1 flex-1" aria-hidden="true" />
+                                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                                    {coverage}
+                                </span>
                             </span>
-                            <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:text-sm">
-                                {coverage}
-                            </span>
-                            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                         </Link>
                     </li>
                 )
@@ -546,7 +565,7 @@ export default function ExposurePage() {
         [piiEvents, siteCache, now, threshold]
     )
 
-    // One allow list for the whole page rather than a subscription per card.
+    // One allow list for the whole page rather than a subscription per row.
     const { isAllowed, toggleAllow, isSaving, ready } = useAllowList()
 
     const siteSummaries = React.useMemo(() => buildSiteSummaries(report), [report])
@@ -587,7 +606,7 @@ export default function ExposurePage() {
         : report.watchers.slice(0, WATCHER_PREVIEW_COUNT)
 
     return (
-        <div className="flex flex-col gap-4 md:gap-6">
+        <div className="@container/footprint flex flex-col gap-4 md:gap-6">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">{t("Your Footprint")}</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -624,163 +643,171 @@ export default function ExposurePage() {
                         <WeeklyDigestSection digest={digest} threshold={threshold} />
                     )}
 
-                    <section aria-label={t("Sites holding your data")} className="@container/sites space-y-4">
-                        <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div className="grid grid-cols-1 items-start gap-4 md:gap-6 @[860px]/footprint:grid-cols-[minmax(0,1fr)_20rem]">
+                        <section aria-label={t("Sites holding your data")} className="min-w-0 space-y-3">
                             <div className="min-w-0 space-y-1.5">
-                                <h2 className="text-lg font-semibold leading-none tracking-tight">
-                                    {t("Sites holding your data")}
-                                </h2>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 className="text-lg font-semibold leading-none tracking-tight">
+                                        {t("Sites holding your data")}
+                                    </h2>
+                                    <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                                        {plural(filteredSites.length, "{{count}} site", "{{count}} sites")}
+                                    </Badge>
+                                </div>
                                 <p className="text-sm text-muted-foreground">
                                     {t("Every site that received data you entered, with its current safety score. Open a site for details.")}
                                 </p>
                             </div>
-                            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                                {plural(filteredSites.length, "{{count}} site", "{{count}} sites")}
-                            </Badge>
-                        </div>
 
-                        {report.handedOver.length === 0 ? (
-                            <Card>
-                                <CardContent>
-                                    <EmptyState
-                                        icon={Key}
-                                        title={t("Nothing handed over yet")}
-                                        description={t("No personal data recorded yet.")}
-                                    />
-                                </CardContent>
-                            </Card>
-                        ) : (
-                            <>
-                                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                                    <div className="relative w-full sm:max-w-xs">
-                                        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                                        <Input
-                                            value={search}
-                                            onChange={(event) => setSearch(event.target.value)}
-                                            placeholder={t("Search domains...")}
-                                            aria-label={t("Search domains")}
-                                            className="h-8 pl-8 text-sm"
+                            {report.handedOver.length === 0 ? (
+                                <Card>
+                                    <CardContent>
+                                        <EmptyState
+                                            icon={Key}
+                                            title={t("Nothing handed over yet")}
+                                            description={t("No personal data recorded yet.")}
                                         />
-                                    </div>
-                                    <Select value={dataTypeFilter} onValueChange={setDataTypeFilter}>
-                                        <SelectTrigger className="h-8 w-full sm:w-44" aria-label={t("Filter by data type")}>
-                                            <SelectValue placeholder={t("All data types")} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">{t("All data types")}</SelectItem>
-                                            {dataTypeOptions.map(group => (
-                                                <SelectItem key={group.fieldType} value={group.fieldType}>
-                                                    {t(group.fieldType)} ({group.siteCount})
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <ToggleGroup
-                                        type="single"
-                                        value={reviewFilter}
-                                        onValueChange={(value) => value && setReviewFilter(value as "all" | "review" | "not-review")}
-                                        variant="outline"
-                                        aria-label={t("Filter sites")}
-                                        className="flex-wrap sm:ml-auto"
-                                    >
-                                        <ToggleGroupItem value="all" className="h-8 px-2.5 text-xs">
-                                            {t("All sites")} ({baseSites.length})
-                                        </ToggleGroupItem>
-                                        <ToggleGroupItem value="review" className="h-8 px-2.5 text-xs">
-                                            {t("Needs review")} ({reviewCount})
-                                        </ToggleGroupItem>
-                                        <ToggleGroupItem value="not-review" className="h-8 px-2.5 text-xs">
-                                            {t("Not flagged")} ({notReviewCount})
-                                        </ToggleGroupItem>
-                                    </ToggleGroup>
-                                </div>
-
-                                {filteredSites.length === 0 ? (
-                                    <Card>
-                                        <CardContent>
-                                            <EmptyState
-                                                icon={Search}
-                                                title={t("No matching sites")}
-                                                description={t("Try another search term or clear the filters.")}
-                                            />
-                                        </CardContent>
-                                    </Card>
-                                ) : (
-                                    <div className="grid grid-cols-1 gap-4 @[640px]/sites:grid-cols-2 @[900px]/sites:grid-cols-3">
-                                        {visibleSites.map(site => (
-                                            <SiteCard
-                                                key={site.domain}
-                                                site={site}
-                                                allowed={isAllowed(site.domain)}
-                                                allowSaving={isSaving}
-                                                allowReady={ready}
-                                                onToggleAllow={toggleAllow}
-                                                reasonLabel={reasonLabel}
-                                                onOpen={openSiteDetails}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-
-                                {filteredSites.length > SITE_PREVIEW_COUNT && (
-                                    <div className="flex justify-center">
-                                        <Button
+                                    </CardContent>
+                                </Card>
+                            ) : (
+                                <>
+                                    <div className="flex flex-col gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <div className="relative min-w-0 flex-1 basis-44">
+                                                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                                                <Input
+                                                    value={search}
+                                                    onChange={(event) => setSearch(event.target.value)}
+                                                    placeholder={t("Search domains...")}
+                                                    aria-label={t("Search domains")}
+                                                    className="h-8 pl-8 text-sm"
+                                                />
+                                            </div>
+                                            <Select value={dataTypeFilter} onValueChange={setDataTypeFilter}>
+                                                <SelectTrigger className="h-8 w-full sm:w-40" aria-label={t("Filter by data type")}>
+                                                    <SelectValue placeholder={t("All data types")} />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">{t("All data types")}</SelectItem>
+                                                    {dataTypeOptions.map(group => (
+                                                        <SelectItem key={group.fieldType} value={group.fieldType}>
+                                                            {t(group.fieldType)} ({group.siteCount})
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <ToggleGroup
+                                            type="single"
+                                            value={reviewFilter}
+                                            onValueChange={(value) => value && setReviewFilter(value as "all" | "review" | "not-review")}
                                             variant="outline"
-                                            className="bg-card"
-                                            onClick={() => setShowAllSites(value => !value)}
+                                            aria-label={t("Filter sites")}
+                                            className="flex-wrap self-start"
                                         >
-                                            {showAllSites
-                                                ? t("Show fewer")
-                                                : t("Show all {{count}} sites", { count: filteredSites.length })}
-                                        </Button>
+                                            <ToggleGroupItem value="all" className="h-8 px-2.5 text-xs">
+                                                {t("All sites")} ({baseSites.length})
+                                            </ToggleGroupItem>
+                                            <ToggleGroupItem value="review" className="h-8 px-2.5 text-xs">
+                                                {t("Needs review")} ({reviewCount})
+                                            </ToggleGroupItem>
+                                            <ToggleGroupItem value="not-review" className="h-8 px-2.5 text-xs">
+                                                {t("Not flagged")} ({notReviewCount})
+                                            </ToggleGroupItem>
+                                        </ToggleGroup>
                                     </div>
-                                )}
-                            </>
-                        )}
-                    </section>
 
-                    <Card role="region" aria-label={t("Tracker companies on your sites")}>
-                        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-                            <div className="min-w-0 space-y-1.5">
-                                <CardTitle>{t("Tracker companies on your sites")}</CardTitle>
-                                <CardDescription>
+                                    {filteredSites.length === 0 ? (
+                                        <Card>
+                                            <CardContent>
+                                                <EmptyState
+                                                    icon={Search}
+                                                    title={t("No matching sites")}
+                                                    description={t("Try another search term or clear the filters.")}
+                                                />
+                                            </CardContent>
+                                        </Card>
+                                    ) : (
+                                        <Card>
+                                            <CardContent className="p-0">
+                                                <ol className="divide-y">
+                                                    {visibleSites.map((site, index) => (
+                                                        <SiteRow
+                                                            key={site.domain}
+                                                            site={site}
+                                                            index={index}
+                                                            allowed={isAllowed(site.domain)}
+                                                            allowSaving={isSaving}
+                                                            allowReady={ready}
+                                                            onToggleAllow={toggleAllow}
+                                                            reasonLabel={reasonLabel}
+                                                            onOpen={openSiteDetails}
+                                                        />
+                                                    ))}
+                                                </ol>
+                                            </CardContent>
+                                            {filteredSites.length > SITE_PREVIEW_COUNT && (
+                                                <CardFooter className="border-t p-0">
+                                                    <Button
+                                                        variant="ghost"
+                                                        className="h-10 w-full rounded-none"
+                                                        onClick={() => setShowAllSites(value => !value)}
+                                                    >
+                                                        {showAllSites
+                                                            ? t("Show fewer")
+                                                            : t("Show all {{count}} sites", { count: filteredSites.length })}
+                                                    </Button>
+                                                </CardFooter>
+                                            )}
+                                        </Card>
+                                    )}
+                                </>
+                            )}
+                        </section>
+
+                        <Card role="region" aria-label={t("Tracker companies on your sites")} className="min-w-0">
+                            <CardHeader className="space-y-1.5 p-4 pb-3">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <CardTitle className="text-base">{t("Tracker companies")}</CardTitle>
+                                    <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                                        {plural(report.totals.organizations, "{{count}} company", "{{count}} companies")}
+                                    </Badge>
+                                </div>
+                                <CardDescription className="text-xs leading-relaxed">
                                     {t("Companies whose code loaded on the sites you visited, ranked by how many of your sites they covered.")}
                                 </CardDescription>
-                            </div>
-                            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                                {plural(report.totals.organizations, "{{count}} company", "{{count}} companies")}
-                            </Badge>
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            {report.watchers.length === 0 ? (
-                                <div className="border-t">
-                                    <EmptyState
-                                        icon={Building2}
-                                        title={t("No tracker companies yet")}
-                                        description={t("Tracker companies appear here after their code loads on a site you visit.")}
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                {report.watchers.length === 0 ? (
+                                    <div className="border-t">
+                                        <EmptyState
+                                            icon={Building2}
+                                            title={t("No tracker companies yet")}
+                                            description={t("Tracker companies appear here after their code loads on a site you visit.")}
+                                        />
+                                    </div>
+                                ) : (
+                                    <WatcherList
+                                        watchers={visibleWatchers}
+                                        totalSites={report.totals.sitesVisited}
                                     />
-                                </div>
-                            ) : (
-                                <WatcherList
-                                    watchers={visibleWatchers}
-                                    totalSites={report.totals.sitesVisited}
-                                />
+                                )}
+                            </CardContent>
+                            {report.watchers.length > WATCHER_PREVIEW_COUNT && (
+                                <CardFooter className="border-t p-0">
+                                    <Button
+                                        variant="ghost"
+                                        className="h-10 w-full rounded-none"
+                                        onClick={() => setShowAllWatchers(value => !value)}
+                                    >
+                                        {showAllWatchers
+                                            ? t("Show fewer")
+                                            : t("Show all {{count}} companies", { count: report.watchers.length })}
+                                    </Button>
+                                </CardFooter>
                             )}
-                        </CardContent>
-                        {report.watchers.length > WATCHER_PREVIEW_COUNT && (
-                            <CardFooter className="border-t p-0">
-                                <Button
-                                    variant="ghost"
-                                    className="h-11 w-full rounded-none"
-                                    onClick={() => setShowAllWatchers(value => !value)}
-                                >
-                                    {showAllWatchers
-                                        ? t("Show fewer")
-                                        : t("Show all {{count}} companies", { count: report.watchers.length })}
-                                </Button>
-                            </CardFooter>
-                        )}
-                    </Card>
+                        </Card>
+                    </div>
                 </>
             )}
         </div>

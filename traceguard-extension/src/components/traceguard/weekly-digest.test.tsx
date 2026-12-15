@@ -192,7 +192,9 @@ describe('weekly digest', () => {
         const section = await screen.findByRole('region', { name: 'Weekly digest' })
         expect(within(section).getByText('Last 7 days')).toBeInTheDocument()
 
-        // Personal info: field types, never values.
+        // Personal info: the count line, then field types, never values.
+        expect(within(section).getByText('entries')).toBeInTheDocument()
+        expect(within(section).getByText('sites')).toBeInTheDocument()
         expect(within(section).getByText('password')).toBeInTheDocument()
         expect(within(section).getByText('email')).toBeInTheDocument()
 
@@ -223,6 +225,21 @@ describe('weekly digest', () => {
         expect(within(section).getByText('and 2 more')).toBeInTheDocument()
         expect(within(section).getByText('and 1 more')).toBeInTheDocument()
         expect(within(section).queryByText('low4.example')).not.toBeInTheDocument()
+    })
+
+    it('says when no personal information was entered this week', async () => {
+        await chrome.storage.local.set({
+            piiDetections: [],
+            crossSiteExposure: { email: ['recent.example'] },
+            'siteCache:v1:00': {
+                'recent.example': trackedSite('recent.example', 80, 'Acme Trackers'),
+            },
+        })
+        renderFootprint()
+
+        const section = await screen.findByRole('region', { name: 'Weekly digest' })
+        expect(within(section).getByText('No personal information entered this week.')).toBeInTheDocument()
+        expect(within(section).queryByText('Up to the last 100 entries.')).not.toBeInTheDocument()
     })
 
     it('does not show a digest for a week with no activity', async () => {

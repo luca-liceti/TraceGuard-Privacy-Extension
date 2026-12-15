@@ -9,14 +9,14 @@
  *
  * 1. The header states the analyzed-site basis, and the counts live in the
  *    sections instead of a separate summary tile row.
- * 2. Each site is one card with its data types, reasons, safety band, last
- *    seen date, and allow control. Long lists preview six cards and reveal the
- *    rest on demand.
- * 3. The review filter and the domain search narrow the cards, the data type
+ * 2. Each site is one numbered row with its data types, reasons, safety band,
+ *    last seen date, and allow control. Long lists preview six rows and reveal
+ *    the rest on demand.
+ * 3. The review filter and the domain search narrow the rows, the data type
  *    filter counts its sites, and the empty result is the shared EmptyState.
  * 4. The allow control writes the same allow list the settings screen edits,
  *    shows its state, and a second click takes it back.
- * 5. A tracker company row opens its full page, and a site card opens the
+ * 5. A tracker company row opens its full page, and a site row opens the
  *    details panel.
  * =============================================================================
  */
@@ -93,7 +93,7 @@ async function storedWhitelist(): Promise<string[]> {
 }
 
 describe('buildSiteSummaries', () => {
-    it('merges every data type into one card per site and keeps the strongest warning', () => {
+    it('merges every data type into one row per site and keeps the strongest warning', () => {
         const report = buildExposureReport({
             exposure: {
                 email: ['once.com', 'safe.com'],
@@ -140,7 +140,7 @@ describe('personal-info count label', () => {
     })
 })
 
-describe('site cards', () => {
+describe('site ledger', () => {
     it('states the analyzed-site basis and keeps counts in the sections, not a summary row', async () => {
         await seed({
             exposure: { email: ['a.com', 'b.com'], card: ['c.com'] },
@@ -182,7 +182,7 @@ describe('site cards', () => {
         expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
 
-        // Data types and review reasons are plain text in the card body.
+        // Data types and review reasons are plain text in the row body.
         expect(within(region).getByText('email')).toBeInTheDocument()
         expect(within(region).getAllByText('password')).toHaveLength(2)
         expect(within(region).getByText(/Visited once/)).toBeInTheDocument()
@@ -192,7 +192,7 @@ describe('site cards', () => {
         expect(within(region).getByText('Poor')).toHaveAttribute('title', 'Safety score: 30/100')
         expect(within(region).getByText('Excellent')).toHaveAttribute('title', 'Safety score: 92/100')
 
-        // Each card footer carries the last seen date and the allow control.
+        // Each row footer carries the last seen date and the allow control.
         expect(within(region).getAllByText(/^Last seen /)).toHaveLength(2)
         expect(within(region).getByRole('button', { name: 'Allow: flagged.com' })).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'Allow: safe.com' })).toBeInTheDocument()
@@ -211,7 +211,7 @@ describe('site cards', () => {
         expect(within(region).queryByText('Poor')).not.toBeInTheDocument()
     })
 
-    it('previews six site cards and reveals the rest on demand', async () => {
+    it('previews six site rows and reveals the rest on demand', async () => {
         const exposure: Record<string, string[]> = { email: [] }
         const siteCache: Record<string, unknown> = {}
         for (let index = 1; index <= 12; index++) {
@@ -405,7 +405,7 @@ describe('tracker companies', () => {
 })
 
 describe('accessibility on Your Footprint', () => {
-    it('has no serious axe violations with site cards and tracker rows', async () => {
+    it('has no serious axe violations with site rows and tracker rows', async () => {
         await seed({
             exposure: { email: ['once.com'], password: ['safe.com'] },
             siteCache: {
@@ -432,7 +432,7 @@ describe('accessibility on Your Footprint', () => {
 })
 
 describe('allow control on Your Footprint', () => {
-    it('allows a site from its card, and a second click takes it back', async () => {
+    it('allows a site from its row, and a second click takes it back', async () => {
         await seed({
             exposure: { email: ['once.com'] },
             siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
@@ -451,7 +451,7 @@ describe('allow control on Your Footprint', () => {
 
         await waitFor(async () => expect(await storedWhitelist()).toContain('once.com'))
 
-        // The card follows the stored list, so the label flips without a reload.
+        // The row follows the stored list, so the label flips without a reload.
         const allowed = await screen.findByRole('button', { name: 'Remove from allow list: once.com' })
         expect(allowed).toHaveAttribute('aria-pressed', 'true')
         expect(allowed.textContent).toContain('Allowed')
@@ -461,8 +461,8 @@ describe('allow control on Your Footprint', () => {
         expect(await screen.findByRole('button', { name: 'Allow: once.com' })).toHaveAttribute('aria-pressed', 'false')
     })
 
-    it('keeps the card and its data in place when the allow control is used', async () => {
-        // The card is a record, not a control. Allowing a site must not remove
+    it('keeps the row and its data in place when the allow control is used', async () => {
+        // The row is a record, not a control. Allowing a site must not remove
         // it, hide its data types, or open the details panel.
         await seed({
             exposure: { email: ['once.com'], password: ['once.com'] },
@@ -498,7 +498,7 @@ describe('allow control on Your Footprint', () => {
         fireEvent.click(allowed)
 
         // Both the parent entry and the exact host have to go. Leaving either
-        // one behind would keep the card allowed after the click.
+        // one behind would keep the row allowed after the click.
         await waitFor(async () => expect(await storedWhitelist()).toEqual([]))
     })
 })

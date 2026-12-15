@@ -2,6 +2,20 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.6.0
+
+**What's new**
+
+- Your Footprint now reads as a ledger sheet. The weekly digest is one compact band with three plain columns instead of three stat tiles, and the page has no metric tiles at all.
+- The sites that hold your data are numbered rows in one list card instead of separate cards in a grid. Each row keeps the domain button that opens the site details, the safety band badge, the data types, the review reasons, the last seen date, and the Allow toggle whose label stays visible at every width. Six rows show first, with a Show all control for longer lists.
+- Tracker companies sit in a narrow ranked column beside the sites on wide screens and below the sites on narrow screens. Each row shows the company, its categories, a coverage bar, and the site count, and the whole row opens the company page. Eight rows show first, with a Show all control for longer lists.
+- The site toolbar puts the domain search and data type filter on one row on wide screens, with the review filter below, so the controls fit the narrower sites column.
+
+**What was fixed**
+
+- The weekly digest now groups tracker companies the same way as the tracker list, so names like Google LLC and Google show as one company.
+- The weekly digest says when no personal information was entered this week instead of showing a zero counter.
+
 ## v2.5.0
 
 **What's new**

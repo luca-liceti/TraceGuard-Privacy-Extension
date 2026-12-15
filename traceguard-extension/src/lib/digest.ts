@@ -1,4 +1,5 @@
 import type { PIIDetectionEvent, SiteRiskData } from './types';
+import { canonicalOrganization } from './exposure';
 
 /** How often the in-app weekly digest may appear. */
 export const WEEKLY_DIGEST_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -76,7 +77,10 @@ export function buildWeeklyDigest({
     const organizations = new Map<string, string>();
     for (const [, site] of recentSites) {
         for (const tracker of site.enrichedDetails?.trackers?.items ?? []) {
-            const name = tracker.organization?.trim();
+            // The same company arrives under several names (Google, Google LLC).
+            // Use the ledger's canonical label so the digest and the tracker
+            // list on Your Footprint never name one company two ways.
+            const name = canonicalOrganization(tracker.organization);
             if (!name) continue;
             const key = name.toLowerCase();
             if (!organizations.has(key)) organizations.set(key, name);

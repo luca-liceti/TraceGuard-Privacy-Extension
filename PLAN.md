@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T112: 98 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T113: 99 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -806,6 +806,31 @@ Project completion is not "no more ideas". It is this state:
   committed. The shots came from a dev preview shell with seeded storage, not
   from the loaded extension, so a toolbar click and the real vault path are
   still manual checks.
+
+- `[x]` **T113. Replace the Your Footprint card grid with a ledger sheet.** The
+  T112 layout still read like the old page. Drop the three digest tiles, put
+  the sites in one numbered list card beside a ranked tracker column on wide
+  screens, and keep every control and count. Done when the digest is one band,
+  the page has no metric tiles or card grid, the tracker column sits beside the
+  sites from 860px and below them at 360px, and the tests and screenshots cover
+  both themes and widths. **DONE:** `ExposurePage` renders `WeeklyDigestSection`
+  as one `border-y` band with three divided columns, `SiteRow` in a single
+  `<ol>` list `Card`, and the tracker `Card` as the second column of a
+  `@container/footprint` grid (`minmax(0,1fr) 20rem` from 860px). The site
+  toolbar puts search and the data-type select on one row at wide widths and
+  the review toggle below. `exposure.test.tsx` keeps its 17 tests for the basis
+  line, row content, preview/show-all, filters, tracker links, empty states,
+  allow list, and the populated axe scan. `weekly-digest.test.tsx` adds a test
+  for the zero-entry week, and `digest.test.ts` pins canonical company names.
+  Focused tests pass 39 tests, `npm run build`
+  (which runs the typecheck) exits 0, and `npm run lint` reports 0 errors.
+  Runtime shots at 360px and 1280px in light and dark, plus empty, no trackers,
+  no handovers, show all, no match, allowed, and long-domain states, are in
+  `/tmp/tg-visual8` on this machine. Intermediate content widths (560, 672, and
+  868px) are in `/tmp/tg-visual9`, showing the digest columns stack below 640px
+  and the tracker column move beside the sites at 868px. Not committed. The
+  shots came from a dev preview shell with seeded storage, not from the loaded
+  extension.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
