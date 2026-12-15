@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T110: 96 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T111: 97 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -762,6 +762,25 @@ Project completion is not "no more ideas". It is this state:
   `/tmp/tg-visual3` on this machine; not committed. The shots came from a dev
   preview shell with seeded storage, not from the loaded extension, so a
   toolbar click and the real vault path are still manual checks.
+
+- `[x]` **T111. Move the Overview tiles and cut Your Footprint back to the tables.**
+  Put the three Overview metric tiles below the privacy score and score history
+  charts. Remove the data-type chart card and the review status card from Your
+  Footprint, show each data type's site count in the filter, use `SafetyBadge`
+  in the weekly digest's low-score list, and paginate the site ledger with a
+  top border on both table cards. **DONE:** `OverviewPage` renders
+  `<SectionCards />` after the chart grid. `ExposurePage` renders the metric
+  row, weekly digest, site ledger, and tracker companies table. The site ledger
+  uses `TablePagination` with `DEFAULT_PAGE_SIZE`. `overview.test.tsx` asserts
+  the tile order; `exposure.test.tsx` asserts the removed cards are absent, the
+  data type counts, and the ledger paging and search reset;
+  `weekly-digest.test.tsx` asserts the digest badge word and tooltip. Focused
+  tests pass 29 tests, `npm run build` (which runs the typecheck) exits 0, and
+  `npm run lint` reports 0 errors. Runtime shots at 360px and 1280px in light
+  and dark, including the empty states, are in `/tmp/tg-visual4` on this
+  machine; not committed. The shots came from a dev preview shell with seeded
+  storage, not from the loaded extension, so a toolbar click and the real vault
+  path are still manual checks.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

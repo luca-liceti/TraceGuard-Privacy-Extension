@@ -12,8 +12,8 @@
  *    result is the shared EmptyState.
  * 3. The allow control writes the same allow list the settings screen edits,
  *    shows its state, and a second click takes it back.
- * 4. A tracker company expands to the sites it covered, and each site opens
- *    the details panel.
+ * 4. A tracker company opens its full page, and each site opens the details
+ *    panel.
  * =============================================================================
  */
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -241,7 +241,7 @@ describe('site ledger', () => {
         expect(within(empty[2]).getByText('No personal data entered')).toBeInTheDocument()
     })
 
-    it('filters the ledger from the review status legend', async () => {
+    it('keeps the review filter in the ledger and drops the extra summary cards', async () => {
         await seed({
             exposure: { email: ['flagged.com'], password: ['flagged.com', 'safe.com'] },
             siteCache: {
@@ -251,20 +251,59 @@ describe('site ledger', () => {
         })
         renderPage()
 
-        const status = await screen.findByRole('region', { name: 'Review status' })
-        const ledger = screen.getByRole('region', { name: 'Sites holding your data' })
+        const ledger = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(ledger).getByRole('radio', { name: /Needs review/ })).toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: 'Review status' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: 'What you handed over' })).not.toBeInTheDocument()
+    })
 
-        fireEvent.click(within(status).getByRole('button', { name: 'Show sites that need review' }))
-        await waitFor(() => {
-            expect(within(ledger).queryByRole('button', { name: 'View details: safe.com' })).not.toBeInTheDocument()
-        })
-        expect(within(ledger).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
+    it('pages the site ledger and returns to the first page on a new search', async () => {
+        const exposure: Record<string, string[]> = { email: [] }
+        const siteCache: Record<string, unknown> = {}
+        for (let index = 1; index <= 12; index++) {
+            const domain = `site${String(index).padStart(2, '0')}.example`
+            exposure.email.push(domain)
+            siteCache[domain] = site(domain)
+        }
+        await seed({ exposure, siteCache })
+        renderPage()
 
-        fireEvent.click(within(status).getByRole('button', { name: 'Show sites that are not flagged' }))
+        const ledger = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(ledger).getByText('Showing 1-10 of 12 sites')).toBeInTheDocument()
+        expect(within(ledger).getByRole('button', { name: 'View details: site01.example' })).toBeInTheDocument()
+        expect(within(ledger).queryByRole('button', { name: 'View details: site11.example' })).not.toBeInTheDocument()
+
+        fireEvent.click(within(ledger).getByRole('button', { name: 'Go to next page' }))
+
         await waitFor(() => {
-            expect(within(ledger).queryByRole('button', { name: 'View details: flagged.com' })).not.toBeInTheDocument()
+            expect(within(ledger).getByText('Showing 11-12 of 12 sites')).toBeInTheDocument()
         })
-        expect(within(ledger).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
+        expect(within(ledger).queryByRole('button', { name: 'View details: site01.example' })).not.toBeInTheDocument()
+        expect(within(ledger).getByRole('button', { name: 'View details: site11.example' })).toBeInTheDocument()
+
+        // A new search resets the table to the first page, or the results would
+        // stay on a page number that no longer exists.
+        fireEvent.change(within(ledger).getByRole('textbox', { name: 'Search domains' }), {
+            target: { value: 'site01' },
+        })
+        await waitFor(() => {
+            expect(within(ledger).getByText('Showing 1-1 of 1 sites')).toBeInTheDocument()
+        })
+        expect(within(ledger).getByRole('button', { name: 'View details: site01.example' })).toBeInTheDocument()
+    })
+
+    it('shows the site count for each data type in the filter', async () => {
+        await seed({
+            exposure: { email: ['a.com', 'b.com'], password: ['a.com'], 'credit card': ['c.com'] },
+        })
+        renderPage()
+
+        const filter = await screen.findByRole('combobox', { name: 'Filter by data type' })
+        fireEvent.pointerDown(filter, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+
+        expect(await screen.findByRole('option', { name: 'email (2)' })).toBeInTheDocument()
+        expect(screen.getByRole('option', { name: 'credit card (1)' })).toBeInTheDocument()
+        expect(screen.getByRole('option', { name: 'password (1)' })).toBeInTheDocument()
     })
 })
 

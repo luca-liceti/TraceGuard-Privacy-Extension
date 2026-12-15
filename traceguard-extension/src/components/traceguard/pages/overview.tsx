@@ -177,7 +177,6 @@ export default function OverviewPage() {
           </p>
         )}
       </div>
-      <SectionCards />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <div className="h-full lg:col-span-1">
           <RadialChartScore timeRange={timeRange} />
@@ -186,6 +185,7 @@ export default function OverviewPage() {
           <ChartAreaInteractive timeRange={timeRange} onTimeRangeChange={setTimeRange} />
         </div>
       </div>
+      <SectionCards />
       <SummaryCard request={buildLogSummaryRequest(siteCache, handovers)} />
       <DataTable data={groupedVisits} siteCache={siteCache} />
     </>

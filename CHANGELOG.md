@@ -2,6 +2,15 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.4.6
+
+**What's fixed**
+
+- Overview places the three metric tiles below the privacy score and privacy score history charts. The page reads charts first, facts next, then the site table.
+- Your Footprint drops the data-type bar chart and the review status card. Both repeated numbers the page already showed. The data type filter now includes the site count for each type, and the review filter in the site ledger keeps the flagged and not flagged counts.
+- The weekly digest's list of sites below the threshold shows the safety band badge with the score in its tooltip, not a bare score number.
+- The site ledger pages its rows with the shared pagination strip. The site ledger, the tracker company table, and their empty states share the same card edges and top border.
+
 ## v2.4.5
 
 **What's fixed**

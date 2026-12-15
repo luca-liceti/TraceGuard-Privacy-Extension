@@ -200,6 +200,10 @@ describe('weekly digest', () => {
         expect(within(section).getByRole('button', { name: 'View details: alpha-site.com' })).toBeInTheDocument()
         expect(within(section).queryByText('beta-site.com')).not.toBeInTheDocument()
 
+        // The list shows the band word, with the score in the tooltip.
+        const badge = within(section).getByText('Fair')
+        expect(badge).toHaveAttribute('title', 'Safety score: 45/100')
+
         // Tracker companies come from the analyzed sites.
         expect(within(section).getByText('Acme Trackers')).toBeInTheDocument()
         expect(within(section).getByText('Beta Metrics')).toBeInTheDocument()
