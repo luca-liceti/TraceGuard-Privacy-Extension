@@ -728,13 +728,17 @@ Project completion is not "no more ideas". It is this state:
 - `[x]` **T109. Decouple the Rankings controls.** The time range belongs to the
   chart, and a detector row is read-only. **DONE:** the range control is in the
   findings chart's `CardHeader` in `rankings.tsx`, and `timeRange` feeds only
-  `buildActivitySeries` and the chart caption. The metric row and the detector
-  list read `startOfRange(now, "30d")` and name that period. Neither detector
+  `buildActivitySeries` and the plot's `aria-label`. The Privacy findings and
+  PII entries tiles and the detector list read
+  `startOfRange(now, ACTIVITY_RANGE)` and name that period. Neither detector
   card filters the lowest-scoring sites table, so `detectorFocus`, the
   `Clear filter` button, and the focused table title are gone. The safety badge
-  shows the score number, with the band as its colour and `title`. Focused tests
-  in `rankings.test.tsx` cover the chart-only range, the read-only detector
-  rows, and the single-value badge.
+  shows the score number, with the band as its colour and `title`, and the
+  detector scores table drops its risk level column for the same reason. The
+  chart header wraps and shows the range toggle only from a 620px card, so a
+  long translated label cannot squeeze the title. Focused tests in
+  `rankings.test.tsx` cover the chart-only range, the read-only detector rows,
+  and the single-value badge.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

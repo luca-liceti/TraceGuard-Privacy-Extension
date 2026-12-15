@@ -71,12 +71,12 @@ import type { ScoreBreakdown, SiteRiskData } from "@/lib/types"
  * changes a number on another.
  */
 
-export const RANKING_WINDOW_DAYS = 30
 const DAY_MS = 86400000
 
 export type RankingRange = "1d" | "7d" | "30d"
 
-export type RiskLevel = "Low" | "Medium" | "High" | "Critical"
+/** The period the two activity tiles and the detector list cover. */
+export const ACTIVITY_RANGE: RankingRange = "30d"
 
 export const FINDING_DETECTORS = ["tracking", "cookies", "inputs", "reputation", "policy"] as const
 export type FindingDetector = typeof FINDING_DETECTORS[number]
@@ -111,12 +111,6 @@ const WSS_OPACITIES: Record<string, number> = {
   Excellent: 0.4,
 }
 
-/** Counts records inside a rolling window. The boundary itself counts. */
-export function countWithinDays(items: { timestamp: number }[], now: number, days = RANKING_WINDOW_DAYS): number {
-  const cutoff = now - days * DAY_MS
-  return items.filter(item => item.timestamp >= cutoff).length
-}
-
 /** First moment included by a range. "Last 7 days" means today plus six days. */
 export function startOfRange(now: number, range: RankingRange): number {
   const start = startOfToday(now)
@@ -124,29 +118,6 @@ export function startOfRange(now: number, range: RankingRange): number {
   const date = new Date(start)
   date.setDate(date.getDate() - (range === "7d" ? 6 : 29))
   return date.getTime()
-}
-
-/**
- * The level for one detector row.
- *
- * Null when the detector recorded nothing: a missing value is not a good score,
- * and the old default of 100 made an empty detector read "Low".
- */
-export function riskLevelFor(avgSafety: number | null): RiskLevel | null {
-  if (avgSafety === null) return null
-  if (avgSafety >= 80) return "Low"
-  if (avgSafety >= 50) return "Medium"
-  if (avgSafety >= 20) return "High"
-  return "Critical"
-}
-
-function levelClass(level: RiskLevel): string {
-  switch (level) {
-    case "Low":      return "border-success/30 bg-success/10 text-success-text"
-    case "Medium":   return "border-warning/30 bg-warning/10 text-warning-text"
-    case "High":     return "border-alert/30 bg-alert/10 text-alert-text"
-    case "Critical": return "border-destructive/30 bg-destructive/10 text-destructive-text"
-  }
 }
 
 function safetyBadgeClass(score: number): string {
@@ -277,7 +248,6 @@ export interface DetectorAverage {
   label: string
   avgSafety: number | null
   sites: number
-  riskLevel: RiskLevel | null
 }
 
 /**
@@ -308,7 +278,6 @@ export function buildDetectorAverages(sites: SiteRiskData[]): DetectorAverage[] 
       label: signal.label,
       avgSafety,
       sites: count,
-      riskLevel: riskLevelFor(avgSafety),
     }
   })
 
@@ -385,7 +354,7 @@ export default function RankingsPage() {
   // The metric row and the detector list cover the last 30 days. Only the chart
   // follows its own control, so choosing 7 days there cannot move a 30-day
   // number somewhere else on the page.
-  const windowStart = startOfRange(now, "30d")
+  const windowStart = startOfRange(now, ACTIVITY_RANGE)
   const windowLogs = useMemo(
     () => logs.filter(log => log.timestamp >= windowStart && log.timestamp <= now),
     [logs, windowStart, now]
@@ -403,14 +372,14 @@ export default function RankingsPage() {
   )
   const chartTotal = activityData.reduce((sum, point) => sum + point.events, 0)
   // The chart names the period its own control selects.
-  const periodLong = timeRange === "1d"
-    ? t("today")
+  const rangeShort = timeRange === "1d"
+    ? t("Today")
     : timeRange === "7d"
-      ? t("over the last 7 days")
-      : t("over the last 30 days")
+      ? t("Last 7 days")
+      : t("Last 30 days")
 
   const detectorCounts = useMemo(
-    () => detectorCountsInRange(logs, "30d", now),
+    () => detectorCountsInRange(logs, ACTIVITY_RANGE, now),
     [logs, now]
   )
   const detectorData = useMemo(
@@ -568,20 +537,20 @@ export default function RankingsPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <Card role="region" aria-label={t("Privacy findings over time")} className="@container/card flex flex-col lg:col-span-2">
-          <CardHeader className="gap-3 space-y-0 @[430px]/card:flex-row @[430px]/card:items-start @[430px]/card:justify-between">
-            <div className="min-w-0 space-y-1.5">
+          <CardHeader className="gap-3 space-y-0 @[520px]/card:flex-row @[520px]/card:flex-wrap @[520px]/card:items-start @[520px]/card:justify-between">
+            {/* The toggle beside the title names the period, so the card needs no caption for it. */}
+            <div className="min-w-0 space-y-1.5 @[520px]/card:basis-56 @[520px]/card:flex-1">
               <CardTitle>{t("Privacy findings over time")}</CardTitle>
-              <CardDescription>{t("Findings detected")} {periodLong}</CardDescription>
             </div>
             {/* The range belongs to this chart, so it sits in this card's header. */}
-            <div className="flex w-full shrink-0 @[430px]/card:w-auto">
+            <div className="flex shrink-0">
               <ToggleGroup
                 type="single"
                 value={timeRange}
                 onValueChange={(value) => value && setTimeRange(value as RankingRange)}
                 variant="outline"
                 aria-label={t("Time range")}
-                className="hidden @[430px]/card:flex"
+                className="hidden @[620px]/card:flex"
               >
                 <ToggleGroupItem value="1d" className="h-8 px-2.5">{t("Today")}</ToggleGroupItem>
                 <ToggleGroupItem value="7d" className="h-8 px-2.5">{t("Last 7 days")}</ToggleGroupItem>
@@ -589,7 +558,7 @@ export default function RankingsPage() {
               </ToggleGroup>
               <Select value={timeRange} onValueChange={(value) => setTimeRange(value as RankingRange)}>
                 <SelectTrigger
-                  className="w-full @[430px]/card:hidden"
+                  className="w-full @[520px]/card:w-40 @[620px]/card:hidden"
                   aria-label={t("Select a time range")}
                 >
                   <SelectValue placeholder={t("Last 30 days")} />
@@ -613,7 +582,7 @@ export default function RankingsPage() {
               <ChartContainer
                 config={activityChartConfig}
                 role="img"
-                aria-label={`${t("Privacy findings over time")}: ${chartTotal}`}
+                aria-label={`${t("Privacy findings over time")}: ${chartTotal}, ${rangeShort}`}
                 className="aspect-auto min-h-[240px] w-full flex-1"
               >
                 {/* Recharts keeps the empty first render of an Area chart. The key
@@ -930,48 +899,24 @@ export default function RankingsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="pl-6">{t("Detector")}</TableHead>
-                    <TableHead>{t("Average safety")}</TableHead>
-                    <TableHead className="hidden pr-6 text-right sm:table-cell">{t("Risk level")}</TableHead>
+                    <TableHead className="pr-6">{t("Average safety")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {detectorAverages.map(row => {
                     return (
                       <TableRow key={row.detector}>
-                        <TableCell className="pl-6">
-                          <span className="flex flex-col gap-1">
-                            <span className="text-sm font-medium">{t(row.label)}</span>
-                            {row.riskLevel && (
-                              <span className="flex items-center gap-2 sm:hidden">
-                                <Badge variant="outline" className={cn("px-1.5 text-xs font-medium", levelClass(row.riskLevel))}>
-                                  {t(row.riskLevel)}
-                                </Badge>
-                              </span>
-                            )}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex min-w-[120px] items-center gap-2">
-                            <SafetyScoreBar
-                              label={t(row.label)}
-                              score={row.avgSafety ?? 0}
-                              hasData={row.avgSafety !== null}
-                            />
-                            <span className={cn(
-                              "w-12 text-right text-xs font-semibold tabular-nums",
-                              row.avgSafety !== null ? "text-foreground" : "text-muted-foreground"
-                            )}>
-                              {row.avgSafety !== null ? `${row.avgSafety}/100` : "—"}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="hidden pr-6 text-right sm:table-cell">
-                          {row.riskLevel ? (
-                            <Badge variant="outline" className={cn("px-1.5 text-xs font-medium", levelClass(row.riskLevel))}>
-                              {t(row.riskLevel)}
-                            </Badge>
-                          ) : (
+                        <TableCell className="pl-6 text-sm font-medium">{t(row.label)}</TableCell>
+                        <TableCell className="pr-6">
+                          {row.avgSafety === null ? (
                             <span className="text-xs text-muted-foreground">{t("No data")}</span>
+                          ) : (
+                            <div className="flex min-w-[120px] items-center gap-2">
+                              <SafetyScoreBar label={t(row.label)} score={row.avgSafety} hasData />
+                              <span className="w-12 text-right text-xs font-semibold tabular-nums">
+                                {row.avgSafety}/100
+                              </span>
+                            </div>
                           )}
                         </TableCell>
                       </TableRow>

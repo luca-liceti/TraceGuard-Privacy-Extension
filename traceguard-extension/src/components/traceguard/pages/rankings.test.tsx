@@ -8,9 +8,7 @@ import RankingsPage, {
     SafetyScoreBar,
     buildActivitySeries,
     buildDetectorAverages,
-    countWithinDays,
     detectorCountsInRange,
-    riskLevelFor,
     weakestArea,
 } from './rankings';
 
@@ -95,31 +93,6 @@ describe('SafetyScoreBar', () => {
         expect(bar).toHaveAttribute('aria-valuetext', 'No data');
         // A full gray bar would look like a perfect score. No data is empty.
         expect(bar.firstElementChild).toHaveStyle({ width: '0%' });
-    });
-});
-
-describe('riskLevelFor', () => {
-    it('maps the average safety to the four levels', () => {
-        expect(riskLevelFor(80)).toBe('Low');
-        expect(riskLevelFor(50)).toBe('Medium');
-        expect(riskLevelFor(20)).toBe('High');
-        expect(riskLevelFor(19)).toBe('Critical');
-    });
-
-    it('returns null when the detector has no events, so it cannot read Low', () => {
-        expect(riskLevelFor(null)).toBeNull();
-    });
-});
-
-describe('countWithinDays', () => {
-    const now = Date.UTC(2026, 11, 14);
-
-    it('includes the boundary and excludes older records', () => {
-        expect(countWithinDays([
-            { timestamp: now },
-            { timestamp: now - 30 * DAY },
-            { timestamp: now - 30 * DAY - 1 },
-        ], now)).toBe(2);
     });
 });
 
@@ -251,16 +224,18 @@ describe('rankings page', () => {
 
         const value = (await screen.findByText('Privacy findings')).parentElement as HTMLElement;
         const chart = screen.getByRole('region', { name: 'Privacy findings over time' });
+        const plot = within(chart).getByRole('img');
 
-        // The range control lives in the chart card, next to the data it moves.
+        // The range control lives in the chart card, next to the data it moves,
+        // and the plot names the period it is showing.
         expect(within(chart).getByRole('radio', { name: 'Last 30 days' })).toHaveAttribute('aria-checked', 'true');
+        expect(plot).toHaveAttribute('aria-label', 'Privacy findings over time: 2, Last 30 days');
         expect(within(value).getByText('2')).toBeInTheDocument();
-        expect(chart).toHaveTextContent('Findings detected over the last 30 days');
 
         fireEvent.click(within(chart).getByRole('radio', { name: 'Last 7 days' }));
 
         await waitFor(() => {
-            expect(chart).toHaveTextContent('Findings detected over the last 7 days');
+            expect(plot).toHaveAttribute('aria-label', 'Privacy findings over time: 1, Last 7 days');
         });
         // The metric row is a 30-day figure, so the chart control cannot move it.
         expect(within(value).getByText('2')).toBeInTheDocument();
