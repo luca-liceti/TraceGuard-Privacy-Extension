@@ -54,7 +54,8 @@ import { StatCard } from "@/components/ui/stat-card"
 import { LoadingSpinner } from "@/components/ui/pending"
 import { useActivityLogs, useDetectorLogs, useSettings, useSiteCache } from "@/lib/useStorage"
 import { cn } from "@/lib/utils"
-import { getSafetyLabel, getSafetyLevel, isThreatLog } from "@/lib/risk-utils"
+import { isThreatLog } from "@/lib/risk-utils"
+import { SafetyBadge } from "@/components/traceguard/safety-badge"
 import { POLICY_UNRATED_SCORE } from "@/lib/scoring"
 import { localDateKey, startOfToday } from "@/lib/score-history"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
@@ -118,20 +119,6 @@ export function startOfRange(now: number, range: RankingRange): number {
   const date = new Date(start)
   date.setDate(date.getDate() - (range === "7d" ? 6 : 29))
   return date.getTime()
-}
-
-function safetyBadgeClass(score: number): string {
-  switch (getSafetyLevel(score)) {
-    case "excellent":
-    case "good":
-      return "border-success/30 bg-success/10 text-success-text"
-    case "fair":
-      return "border-warning/30 bg-warning/10 text-warning-text"
-    case "poor":
-      return "border-alert/30 bg-alert/10 text-alert-text"
-    default:
-      return "border-destructive/30 bg-destructive/10 text-destructive-text"
-  }
 }
 
 /**
@@ -289,34 +276,6 @@ export function buildDetectorAverages(sites: SiteRiskData[]): DetectorAverage[] 
     if (b.avgSafety === null) return -1
     return a.avgSafety - b.avgSafety || (order.get(a.detector) ?? 0) - (order.get(b.detector) ?? 0)
   })
-}
-
-/** The lowest signal on one site, for the ranked table. */
-export interface WeakestArea {
-  detector: keyof ScoreBreakdown
-  label: string
-  score: number
-}
-
-/**
- * The signal that most lowered a site's score.
- *
- * The neutral policy sentinel is skipped for the same reason as above: it is
- * not a rating, so calling it the weakest area would blame the site for a
- * missing ToS;DR entry.
- */
-export function weakestArea(site: SiteRiskData): WeakestArea | null {
-  let weakest: WeakestArea | null = null
-  for (const signal of SIGNALS) {
-    const raw = site.breakdown?.[signal.key]
-    if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0 || raw > 100) continue
-    if (signal.key === "policy" && raw === POLICY_UNRATED_SCORE) continue
-    const score = Math.round(raw)
-    if (!weakest || score < weakest.score) {
-      weakest = { detector: signal.key, label: signal.label, score }
-    }
-  }
-  return weakest
 }
 
 function formatSiteDate(value: number | string | undefined): string | null {
@@ -687,121 +646,100 @@ export default function RankingsPage() {
             {plural(searchedSites.length, "{{count}} site", "{{count}} sites")}
           </Badge>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="p-0">
           {rankedSites.length === 0 ? (
-            <EmptyState
-              icon={ShieldUser}
-              title={t("No sites analyzed yet")}
-              description={t("Visit some websites and TraceGuard will rank them by safety score here.")}
-            />
+            <div className="p-6">
+              <EmptyState
+                icon={ShieldUser}
+                title={t("No sites analyzed yet")}
+                description={t("Visit some websites and TraceGuard will rank them by safety score here.")}
+              />
+            </div>
           ) : (
             <>
-              <div className="relative w-full sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  value={siteSearch}
-                  onChange={(event) => setSiteSearch(event.target.value)}
-                  placeholder={t("Search sites...")}
-                  aria-label={t("Search sites")}
-                  className="h-8 pl-8 text-sm"
-                />
+              <div className="border-t px-6 py-4">
+                <div className="relative w-full sm:max-w-xs">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input
+                    value={siteSearch}
+                    onChange={(event) => setSiteSearch(event.target.value)}
+                    placeholder={t("Search sites...")}
+                    aria-label={t("Search sites")}
+                    className="h-8 pl-8 text-sm"
+                  />
+                </div>
               </div>
 
               {searchedSites.length === 0 ? (
-                <EmptyState
-                  icon={Search}
-                  title={t("No matching sites")}
-                  description={t("Try another search term or clear the filter.")}
-                />
+                <div className="border-t p-6">
+                  <EmptyState
+                    icon={Search}
+                    title={t("No matching sites")}
+                    description={t("Try another search term or clear the filter.")}
+                  />
+                </div>
               ) : (
                 <>
-                  <div className="overflow-hidden rounded-md border">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="w-10 pl-4">#</TableHead>
-                          <TableHead>{t("Site")}</TableHead>
-                          <TableHead>{t("Safety score")}</TableHead>
-                          <TableHead className="hidden md:table-cell">{t("Weakest area")}</TableHead>
-                          <TableHead className="hidden lg:table-cell">{t("Last analyzed")}</TableHead>
-                          <TableHead className="w-[1%] pr-4 text-right">
-                            <span className="sr-only">{t("Actions")}</span>
-                          </TableHead>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-10 pl-6">#</TableHead>
+                        <TableHead>{t("Site")}</TableHead>
+                        <TableHead>{t("Safety score")}</TableHead>
+                        <TableHead className="hidden lg:table-cell">{t("Last analyzed")}</TableHead>
+                        <TableHead className="w-[1%] pr-6 text-right">
+                          <span className="sr-only">{t("Actions")}</span>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {pagedSites.map((site, index) => (
+                        <TableRow key={site.domain}>
+                          <TableCell className="pl-6 text-sm tabular-nums text-muted-foreground">
+                            {sitePage * sitePageSize + index + 1}
+                          </TableCell>
+                          <TableCell className="max-w-[140px] sm:max-w-[220px]">
+                            <button
+                              type="button"
+                              title={site.domain}
+                              aria-label={`${t("View details")}: ${site.domain}`}
+                              onClick={() => openSiteDetails(site.domain)}
+                              className="block max-w-full truncate rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            >
+                              {site.domain.replace(/^www\./, "")}
+                            </button>
+                          </TableCell>
+                          <TableCell>
+                            <SafetyBadge score={site.wss} className="font-semibold" />
+                          </TableCell>
+                          <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
+                            {formatSiteDate(site.lastAnalyzed) ?? "—"}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-7 text-muted-foreground"
+                              aria-label={`${t("Open details")}: ${site.domain}`}
+                              onClick={() => openSiteDetails(site.domain)}
+                            >
+                              <ChevronRight className="size-4" aria-hidden="true" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {pagedSites.map((site, index) => {
-                          const weakest = weakestArea(site)
-                          return (
-                            <TableRow key={site.domain}>
-                              <TableCell className="pl-4 text-sm tabular-nums text-muted-foreground">
-                                {sitePage * sitePageSize + index + 1}
-                              </TableCell>
-                              <TableCell className="max-w-[140px] sm:max-w-[220px]">
-                                <button
-                                  type="button"
-                                  title={site.domain}
-                                  aria-label={`${t("View details")}: ${site.domain}`}
-                                  onClick={() => openSiteDetails(site.domain)}
-                                  className="block max-w-full truncate rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                >
-                                  {site.domain.replace(/^www\./, "")}
-                                </button>
-                                {weakest && (
-                                  <span className="mt-1 block text-xs text-muted-foreground md:hidden">
-                                    {t("Weakest area")}: {t(weakest.label)} {weakest.score}
-                                  </span>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                {/* One value. The band is the badge colour and the
-                                    tooltip, so the cell never reads "85 Good". */}
-                                <Badge
-                                  variant="outline"
-                                  title={t(getSafetyLabel(getSafetyLevel(site.wss)))}
-                                  className={cn("px-2 py-0.5 text-xs font-semibold tabular-nums shadow-none", safetyBadgeClass(site.wss))}
-                                >
-                                  {site.wss}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="hidden md:table-cell">
-                                {weakest ? (
-                                  <span className="text-xs text-muted-foreground">
-                                    {t(weakest.label)}{" "}
-                                    <span className="font-medium tabular-nums text-foreground">{weakest.score}</span>
-                                  </span>
-                                ) : (
-                                  <span className="text-xs text-muted-foreground">—</span>
-                                )}
-                              </TableCell>
-                              <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
-                                {formatSiteDate(site.lastAnalyzed) ?? "—"}
-                              </TableCell>
-                              <TableCell className="pr-4 text-right">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="size-7 text-muted-foreground"
-                                  aria-label={`${t("Open details")}: ${site.domain}`}
-                                  onClick={() => openSiteDetails(site.domain)}
-                                >
-                                  <ChevronRight className="size-4" aria-hidden="true" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <div className="border-t px-6 py-3">
+                    <TablePagination
+                      page={sitePage}
+                      pageSize={sitePageSize}
+                      total={searchedSites.length}
+                      onPageChange={setSitePage}
+                      onPageSizeChange={(size) => { setSitePageSize(size); setSitePage(0) }}
+                      itemLabel="sites"
+                    />
                   </div>
-                  <TablePagination
-                    page={sitePage}
-                    pageSize={sitePageSize}
-                    total={searchedSites.length}
-                    onPageChange={setSitePage}
-                    onPageSizeChange={(size) => { setSitePageSize(size); setSitePage(0) }}
-                    itemLabel="sites"
-                  />
                 </>
               )}
             </>

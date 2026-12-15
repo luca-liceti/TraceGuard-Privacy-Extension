@@ -7,21 +7,34 @@ import { SectionCards } from './section-cards'
 vi.mock('@/lib/useStorage', () => ({
     useExposureReport: () => ({
         report: {
-            totals: { domains: 3 },
+            totals: { domains: 3, organizations: 2 },
             handedOver: [{ fieldType: 'email' }],
         },
+        siteCache: {
+            'a.com': { wss: 90 },
+            'b.com': { wss: 40 },
+            'c.com': { wss: 55 },
+        },
     }),
+    useSettings: () => ({ wssThreshold: 60 }),
 }))
 
-test('shows the handover card and no lifetime tracker counters', () => {
+test('shows three actionable tiles and no lifetime tracker counters', () => {
     render(
         <MemoryRouter>
             <SectionCards />
         </MemoryRouter>,
     )
 
-    expect(screen.getByText('Sites Holding Your Data')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
+    const holding = screen.getByText('Sites holding your data')
+    expect(holding.parentElement).toHaveTextContent('3')
+
+    const companies = screen.getByText('Tracker companies')
+    expect(companies.parentElement).toHaveTextContent('2')
+
+    const below = screen.getByText('Sites below 60')
+    expect(below.parentElement).toHaveTextContent('2')
+
     expect(screen.queryByText('Trackers Detected')).not.toBeInTheDocument()
     expect(screen.queryByText('Fingerprinting Attempts')).not.toBeInTheDocument()
 })

@@ -68,6 +68,18 @@ function addAll(target: Set<string>, values: Iterable<string | null | undefined>
 }
 
 /**
+ * The same host without a leading `www.`.
+ *
+ * The exposure ledger and the site cache both key on `location.hostname`, but
+ * a redirect can leave one of them on `www.example.com` and the other on
+ * `example.com`. Matching on this key keeps the Data held column filled for
+ * those sites instead of showing an empty cell.
+ */
+function domainKey(domain: string): string {
+    return domain.toLowerCase().replace(/^www\./, '');
+}
+
+/**
  * Builds one company profile from the footprint report and the site cache.
  *
  * A site belongs to the profile when at least one tracker item on that site
@@ -81,9 +93,13 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
 
     for (const group of input.report.handedOver) {
         for (const site of group.sites) {
-            const types = dataTypesByDomain.get(site.domain) ?? new Set<string>();
-            types.add(group.fieldType);
-            dataTypesByDomain.set(site.domain, types);
+            // Index the exact host and the bare host, so a lookup finds the
+            // handover whichever form the site cache stored.
+            for (const key of new Set([site.domain, domainKey(site.domain)])) {
+                const types = dataTypesByDomain.get(key) ?? new Set<string>();
+                types.add(group.fieldType);
+                dataTypesByDomain.set(key, types);
+            }
         }
     }
 
@@ -120,7 +136,9 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
             if (fingerprint.technique) fingerprintingTechniques.add(fingerprint.technique);
         }
 
-        const siteDataTypes = [...(dataTypesByDomain.get(domain) ?? [])].sort();
+        const siteDataTypes = [
+            ...(dataTypesByDomain.get(domain) ?? dataTypesByDomain.get(domainKey(domain)) ?? []),
+        ].sort();
         for (const category of siteCategories) categories.add(category);
         for (const dataType of siteDataTypes) dataTypes.add(dataType);
 

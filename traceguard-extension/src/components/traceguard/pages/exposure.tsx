@@ -11,6 +11,7 @@ import {
     Key,
     Plus,
     Search,
+    ShieldAlert,
     ShieldCheck,
 } from "lucide-react"
 
@@ -34,7 +35,8 @@ import {
 import { LoadingSpinner } from "@/components/ui/pending"
 import { useExposureReport, useSettings } from "@/lib/useStorage"
 import { cn } from "@/lib/utils"
-import { getSafetyLabel, getSafetyLevel } from "@/lib/risk-utils"
+import { getSafetyLevel } from "@/lib/risk-utils"
+import { SafetyBadge } from "@/components/traceguard/safety-badge"
 import { storage } from "@/lib/storage"
 import { captureError } from "@/lib/diagnostics"
 import { toast } from "@/components/ui/toast"
@@ -223,21 +225,6 @@ function safetyTextClass(wss: number): string {
     }
 }
 
-/** Badge colors for a safety level, using the contrast-checked theme tokens. */
-function safetyBadgeClass(wss: number): string {
-    switch (getSafetyLevel(wss)) {
-        case "excellent":
-        case "good":
-            return "border-success/30 bg-success/10 text-success-text"
-        case "fair":
-            return "border-warning/30 bg-warning/10 text-warning-text"
-        case "poor":
-            return "border-alert/30 bg-alert/10 text-alert-text"
-        default:
-            return "border-destructive/30 bg-destructive/10 text-destructive-text"
-    }
-}
-
 /**
  * One site, with every kind of data it holds.
  *
@@ -329,77 +316,97 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
     const { t } = useTranslation()
     const { openSiteDetails } = useSiteDetails()
     const plural = usePlural()
+    // The strip is a summary, not the ledger. Three sites and four companies
+    // are enough to recognise the week; the rest are counted, not listed.
+    const lowScoreSites = digest.lowScoreSiteList.slice(0, 3)
+    const trackerOrganizations = digest.trackerOrganizations.slice(0, 4)
 
     return (
-        <Card role="region" aria-label={t("Weekly digest")}>
-            <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="text-base">{t("Weekly digest")}</CardTitle>
-                    <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                        {t("Last 7 days")}
-                    </Badge>
-                </div>
-                <CardDescription className="text-xs">
-                    {t("What TraceGuard recorded this week, from data stored on this device.")}
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{t("Personal information you entered")}</p>
-                    <p className="text-xl font-semibold tabular-nums">
-                        {digest.handovers}
-                        <span className="ml-2 text-sm font-normal text-muted-foreground">
-                            {plural(digest.handoverSites, "{{count}} site", "{{count}} sites")}
-                        </span>
-                    </p>
-                    {digest.fields.length > 0 && (
-                        <p className="text-xs text-muted-foreground">{digest.fields.map(field => t(field)).join(", ")}</p>
-                    )}
-                    <p className="text-xs text-muted-foreground">{t('Up to the last 100 entries.')}</p>
-                </div>
+        <section aria-label={t("Weekly digest")} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("Weekly digest")}</h2>
+                <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                    {t("Last 7 days")}
+                </Badge>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <StatCard
+                    title={t("Personal information you entered")}
+                    value={digest.handovers}
+                    icon={Key}
+                    subtitle={
+                        <div className="space-y-1">
+                            <p>{plural(digest.handoverSites, "{{count}} site", "{{count}} sites")}</p>
+                            {digest.fields.length > 0 && (
+                                <p className="line-clamp-2">
+                                    {digest.fields.map((field, index) => (
+                                        <React.Fragment key={field}>
+                                            {index > 0 && ", "}
+                                            <span>{t(field)}</span>
+                                        </React.Fragment>
+                                    ))}
+                                </p>
+                            )}
+                            <p>{t('Up to the last 100 entries.')}</p>
+                        </div>
+                    }
+                />
 
-                <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{t("Sites below {{threshold}}", { threshold })}</p>
-                    <p className="text-xl font-semibold tabular-nums">{digest.lowScoreSites}</p>
-                    {digest.lowScoreSiteList.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                            {t("No site scored below {{threshold}} this week.", { threshold })}
-                        </p>
-                    ) : (
-                        <ul className="space-y-0.5">
-                            {digest.lowScoreSiteList.map((site) => (
-                                <li key={site.domain}>
-                                    <button
-                                        type="button"
-                                        title={t("View details")}
-                                        aria-label={`${t("View details")}: ${site.domain}`}
-                                        onClick={() => openSiteDetails(site.domain)}
-                                        className="inline-flex max-w-full items-center gap-2 rounded-sm text-left text-xs hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                    >
-                                        <span className="truncate text-muted-foreground">{site.domain}</span>
-                                        <span className={cn("shrink-0 font-semibold tabular-nums", safetyTextClass(site.wss))}>
-                                            {site.wss}
-                                        </span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+                <StatCard
+                    title={t("Sites below {{threshold}}", { threshold })}
+                    value={digest.lowScoreSites}
+                    icon={ShieldAlert}
+                    iconColor="text-warning-text"
+                    subtitle={
+                        lowScoreSites.length === 0 ? (
+                            <p>{t("No site scored below {{threshold}} this week.", { threshold })}</p>
+                        ) : (
+                            <ul className="space-y-0.5">
+                                {lowScoreSites.map((site) => (
+                                    <li key={site.domain}>
+                                        <button
+                                            type="button"
+                                            title={t("View details")}
+                                            aria-label={`${t("View details")}: ${site.domain}`}
+                                            onClick={() => openSiteDetails(site.domain)}
+                                            className="inline-flex max-w-full items-center gap-2 rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                        >
+                                            <span className="truncate">{site.domain}</span>
+                                            <span className={cn("shrink-0 font-semibold tabular-nums", safetyTextClass(site.wss))}>
+                                                {site.wss}
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                                {digest.lowScoreSites > lowScoreSites.length && (
+                                    <li>{t("and {{count}} more", { count: digest.lowScoreSites - lowScoreSites.length })}</li>
+                                )}
+                            </ul>
+                        )
+                    }
+                />
 
-                <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{t("Tracker companies seen")}</p>
-                    <p className="text-xl font-semibold tabular-nums">{digest.trackerOrganizations.length}</p>
-                    {digest.trackerOrganizations.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                            {t("No tracker companies were recorded this week.")}
-                        </p>
-                    ) : (
-                        <p className="text-xs text-muted-foreground">{digest.trackerOrganizations.join(", ")}</p>
-                    )}
-                </div>
-            </CardContent>
-        </Card>
+                <StatCard
+                    title={t("Tracker companies seen")}
+                    value={digest.trackerOrganizations.length}
+                    icon={Building2}
+                    subtitle={
+                        trackerOrganizations.length === 0 ? (
+                            <p>{t("No tracker companies were recorded this week.")}</p>
+                        ) : (
+                            <ul className="space-y-0.5">
+                                {trackerOrganizations.map((organization) => (
+                                    <li key={organization} className="truncate" title={organization}>{organization}</li>
+                                ))}
+                                {digest.trackerOrganizations.length > trackerOrganizations.length && (
+                                    <li>{t("and {{count}} more", { count: digest.trackerOrganizations.length - trackerOrganizations.length })}</li>
+                                )}
+                            </ul>
+                        )
+                    }
+                />
+            </div>
+        </section>
     )
 }
 
@@ -512,7 +519,7 @@ function WatcherTable({
             <TableHeader>
                 <TableRow>
                     <TableHead className="pl-6">{t("Company")}</TableHead>
-                    <TableHead>{t("Sites covered")}</TableHead>
+                    <TableHead className="text-right">{t("Sites covered")}</TableHead>
                     <TableHead className="hidden md:table-cell">{t("Categories")}</TableHead>
                     <TableHead className="w-[1%] pr-6 text-right">
                         <span className="sr-only">{t("Sites it was seen on")}</span>
@@ -522,18 +529,18 @@ function WatcherTable({
             <TableBody>
                 {watchers.map((watcher) => (
                     <TableRow key={watcher.organization}>
-                        <TableCell className="sm:max-w-0">
+                        <TableCell className="py-3 pl-6">
                             <button
                                 type="button"
                                 title={watcher.organization}
                                 aria-label={`${t("View company")}: ${watcher.organization}`}
                                 onClick={() => onOpenCompany(watcher.organization)}
-                                className="block max-w-full rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring sm:truncate"
+                                className="block max-w-[18rem] truncate rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                             >
                                 {watcher.organization}
                             </button>
                         </TableCell>
-                        <TableCell className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
+                        <TableCell className="whitespace-nowrap py-3 text-right text-sm tabular-nums text-muted-foreground">
                             {t("{{count}} of {{total}}", { count: watcher.siteCount, total: totalSites })}
                         </TableCell>
                         <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
@@ -877,16 +884,8 @@ export default function ExposurePage() {
                                                                     {site.domain}
                                                                 </button>
                                                                 {site.wss !== null && (
-                                                                    <span className="flex flex-wrap items-center gap-1.5 sm:hidden">
-                                                                        <span className={cn("text-xs font-semibold tabular-nums", safetyTextClass(site.wss))}>
-                                                                            {site.wss}
-                                                                        </span>
-                                                                        <Badge
-                                                                            variant="outline"
-                                                                            className={cn("px-1.5 py-0 text-xs font-medium shadow-none", safetyBadgeClass(site.wss))}
-                                                                        >
-                                                                            {t(getSafetyLabel(getSafetyLevel(site.wss)))}
-                                                                        </Badge>
+                                                                    <span className="sm:hidden">
+                                                                        <SafetyBadge score={site.wss} className="px-1.5 py-0 text-[11px]" />
                                                                     </span>
                                                                 )}
                                                                 {site.reasons.length > 0 && (
@@ -906,12 +905,7 @@ export default function ExposurePage() {
                                                         </TableCell>
                                                         <TableCell className="hidden py-3 align-top sm:table-cell">
                                                             {site.wss !== null ? (
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className={cn("px-2 py-0.5 text-xs font-medium tabular-nums shadow-none", safetyBadgeClass(site.wss))}
-                                                                >
-                                                                    {site.wss} {t(getSafetyLabel(getSafetyLevel(site.wss)))}
-                                                                </Badge>
+                                                                <SafetyBadge score={site.wss} />
                                                             ) : (
                                                                 <span className="text-xs text-muted-foreground">{t("Not analyzed")}</span>
                                                             )}

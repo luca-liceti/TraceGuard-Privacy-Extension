@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T109: 95 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T110: 96 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -739,6 +739,27 @@ Project completion is not "no more ideas". It is this state:
   long translated label cannot squeeze the title. Focused tests in
   `rankings.test.tsx` cover the chart-only range, the read-only detector rows,
   and the single-value badge.
+
+- `[x]` **T110. Tighten the dashboard tiles and tables.** Rebuild the Overview
+  metric row as three compact tiles, make the weekly digest three small
+  tiles, show only the band word on every safety badge with the score in the
+  tooltip, fill the company page's Data held column, drop the Weakest area
+  column from Rankings, and align the table and card edges. **DONE:**
+  `SectionCards` renders Sites holding your data, Tracker companies, and Sites
+  below your threshold in `section-cards.tsx`. `StatCard` is compact and pins
+  its footer to the bottom. `WeeklyDigestSection` is three `StatCard`s.
+  `SafetyBadge` in `src/components/traceguard/safety-badge.tsx` is used by the
+  Overview table, the Footprint ledger, Rankings, and the company page.
+  `buildCompanyProfile` matches hosts with and without `www.` and the company
+  table says when no data was entered. The Rankings table is flush in its card
+  and the Weakest area column and helper are gone. The tracker company cell
+  lines up with its header and the sites covered column is right-aligned.
+  Focused tests pass 51 tests (6 skipped translation release checks), `npm run
+  build` (which runs the typecheck) exits 0, and `npm run lint` reports 0
+  errors. Runtime shots at 360px and 1280px in light and dark are in
+  `/tmp/tg-visual3` on this machine; not committed. The shots came from a dev
+  preview shell with seeded storage, not from the loaded extension, so a
+  toolbar click and the real vault path are still manual checks.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

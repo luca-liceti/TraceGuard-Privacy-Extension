@@ -9,7 +9,6 @@ import RankingsPage, {
     buildActivitySeries,
     buildDetectorAverages,
     detectorCountsInRange,
-    weakestArea,
 } from './rankings';
 
 const DAY = 86400000;
@@ -185,38 +184,6 @@ describe('buildDetectorAverages', () => {
     });
 });
 
-describe('weakestArea', () => {
-    it('names the lowest real signal and skips the neutral policy sentinel', () => {
-        const weakest = weakestArea(site('a.com', 50, {
-            breakdown: {
-                reputation: 100,
-                tracking: 40,
-                cookies: 80,
-                input: 90,
-                policy: 50,
-                fingerprinting: 70,
-            },
-        }));
-
-        expect(weakest).toEqual({ detector: 'tracking', label: 'Tracking', score: 40 });
-    });
-
-    it('does not blame a site for an unrated policy', () => {
-        const weakest = weakestArea(site('b.com', 70, {
-            breakdown: {
-                reputation: 100,
-                tracking: 100,
-                cookies: 100,
-                input: 100,
-                policy: 50,
-                fingerprinting: 100,
-            },
-        }));
-
-        expect(weakest?.detector).not.toBe('policy');
-    });
-});
-
 describe('rankings page', () => {
     it('moves only the chart when the chart range changes', async () => {
         await seedRankings();
@@ -249,9 +216,9 @@ describe('rankings page', () => {
         const low = await within(region).findByRole('button', { name: 'View details: low.com' });
         const rows = within(region).getAllByRole('row');
         expect(within(rows[1]).getByRole('button', { name: 'View details: low.com' })).toBeInTheDocument();
-        expect(within(rows[1]).getByText(/30/)).toBeInTheDocument();
-        // The reason stays visible under the site on narrow screens.
-        expect(within(rows[1]).getByText('Weakest area: Tracking 40')).toBeInTheDocument();
+        // The Weakest area column is gone, on every width.
+        expect(within(region).queryByText(/Weakest area/)).not.toBeInTheDocument();
+        expect(within(rows[1]).getByText('Poor')).toHaveAttribute('title', 'Safety score: 30/100');
 
         fireEvent.click(low);
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -275,17 +242,17 @@ describe('rankings page', () => {
         expect(within(sites).queryByRole('button', { name: 'Clear filter' })).toBeNull();
     });
 
-    it('shows the safety score as the number alone', async () => {
+    it('shows the safety band word with the score in the tooltip', async () => {
         await seedRankings();
         renderPage();
 
         const region = await screen.findByRole('region', { name: 'Lowest-scoring sites' });
         const rows = within(region).getAllByRole('row');
 
-        // low.com scores 30, the Poor band. The badge carries the number, and
-        // the band name is the colour and the tooltip, not a second word.
-        const badge = within(rows[1]).getByText('30');
-        expect(badge).toHaveTextContent(/^30$/);
-        expect(badge).toHaveAttribute('title', 'Poor');
+        // low.com scores 30, the Poor band. The badge carries the word alone,
+        // and the number is in the tooltip, not a second value on the pill.
+        const badge = within(rows[1]).getByText('Poor');
+        expect(badge).toHaveTextContent(/^Poor$/);
+        expect(badge).toHaveAttribute('title', 'Safety score: 30/100');
     });
 });

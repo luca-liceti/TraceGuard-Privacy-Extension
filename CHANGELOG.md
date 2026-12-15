@@ -2,6 +2,18 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.4.5
+
+**What's fixed**
+
+- Overview has three compact, equal tiles again: Sites holding your data, Tracker companies, and Sites below your threshold. Each tile opens the page that lists those sites. The single full-width tile is gone.
+- The metric tiles on Overview, Your Footprint, Rankings & Stats, and the company page are compact, share one height, and keep their footers on the same bottom line. Every metric row uses the same grid, so tile and card edges line up.
+- The weekly digest on Your Footprint is three small tiles (personal information, sites below the threshold, tracker companies) instead of one wide card.
+- Every safety badge shows the band word only (Poor, Fair, Good, Excellent, Critical). The score is in the tooltip, for example "Safety score: 45/100". This covers the Overview table, the site ledger, Rankings & Stats, and the company page.
+- The company page fills its Data held column for sites recorded with and without a leading `www.`. A site with no entered data now says "No personal data entered" instead of showing a dash.
+- Rankings & Stats drops the Weakest area column from the lowest-scoring sites table at every width. Open a site for the full breakdown.
+- Tables run to the card edges on every page. The Rankings search bar, table, and pagination now share the card edge like the Footprint ledger, and the tracker company name lines up with its column header.
+
 ## v2.4.4
 
 **What's fixed**

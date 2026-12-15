@@ -336,6 +336,7 @@ function GroupedTableBody({
               <TableCell>
                 <Badge
                   variant="secondary"
+                  title={`${t("Safety score")}: ${s.wss}/100`}
                   className={`px-2.5 py-0.5 ${getSafetyBgColor(s.safetyLevel)} ${getSafetyTextColor(s.safetyLevel)}`}
                 >
                   {t(getSafetyLabel(s.safetyLevel))}

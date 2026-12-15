@@ -209,8 +209,31 @@ describe('site ledger', () => {
         expect(screen.getAllByText('email').length).toBeGreaterThan(0)
         expect(screen.getAllByText('password').length).toBeGreaterThan(0)
 
+        // Each site's badge shows the band word, with the score in the tooltip.
+        const badge = within(sites).getAllByText('Excellent')[0]
+        expect(badge).toHaveAttribute('title', 'Safety score: 80/100')
+
         fireEvent.click(within(sites).getByRole('button', { name: 'View details: a.com' }))
         expect(await screen.findByRole('dialog', { name: 'a.com' })).toBeInTheDocument()
+    })
+
+    it('fills the Data held column when the ledger and the cache differ by www', async () => {
+        await seed({
+            exposure: { email: ['www.a.com'] },
+            siteCache: {
+                'a.com': trackedSite('a.com', 'Google LLC'),
+            },
+        })
+        renderPage()
+
+        const companies = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        fireEvent.click(within(companies).getByRole('button', { name: 'View company: Google' }))
+
+        const sites = await screen.findByRole('region', { name: 'Sites it was seen on' })
+        const row = within(sites).getAllByRole('row')
+            .find(candidate => within(candidate).queryByRole('button', { name: 'View details: a.com' }))!
+        const cells = within(row).getAllByRole('cell')
+        expect(within(cells[2]).getByText('email')).toBeInTheDocument()
     })
 
     it('filters the ledger from the review status legend', async () => {

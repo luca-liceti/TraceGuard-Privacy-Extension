@@ -53,7 +53,11 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
     cell: ({ row }) => {
       const level = row.getValue("safetyLevel") as string
       return (
-        <Badge variant="secondary" className={`px-2.5 py-0.5 ${getSafetyBgColor(level)} ${getSafetyTextColor(level)}`}>
+        <Badge
+          variant="secondary"
+          title={`${t("Safety score")}: ${row.original.wss}/100`}
+          className={`px-2.5 py-0.5 ${getSafetyBgColor(level)} ${getSafetyTextColor(level)}`}
+        >
           {t(getSafetyLabel(level))}
         </Badge>
       )

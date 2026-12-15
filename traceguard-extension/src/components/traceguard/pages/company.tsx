@@ -1,33 +1,19 @@
 import React from "react"
 import { Link, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, Building2, Fingerprint, Key, ShieldAlert } from "lucide-react"
+import { Activity, ArrowLeft, Building2, Fingerprint, Key, ShieldAlert } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/traceguard/empty-state"
 import { LoadingSpinner } from "@/components/ui/pending"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { StatCard } from "@/components/ui/stat-card"
+import { SafetyBadge } from "@/components/traceguard/safety-badge"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { buildCompanyProfile } from "@/lib/company-profile"
 import { categoryLabelKey } from "@/lib/exposure"
-import { getSafetyLabel, getSafetyLevel } from "@/lib/risk-utils"
 import { useExposureReport } from "@/lib/useStorage"
-import { cn } from "@/lib/utils"
-
-function safetyBadgeClass(wss: number): string {
-    switch (getSafetyLevel(wss)) {
-        case "excellent":
-        case "good":
-            return "border-success/30 bg-success/10 text-success-text"
-        case "fair":
-            return "border-warning/30 bg-warning/10 text-warning-text"
-        case "poor":
-            return "border-alert/30 bg-alert/10 text-alert-text"
-        default:
-            return "border-destructive/30 bg-destructive/10 text-destructive-text"
-    }
-}
 
 function SectionTitle({ icon: Icon, children }: { icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
     return (
@@ -141,20 +127,11 @@ export default function CompanyPage() {
                 )}
             </div>
 
-            <section aria-label={t("Company summary")} className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-                {[
-                    { label: t("Sites covered"), value: profile.siteCount },
-                    { label: t("Tracker resources"), value: profile.trackerCount },
-                    { label: t("Cookies"), value: profile.cookieCount },
-                    { label: t("Fingerprinting"), value: profile.fingerprintingCount },
-                ].map(stat => (
-                    <div key={stat.label} className="rounded-lg border bg-card p-4">
-                        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                            {stat.label}
-                        </p>
-                        <p className="mt-1 text-2xl font-bold tabular-nums">{stat.value}</p>
-                    </div>
-                ))}
+            <section aria-label={t("Company summary")} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <StatCard title={t("Sites covered")} value={profile.siteCount} icon={Building2} />
+                <StatCard title={t("Tracker resources")} value={profile.trackerCount} icon={Activity} />
+                <StatCard title={t("Cookies")} value={profile.cookieCount} icon={Key} />
+                <StatCard title={t("Fingerprinting")} value={profile.fingerprintingCount} icon={Fingerprint} />
             </section>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
@@ -240,12 +217,7 @@ export default function CompanyPage() {
                                         </TableCell>
                                         <TableCell className="py-3 align-top">
                                             {site.wss !== null ? (
-                                                <Badge
-                                                    variant="outline"
-                                                    className={cn("px-1.5 py-0 text-[11px] font-medium shadow-none", safetyBadgeClass(site.wss))}
-                                                >
-                                                    {site.wss} {t(getSafetyLabel(getSafetyLevel(site.wss)))}
-                                                </Badge>
+                                                <SafetyBadge score={site.wss} className="px-1.5 py-0 text-[11px]" />
                                             ) : (
                                                 <span className="text-xs text-muted-foreground">{t("Not analyzed")}</span>
                                             )}
@@ -257,7 +229,7 @@ export default function CompanyPage() {
                                                         {t(fieldType)}
                                                     </Badge>
                                                 )) : (
-                                                    <span className="text-xs text-muted-foreground">—</span>
+                                                    <span className="text-xs text-muted-foreground">{t("No personal data entered")}</span>
                                                 )}
                                             </div>
                                         </TableCell>

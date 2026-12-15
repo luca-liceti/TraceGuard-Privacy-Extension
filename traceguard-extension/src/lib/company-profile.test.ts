@@ -104,6 +104,24 @@ describe('buildCompanyProfile', () => {
         expect(profile.sites[1].dataTypes).toEqual(['password']);
     });
 
+    it('keeps the data types when the ledger and the cache differ by www', () => {
+        const siteCache: Record<string, SiteRiskData> = {
+            'www.a.com': enriched('www.a.com', [
+                { organization: 'Google LLC', category: 'analytics', domain: 'google-analytics.com' },
+            ]),
+        };
+        const report = buildExposureReport({
+            exposure: { email: ['a.com'] },
+            siteCache,
+            now: 1_700_000_000_000,
+        });
+
+        const profile = buildCompanyProfile({ organization: 'Google', report, siteCache });
+
+        expect(profile.sites[0].domain).toBe('www.a.com');
+        expect(profile.sites[0].dataTypes).toEqual(['email']);
+    });
+
     it('returns an empty profile for a company with no matching trackers', () => {
         const siteCache = { 'a.com': enriched('a.com', []) };
         const report = buildExposureReport({ exposure: {}, siteCache, now: 0 });
