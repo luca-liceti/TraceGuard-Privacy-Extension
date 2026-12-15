@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T111: 97 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T112: 98 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -781,6 +781,31 @@ Project completion is not "no more ideas". It is this state:
   machine; not committed. The shots came from a dev preview shell with seeded
   storage, not from the loaded extension, so a toolbar click and the real vault
   path are still manual checks.
+
+- `[x]` **T112. Scrap and rebuild Your Footprint from the ground up.** Remove
+  the four-metric tile row and the outer-card table layout. Rebuild the page as
+  a header with the analyzed-site basis, the weekly digest strip, a sites
+  section with a toolbar and a responsive grid of equal-height site cards, and
+  one ranked tracker company list card with coverage bars. Each site card shows
+  the domain button, `SafetyBadge`, data types, review reasons, last seen date,
+  and an allow toggle whose Allow/Allowed label is visible at every width. Show
+  six site cards first and eight tracker rows first, each with a Show all
+  control. **DONE:** `exposure.tsx` renders `SiteCard` and `WatcherList` with
+  no summary tile region, no `Table`, and no `TablePagination`. The grid uses
+  `@container/sites` with one, two, and three columns, and each tracker row is
+  a `Link` to `/company/:organization` whose label names the company,
+  categories, and coverage. `exposure.test.tsx` asserts the basis line, the
+  removed summary tiles, card content and details panel, preview/show-all for
+  sites and companies, review and search filters, data type counts, tracker
+  navigation and empty state, the allow list with its visible label, and a
+  seeded axe scan of the populated page. Focused tests pass 34 tests, `npm run
+  build` (which runs the typecheck) exits 0, and `npm run lint` reports 0
+  errors. Runtime shots at 360px and 1280px in light and dark, plus empty, no
+  watchers, no handover, show all, no matching sites, allowed, and long-domain
+  states, are in `/tmp/tg-visual6` and `/tmp/tg-visual7` on this machine; not
+  committed. The shots came from a dev preview shell with seeded storage, not
+  from the loaded extension, so a toolbar click and the real vault path are
+  still manual checks.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

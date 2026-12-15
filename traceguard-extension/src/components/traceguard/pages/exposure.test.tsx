@@ -1,21 +1,26 @@
 /**
  * =============================================================================
- * FOOTPRINT LEDGER
+ * YOUR FOOTPRINT
  * =============================================================================
  *
  * The page answers two questions: which sites hold personal data, and which of
  * those sites need a look. These tests pin the parts that make the answer
  * trustworthy:
  *
- * 1. The same site appears once, with every kind of data it holds.
- * 2. The review filter and the domain search narrow the ledger, and the empty
- *    result is the shared EmptyState.
- * 3. The allow control writes the same allow list the settings screen edits,
+ * 1. The header states the analyzed-site basis, and the counts live in the
+ *    sections instead of a separate summary tile row.
+ * 2. Each site is one card with its data types, reasons, safety band, last
+ *    seen date, and allow control. Long lists preview six cards and reveal the
+ *    rest on demand.
+ * 3. The review filter and the domain search narrow the cards, the data type
+ *    filter counts its sites, and the empty result is the shared EmptyState.
+ * 4. The allow control writes the same allow list the settings screen edits,
  *    shows its state, and a second click takes it back.
- * 4. A tracker company opens its full page, and each site opens the details
- *    panel.
+ * 5. A tracker company row opens its full page, and a site card opens the
+ *    details panel.
  * =============================================================================
  */
+import axe from 'axe-core'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
@@ -88,7 +93,7 @@ async function storedWhitelist(): Promise<string[]> {
 }
 
 describe('buildSiteSummaries', () => {
-    it('merges every data type into one row per site and keeps the strongest warning', () => {
+    it('merges every data type into one card per site and keeps the strongest warning', () => {
         const report = buildExposureReport({
             exposure: {
                 email: ['once.com', 'safe.com'],
@@ -135,28 +140,104 @@ describe('personal-info count label', () => {
     })
 })
 
-describe('footprint summary', () => {
-    it('counts sites, data types, and entries that need a review', async () => {
+describe('site cards', () => {
+    it('states the analyzed-site basis and keeps counts in the sections, not a summary row', async () => {
         await seed({
             exposure: { email: ['a.com', 'b.com'], card: ['c.com'] },
+            siteCache: {
+                'a.com': site('a.com'),
+                'b.com': site('b.com'),
+                'c.com': site('c.com'),
+            },
         })
         renderPage()
 
-        const summary = await screen.findByRole('region', { name: 'Footprint summary' })
+        expect(await screen.findByText('Based on 3 sites analyzed on this device.')).toBeInTheDocument()
 
-        const sites = within(summary).getByText('Sites that received data')
-        expect(within(sites.parentElement as HTMLElement).getByText('3')).toBeInTheDocument()
+        // The four-metric tile row is gone. Each count sits where it belongs.
+        expect(screen.queryByRole('region', { name: 'Footprint summary' })).not.toBeInTheDocument()
+        expect(screen.queryByText('Sites that received data')).not.toBeInTheDocument()
+        expect(screen.queryByText('Data types handed over')).not.toBeInTheDocument()
+        expect(screen.queryByText('Sites to review')).not.toBeInTheDocument()
 
-        const types = within(summary).getByText('Data types handed over')
-        expect(within(types.parentElement as HTMLElement).getByText('2')).toBeInTheDocument()
+        const region = screen.getByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByText('3 sites')).toBeInTheDocument()
+        expect(within(region).getByRole('radio', { name: /All sites \(3\)/ })).toBeInTheDocument()
+    })
 
-        // No site is in the cache, so all three entries are flagged as forgotten.
-        const review = within(summary).getByText('Sites to review')
-        expect(within(review.parentElement as HTMLElement).getByText('3')).toBeInTheDocument()
+    it('shows each site with its data types, reasons, safety band, last seen date, and allow control', async () => {
+        await seed({
+            exposure: {
+                email: ['flagged.com'],
+                password: ['flagged.com', 'safe.com'],
+            },
+            siteCache: {
+                'flagged.com': site('flagged.com', { visitCount: 1, wss: 30 }),
+                'safe.com': site('safe.com', { visitCount: 12, wss: 92 }),
+            },
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
+        expect(within(region).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
+
+        // Data types and review reasons are plain text in the card body.
+        expect(within(region).getByText('email')).toBeInTheDocument()
+        expect(within(region).getAllByText('password')).toHaveLength(2)
+        expect(within(region).getByText(/Visited once/)).toBeInTheDocument()
+        expect(within(region).getByText(/Entered while the site scored low/)).toBeInTheDocument()
+
+        // The badge shows the band word only; the score is in the tooltip.
+        expect(within(region).getByText('Poor')).toHaveAttribute('title', 'Safety score: 30/100')
+        expect(within(region).getByText('Excellent')).toHaveAttribute('title', 'Safety score: 92/100')
+
+        // Each card footer carries the last seen date and the allow control.
+        expect(within(region).getAllByText(/^Last seen /)).toHaveLength(2)
+        expect(within(region).getByRole('button', { name: 'Allow: flagged.com' })).toBeInTheDocument()
+        expect(within(region).getByRole('button', { name: 'Allow: safe.com' })).toBeInTheDocument()
+
+        fireEvent.click(within(region).getByRole('button', { name: 'View details: flagged.com' }))
+        expect(await screen.findByRole('dialog', { name: 'flagged.com' })).toBeInTheDocument()
+    })
+
+    it('says when a site has not been analyzed yet', async () => {
+        await seed({ exposure: { email: ['unknown.com'] } })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByRole('button', { name: 'View details: unknown.com' })).toBeInTheDocument()
+        expect(within(region).getByText('Not analyzed')).toBeInTheDocument()
+        expect(within(region).queryByText('Poor')).not.toBeInTheDocument()
+    })
+
+    it('previews six site cards and reveals the rest on demand', async () => {
+        const exposure: Record<string, string[]> = { email: [] }
+        const siteCache: Record<string, unknown> = {}
+        for (let index = 1; index <= 12; index++) {
+            const domain = `site${String(index).padStart(2, '0')}.example`
+            exposure.email.push(domain)
+            siteCache[domain] = site(domain)
+        }
+        await seed({ exposure, siteCache })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByText('12 sites')).toBeInTheDocument()
+        expect(within(region).getByRole('button', { name: 'View details: site01.example' })).toBeInTheDocument()
+        expect(within(region).getByRole('button', { name: 'View details: site06.example' })).toBeInTheDocument()
+        expect(within(region).queryByRole('button', { name: 'View details: site07.example' })).not.toBeInTheDocument()
+
+        fireEvent.click(within(region).getByRole('button', { name: 'Show all 12 sites' }))
+
+        expect(within(region).getByRole('button', { name: 'View details: site12.example' })).toBeInTheDocument()
+        fireEvent.click(within(region).getByRole('button', { name: 'Show fewer' }))
+
+        expect(within(region).queryByRole('button', { name: 'View details: site07.example' })).not.toBeInTheDocument()
     })
 })
 
-describe('site ledger', () => {
+describe('site filters', () => {
     it('filters by review state and domain search', async () => {
         await seed({
             exposure: {
@@ -187,61 +268,7 @@ describe('site ledger', () => {
         expect(await within(region).findByText('No matching sites')).toBeInTheDocument()
     })
 
-    it('opens a company page with its sites and the data entered there', async () => {
-        await seed({
-            exposure: { email: ['a.com'], password: ['b.com'] },
-            siteCache: {
-                'a.com': trackedSite('a.com', 'Google LLC'),
-                'b.com': trackedSite('b.com', 'Google LLC'),
-            },
-        })
-        renderPage()
-
-        const region = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
-        expect(within(region).getByText('Google')).toBeInTheDocument()
-
-        fireEvent.click(within(region).getByRole('button', { name: 'View company: Google' }))
-
-        expect(await screen.findByRole('heading', { name: 'Google', level: 1 })).toBeInTheDocument()
-        const sites = screen.getByRole('region', { name: 'Sites it was seen on' })
-        expect(within(sites).getByRole('button', { name: 'View details: a.com' })).toBeInTheDocument()
-        expect(within(sites).getByRole('button', { name: 'View details: b.com' })).toBeInTheDocument()
-        expect(screen.getAllByText('email').length).toBeGreaterThan(0)
-        expect(screen.getAllByText('password').length).toBeGreaterThan(0)
-
-        // Each site's badge shows the band word, with the score in the tooltip.
-        const badge = within(sites).getAllByText('Excellent')[0]
-        expect(badge).toHaveAttribute('title', 'Safety score: 80/100')
-
-        fireEvent.click(within(sites).getByRole('button', { name: 'View details: a.com' }))
-        expect(await screen.findByRole('dialog', { name: 'a.com' })).toBeInTheDocument()
-    })
-
-    it('fills the Data held column when the ledger and the cache differ by www, and says when a site holds nothing', async () => {
-        await seed({
-            exposure: { email: ['www.a.com'] },
-            siteCache: {
-                'a.com': trackedSite('a.com', 'Google LLC'),
-                'b.com': trackedSite('b.com', 'Google LLC'),
-            },
-        })
-        renderPage()
-
-        const companies = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
-        fireEvent.click(within(companies).getByRole('button', { name: 'View company: Google' }))
-
-        const sites = await screen.findByRole('region', { name: 'Sites it was seen on' })
-        const rowFor = (domain: string) => within(sites).getAllByRole('row')
-            .find(candidate => within(candidate).queryByRole('button', { name: `View details: ${domain}` }))!
-
-        const filled = within(rowFor('a.com')).getAllByRole('cell')
-        expect(within(filled[2]).getByText('email')).toBeInTheDocument()
-
-        const empty = within(rowFor('b.com')).getAllByRole('cell')
-        expect(within(empty[2]).getByText('No personal data entered')).toBeInTheDocument()
-    })
-
-    it('keeps the review filter in the ledger and drops the extra summary cards', async () => {
+    it('keeps the review filter in the site section and drops the old summary cards', async () => {
         await seed({
             exposure: { email: ['flagged.com'], password: ['flagged.com', 'safe.com'] },
             siteCache: {
@@ -251,45 +278,10 @@ describe('site ledger', () => {
         })
         renderPage()
 
-        const ledger = await screen.findByRole('region', { name: 'Sites holding your data' })
-        expect(within(ledger).getByRole('radio', { name: /Needs review/ })).toBeInTheDocument()
+        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        expect(within(region).getByRole('radio', { name: /Needs review/ })).toBeInTheDocument()
         expect(screen.queryByRole('region', { name: 'Review status' })).not.toBeInTheDocument()
         expect(screen.queryByRole('region', { name: 'What you handed over' })).not.toBeInTheDocument()
-    })
-
-    it('pages the site ledger and returns to the first page on a new search', async () => {
-        const exposure: Record<string, string[]> = { email: [] }
-        const siteCache: Record<string, unknown> = {}
-        for (let index = 1; index <= 12; index++) {
-            const domain = `site${String(index).padStart(2, '0')}.example`
-            exposure.email.push(domain)
-            siteCache[domain] = site(domain)
-        }
-        await seed({ exposure, siteCache })
-        renderPage()
-
-        const ledger = await screen.findByRole('region', { name: 'Sites holding your data' })
-        expect(within(ledger).getByText('Showing 1-10 of 12 sites')).toBeInTheDocument()
-        expect(within(ledger).getByRole('button', { name: 'View details: site01.example' })).toBeInTheDocument()
-        expect(within(ledger).queryByRole('button', { name: 'View details: site11.example' })).not.toBeInTheDocument()
-
-        fireEvent.click(within(ledger).getByRole('button', { name: 'Go to next page' }))
-
-        await waitFor(() => {
-            expect(within(ledger).getByText('Showing 11-12 of 12 sites')).toBeInTheDocument()
-        })
-        expect(within(ledger).queryByRole('button', { name: 'View details: site01.example' })).not.toBeInTheDocument()
-        expect(within(ledger).getByRole('button', { name: 'View details: site11.example' })).toBeInTheDocument()
-
-        // A new search resets the table to the first page, or the results would
-        // stay on a page number that no longer exists.
-        fireEvent.change(within(ledger).getByRole('textbox', { name: 'Search domains' }), {
-            target: { value: 'site01' },
-        })
-        await waitFor(() => {
-            expect(within(ledger).getByText('Showing 1-1 of 1 sites')).toBeInTheDocument()
-        })
-        expect(within(ledger).getByRole('button', { name: 'View details: site01.example' })).toBeInTheDocument()
     })
 
     it('shows the site count for each data type in the filter', async () => {
@@ -307,8 +299,140 @@ describe('site ledger', () => {
     })
 })
 
+describe('tracker companies', () => {
+    it('opens a company page with its sites and the data entered there', async () => {
+        await seed({
+            exposure: { email: ['a.com'], password: ['b.com'] },
+            siteCache: {
+                'a.com': trackedSite('a.com', 'Google LLC'),
+                'b.com': trackedSite('b.com', 'Google LLC'),
+            },
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        expect(within(region).getByText('Google')).toBeInTheDocument()
+        // The row states coverage across the analyzed sites, and the link name
+        // carries the company, categories, and coverage for screen readers.
+        expect(within(region).getByText('2 of 2')).toBeInTheDocument()
+        const companyLink = within(region).getByRole('link', {
+            name: 'View company: Google, Advertising, 2 of 2',
+        })
+        expect(companyLink).toHaveAttribute('href', '/company/Google')
+
+        fireEvent.click(companyLink)
+
+        expect(await screen.findByRole('heading', { name: 'Google', level: 1 })).toBeInTheDocument()
+        const sites = screen.getByRole('region', { name: 'Sites it was seen on' })
+        expect(within(sites).getByRole('button', { name: 'View details: a.com' })).toBeInTheDocument()
+        expect(within(sites).getByRole('button', { name: 'View details: b.com' })).toBeInTheDocument()
+        expect(screen.getAllByText('email').length).toBeGreaterThan(0)
+        expect(screen.getAllByText('password').length).toBeGreaterThan(0)
+
+        // Each site's badge shows the band word, with the score in the tooltip.
+        const badge = within(sites).getAllByText('Excellent')[0]
+        expect(badge).toHaveAttribute('title', 'Safety score: 80/100')
+
+        fireEvent.click(within(sites).getByRole('button', { name: 'View details: a.com' }))
+        expect(await screen.findByRole('dialog', { name: 'a.com' })).toBeInTheDocument()
+    })
+
+    it('fills the Data held column when the footprint and the cache differ by www, and says when a site holds nothing', async () => {
+        await seed({
+            exposure: { email: ['www.a.com'] },
+            siteCache: {
+                'a.com': trackedSite('a.com', 'Google LLC'),
+                'b.com': trackedSite('b.com', 'Google LLC'),
+            },
+        })
+        renderPage()
+
+        const companies = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        fireEvent.click(within(companies).getByRole('link', { name: /^View company: Google,/ }))
+
+        const sites = await screen.findByRole('region', { name: 'Sites it was seen on' })
+        const rowFor = (domain: string) => within(sites).getAllByRole('row')
+            .find(candidate => within(candidate).queryByRole('button', { name: `View details: ${domain}` }))!
+
+        const filled = within(rowFor('a.com')).getAllByRole('cell')
+        expect(within(filled[2]).getByText('email')).toBeInTheDocument()
+
+        const empty = within(rowFor('b.com')).getAllByRole('cell')
+        expect(within(empty[2]).getByText('No personal data entered')).toBeInTheDocument()
+    })
+
+    it('previews eight tracker companies and reveals the rest on demand', async () => {
+        const organizations = [
+            'Alpha Trackers',
+            'Beta Trackers',
+            'Gamma Trackers',
+            'Delta Trackers',
+            'Epsilon Trackers',
+            'Zeta Trackers',
+            'Eta Trackers',
+            'Theta Trackers',
+            'Iota Trackers',
+            'Kappa Trackers',
+        ]
+        const siteCache: Record<string, unknown> = {}
+        organizations.forEach((organization, index) => {
+            const domain = `site${String(index + 1).padStart(2, '0')}.example`
+            siteCache[domain] = trackedSite(domain, organization)
+        })
+        await seed({ exposure: { email: ['site01.example'] }, siteCache })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        expect(within(region).getAllByRole('link')).toHaveLength(8)
+
+        fireEvent.click(within(region).getByRole('button', { name: 'Show all 10 companies' }))
+        expect(within(region).getAllByRole('link')).toHaveLength(10)
+
+        fireEvent.click(within(region).getByRole('button', { name: 'Show fewer' }))
+        expect(within(region).getAllByRole('link')).toHaveLength(8)
+    })
+
+    it('says when no tracker company was recorded', async () => {
+        await seed({
+            exposure: { email: ['a.com'] },
+            siteCache: { 'a.com': site('a.com') },
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        expect(within(region).getByText('No tracker companies yet')).toBeInTheDocument()
+    })
+})
+
+describe('accessibility on Your Footprint', () => {
+    it('has no serious axe violations with site cards and tracker rows', async () => {
+        await seed({
+            exposure: { email: ['once.com'], password: ['safe.com'] },
+            siteCache: {
+                'once.com': trackedSite('once.com', 'Google LLC'),
+                'safe.com': site('safe.com', { visitCount: 1, wss: 30 }),
+            },
+        })
+        const { container } = renderPage()
+        await screen.findByRole('region', { name: 'Tracker companies on your sites' })
+        await screen.findByText('Based on 2 sites analyzed on this device.')
+
+        const results = await axe.run(container, {
+            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] },
+            rules: {
+                // jsdom has no layout, so axe cannot measure colors or overlap.
+                'color-contrast': { enabled: false },
+            },
+        })
+        const serious = results.violations
+            .filter(violation => violation.impact === 'serious' || violation.impact === 'critical')
+            .map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(' ')).join(', ')}`)
+        expect(serious).toEqual([])
+    })
+})
+
 describe('allow control on Your Footprint', () => {
-    it('allows a site from its row, and a second click takes it back', async () => {
+    it('allows a site from its card, and a second click takes it back', async () => {
         await seed({
             exposure: { email: ['once.com'] },
             siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
@@ -318,24 +442,28 @@ describe('allow control on Your Footprint', () => {
         expect(screen.queryByText('Allowing a site exempts it from the handover penalty. Nothing is deleted.')).not.toBeInTheDocument()
         const allow = await screen.findByRole('button', { name: 'Allow: once.com' })
         expect(allow).toHaveAttribute('aria-pressed', 'false')
+        // The visible label stays at every width, so the state never hides
+        // behind an icon alone.
+        expect(allow.textContent).toContain('Allow')
         // The control waits for the stored allow list before it accepts a click.
         await waitFor(() => expect(allow).toBeEnabled())
         fireEvent.click(allow)
 
         await waitFor(async () => expect(await storedWhitelist()).toContain('once.com'))
 
-        // The row follows the stored list, so the label flips without a reload.
+        // The card follows the stored list, so the label flips without a reload.
         const allowed = await screen.findByRole('button', { name: 'Remove from allow list: once.com' })
         expect(allowed).toHaveAttribute('aria-pressed', 'true')
+        expect(allowed.textContent).toContain('Allowed')
 
         fireEvent.click(allowed)
         await waitFor(async () => expect(await storedWhitelist()).not.toContain('once.com'))
         expect(await screen.findByRole('button', { name: 'Allow: once.com' })).toHaveAttribute('aria-pressed', 'false')
     })
 
-    it('keeps the row and its data in place when the allow control is used', async () => {
-        // The row is a ledger entry, not a control. Allowing a site must not
-        // remove it, hide its data types, or open the details panel.
+    it('keeps the card and its data in place when the allow control is used', async () => {
+        // The card is a record, not a control. Allowing a site must not remove
+        // it, hide its data types, or open the details panel.
         await seed({
             exposure: { email: ['once.com'], password: ['once.com'] },
             siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
@@ -357,7 +485,7 @@ describe('allow control on Your Footprint', () => {
         expect(screen.queryByRole('dialog', { name: 'once.com' })).not.toBeInTheDocument()
     })
 
-    it('removes every entry that vouches for the row, not only the bare host', async () => {
+    it('removes every entry that vouches for the site, not only the bare host', async () => {
         await seed({
             exposure: { email: ['www.patreon.com'] },
             siteCache: { 'www.patreon.com': site('www.patreon.com') },
@@ -370,7 +498,7 @@ describe('allow control on Your Footprint', () => {
         fireEvent.click(allowed)
 
         // Both the parent entry and the exact host have to go. Leaving either
-        // one behind would keep the row allowed after the click.
+        // one behind would keep the card allowed after the click.
         await waitFor(async () => expect(await storedWhitelist()).toEqual([]))
     })
 })

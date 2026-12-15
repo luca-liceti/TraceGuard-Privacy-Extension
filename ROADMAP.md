@@ -181,9 +181,9 @@ the three criteria are about.
 
 Unblocked on October 14, 2026, when the ledger was kept.
 
-- **Trust. Shipped in v1.23.0.** Each holder row on `/exposure` carries an allow control that writes
+- **Trust. Shipped in v1.23.0.** Each holder card on `/exposure` carries an allow control that writes
   the same `settings.whitelist` the confirmation card and the settings screen write, shows the state
-  on the row, and takes it back on a second click. The row reads the list the way the engine does, so
+  on the card, and takes it back on a second click. The card reads the list the way the engine does, so
   an entry covering a subdomain is what removal takes out.
 - **Memory in the PII gate. Shipped in v1.25.0.** The confirmation card now reads the ledger before
   the new entry and says whether this site already holds the field type, how many other sites do,

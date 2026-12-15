@@ -2,6 +2,20 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.5.0
+
+**What's new**
+
+- Your Footprint is rebuilt from the ground up around the sites that hold your data. The four-metric summary tile row is gone. The page header states how many sites were analyzed, and each count now sits where it is used: the site count in the sites section, the flagged and not flagged counts in the filter, and the tracker company count in its card.
+- Sites are equal-height cards in a responsive grid instead of a table. Each card shows the domain (which opens the site details), the safety band badge, the data types held, the review reasons, the last seen date, and an Allow control whose label stays visible at every width. Six cards show first, with a Show all control for longer lists.
+- The site toolbar filters by domain search, data type (with the site count for each type), and review state.
+- Tracker companies move to a ranked list card below the sites. Each row shows the company, its categories, a coverage bar, and the site count, and the whole row opens the company page. Eight rows show first, with a Show all control for longer lists.
+- The weekly digest stays three small tiles above the sites when the week has activity, and its heading now matches the other section headings.
+
+**What was fixed**
+
+- Long site domains and tracker company names wrap on narrow cards instead of cutting off.
+
 ## v2.4.6
 
 **What's fixed**
