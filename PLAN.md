@@ -8,7 +8,7 @@ there is lost.
 `ROADMAP.md` says what the product builds next. This file says what is being
 worked on now, in order, and what is already done.
 
-Last updated: December 14, 2026.
+Last updated: December 15, 2026.
 
 The P0 list and most of P1 to P4 were lost from this file when the conversation
 was shortened. They are restored here from the user's copy, with the status of
@@ -29,7 +29,7 @@ Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
 `npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
 2 tests: the popup smoke test and the 20-site cross-surface test.
 
-Status counts across T1 to T108: 94 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T109: 95 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
@@ -724,6 +724,17 @@ Project completion is not "no more ideas". It is this state:
   `/tmp/tg-visual2` on this machine; not committed. The shots came from a dev
   preview shell with seeded storage, not from the loaded extension, so a toolbar
   click and the real vault path are still manual checks.
+
+- `[x]` **T109. Decouple the Rankings controls.** The time range belongs to the
+  chart, and a detector row is read-only. **DONE:** the range control is in the
+  findings chart's `CardHeader` in `rankings.tsx`, and `timeRange` feeds only
+  `buildActivitySeries` and the chart caption. The metric row and the detector
+  list read `startOfRange(now, "30d")` and name that period. Neither detector
+  card filters the lowest-scoring sites table, so `detectorFocus`, the
+  `Clear filter` button, and the focused table title are gone. The safety badge
+  shows the score number, with the band as its colour and `title`. Focused tests
+  in `rankings.test.tsx` cover the chart-only range, the read-only detector
+  rows, and the single-value badge.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

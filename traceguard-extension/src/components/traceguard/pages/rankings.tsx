@@ -65,10 +65,10 @@ import type { ScoreBreakdown, SiteRiskData } from "@/lib/types"
  * RANKINGS & STATS - where the risks come from, and which sites need a look.
  *
  * The page follows the shadcn dashboard blocks: a metric row, one area chart,
- * one progress list, one table card, and two summary cards. The time control
- * scopes every activity figure on the page. The site figures are current values
- * from the cache, and each card says so, because mixing a 30-day count with a
- * current score without a label is how a dashboard starts to mislead.
+ * one progress list, one table card, and two summary cards. The chart carries
+ * its own range control in its header. Every other card states its own period
+ * (the last 30 days, or the current cache), so a control on one card never
+ * changes a number on another.
  */
 
 export const RANKING_WINDOW_DAYS = 30
@@ -87,11 +87,6 @@ const DETECTOR_LABELS: Record<FindingDetector, string> = {
   inputs: "Input Fields",
   reputation: "Reputation",
   policy: "Privacy Policy",
-}
-
-/** The detector log calls the input signal "inputs"; the score breakdown calls it "input". */
-function signalKeyForDetector(detector: FindingDetector): keyof ScoreBreakdown {
-  return detector === "inputs" ? "input" : detector
 }
 
 // The six signals that make up the WSS, in the order the score weights them.
@@ -380,43 +375,43 @@ export default function RankingsPage() {
   const threshold = settings?.wssThreshold ?? 60
 
   const [timeRange, setTimeRange] = useState<RankingRange>("30d")
-  // The range is fixed when the page opens, so a count does not change under
+  // The clock is fixed when the page opens, so a count does not change under
   // the reader while they look at it.
   const [now] = useState(() => Date.now())
-  const [detectorFocus, setDetectorFocus] = useState<keyof ScoreBreakdown | null>(null)
   const [siteSearch, setSiteSearch] = useState("")
   const [sitePage, setSitePage] = useState(0)
   const [sitePageSize, setSitePageSize] = useState(DEFAULT_PAGE_SIZE)
 
-  const rangeStart = startOfRange(now, timeRange)
+  // The metric row and the detector list cover the last 30 days. Only the chart
+  // follows its own control, so choosing 7 days there cannot move a 30-day
+  // number somewhere else on the page.
+  const windowStart = startOfRange(now, "30d")
   const windowLogs = useMemo(
-    () => logs.filter(log => log.timestamp >= rangeStart && log.timestamp <= now),
-    [logs, rangeStart, now]
+    () => logs.filter(log => log.timestamp >= windowStart && log.timestamp <= now),
+    [logs, windowStart, now]
   )
   const windowPii = useMemo(
-    () => piiLogs.filter(event => event.timestamp >= rangeStart && event.timestamp <= now),
-    [piiLogs, rangeStart, now]
+    () => piiLogs.filter(event => event.timestamp >= windowStart && event.timestamp <= now),
+    [piiLogs, windowStart, now]
   )
-
-  const periodLong = timeRange === "1d"
-    ? t("today")
-    : timeRange === "7d"
-      ? t("over the last 7 days")
-      : t("over the last 30 days")
-  const periodShort = timeRange === "1d"
-    ? t("Today")
-    : timeRange === "7d"
-      ? t("Last 7 days")
-      : t("Last 30 days")
+  const windowLabel = t("over the last 30 days")
+  const windowShort = t("Last 30 days")
 
   const activityData = useMemo(
     () => buildActivitySeries(logs, timeRange, now),
     [logs, timeRange, now]
   )
+  const chartTotal = activityData.reduce((sum, point) => sum + point.events, 0)
+  // The chart names the period its own control selects.
+  const periodLong = timeRange === "1d"
+    ? t("today")
+    : timeRange === "7d"
+      ? t("over the last 7 days")
+      : t("over the last 30 days")
 
   const detectorCounts = useMemo(
-    () => detectorCountsInRange(logs, timeRange, now),
-    [logs, timeRange, now]
+    () => detectorCountsInRange(logs, "30d", now),
+    [logs, now]
   )
   const detectorData = useMemo(
     () => FINDING_DETECTORS
@@ -442,24 +437,14 @@ export default function RankingsPage() {
       .sort((a, b) => a.wss - b.wss || a.domain.localeCompare(b.domain)),
     [sites]
   )
-  const focusedSites = useMemo(() => {
-    if (!detectorFocus) return rankedSites
-    return [...rankedSites].sort((a, b) => {
-      const aScore = a.breakdown[detectorFocus] ?? 101
-      const bScore = b.breakdown[detectorFocus] ?? 101
-      return aScore - bScore || a.wss - b.wss || a.domain.localeCompare(b.domain)
-    })
-  }, [detectorFocus, rankedSites])
   const searchedSites = useMemo(() => {
     const query = siteSearch.trim().toLowerCase()
-    if (!query) return focusedSites
-    return focusedSites.filter(site => site.domain.toLowerCase().includes(query))
-  }, [focusedSites, siteSearch])
+    if (!query) return rankedSites
+    return rankedSites.filter(site => site.domain.toLowerCase().includes(query))
+  }, [rankedSites, siteSearch])
   const pagedSites = pageSlice(searchedSites, sitePage, sitePageSize)
-  const focusedSignal = detectorFocus ? SIGNALS.find(signal => signal.key === detectorFocus) : null
-  const focusedLabel = focusedSignal ? t(focusedSignal.label) : null
 
-  React.useEffect(() => { setSitePage(0) }, [siteSearch, detectorFocus])
+  React.useEffect(() => { setSitePage(0) }, [siteSearch])
 
   const sitesBelow = sites.filter(([, site]) => site.wss < threshold).length
   const avgWss = sites.length > 0
@@ -533,54 +518,25 @@ export default function RankingsPage() {
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <div className="flex flex-col gap-3 @[640px]/main:flex-row @[640px]/main:items-start @[640px]/main:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold tracking-tight">{t("Rankings & Stats")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("Where your risks cluster, which sites score lowest, and how your findings changed.")}
+      <div className="min-w-0">
+        <h1 className="text-3xl font-bold tracking-tight">{t("Rankings & Stats")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t("Where your risks cluster, which sites score lowest, and how your findings changed.")}
+        </p>
+        {sites.length > 0 && (
+          <p className="mt-1 text-sm text-muted-foreground/80">
+            {sites.length === 1
+              ? t("Based on one site analyzed on this device.")
+              : t("Based on {{count}} sites analyzed on this device.", { count: sites.length })}
           </p>
-          {sites.length > 0 && (
-            <p className="mt-1 text-sm text-muted-foreground/80">
-              {sites.length === 1
-                ? t("Based on one site analyzed on this device.")
-                : t("Based on {{count}} sites analyzed on this device.", { count: sites.length })}
-            </p>
-          )}
-        </div>
-        <div className="flex w-full shrink-0 @[640px]/main:w-auto">
-          <ToggleGroup
-            type="single"
-            value={timeRange}
-            onValueChange={(value) => value && setTimeRange(value as RankingRange)}
-            variant="outline"
-            aria-label={t("Time range")}
-            className="hidden @[560px]/main:flex"
-          >
-            <ToggleGroupItem value="1d" className="h-8 px-2.5">{t("Today")}</ToggleGroupItem>
-            <ToggleGroupItem value="7d" className="h-8 px-2.5">{t("Last 7 days")}</ToggleGroupItem>
-            <ToggleGroupItem value="30d" className="h-8 px-2.5">{t("Last 30 days")}</ToggleGroupItem>
-          </ToggleGroup>
-          <Select value={timeRange} onValueChange={(value) => setTimeRange(value as RankingRange)}>
-            <SelectTrigger
-              className="w-full @[560px]/main:hidden @[400px]/main:w-44"
-              aria-label={t("Select a time range")}
-            >
-              <SelectValue placeholder={t("Last 30 days")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="1d">{t("Today")}</SelectItem>
-              <SelectItem value="7d">{t("Last 7 days")}</SelectItem>
-              <SelectItem value="30d">{t("Last 30 days")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title={t("Privacy findings")}
           value={windowLogs.length.toLocaleString()}
-          subtitle={`${t("Detector findings")} ${periodLong}.`}
+          subtitle={`${t("Detector findings")} ${windowLabel}.`}
           icon={Activity}
         />
         <StatCard
@@ -593,7 +549,7 @@ export default function RankingsPage() {
         <StatCard
           title={t("PII entries")}
           value={windowPii.length.toLocaleString()}
-          subtitle={`${periodShort} · ${t("Up to the last 100 entries.")}`}
+          subtitle={`${windowShort} · ${t("Up to the last 100 entries.")}`}
           icon={Key}
         />
         <StatCard
@@ -612,17 +568,42 @@ export default function RankingsPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         <Card role="region" aria-label={t("Privacy findings over time")} className="@container/card flex flex-col lg:col-span-2">
-          <CardHeader>
-            <CardTitle>{t("Privacy findings over time")}</CardTitle>
-            <CardDescription>
-              <span className="hidden @[420px]/card:block">
-                {t("Findings detected")} {periodLong}
-              </span>
-              <span className="@[420px]/card:hidden">{periodShort}</span>
-            </CardDescription>
+          <CardHeader className="gap-3 space-y-0 @[430px]/card:flex-row @[430px]/card:items-start @[430px]/card:justify-between">
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle>{t("Privacy findings over time")}</CardTitle>
+              <CardDescription>{t("Findings detected")} {periodLong}</CardDescription>
+            </div>
+            {/* The range belongs to this chart, so it sits in this card's header. */}
+            <div className="flex w-full shrink-0 @[430px]/card:w-auto">
+              <ToggleGroup
+                type="single"
+                value={timeRange}
+                onValueChange={(value) => value && setTimeRange(value as RankingRange)}
+                variant="outline"
+                aria-label={t("Time range")}
+                className="hidden @[430px]/card:flex"
+              >
+                <ToggleGroupItem value="1d" className="h-8 px-2.5">{t("Today")}</ToggleGroupItem>
+                <ToggleGroupItem value="7d" className="h-8 px-2.5">{t("Last 7 days")}</ToggleGroupItem>
+                <ToggleGroupItem value="30d" className="h-8 px-2.5">{t("Last 30 days")}</ToggleGroupItem>
+              </ToggleGroup>
+              <Select value={timeRange} onValueChange={(value) => setTimeRange(value as RankingRange)}>
+                <SelectTrigger
+                  className="w-full @[430px]/card:hidden"
+                  aria-label={t("Select a time range")}
+                >
+                  <SelectValue placeholder={t("Last 30 days")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1d">{t("Today")}</SelectItem>
+                  <SelectItem value="7d">{t("Last 7 days")}</SelectItem>
+                  <SelectItem value="30d">{t("Last 30 days")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col">
-            {windowLogs.length === 0 ? (
+            {chartTotal === 0 ? (
               <EmptyState
                 icon={Activity}
                 title={t("No findings in this period")}
@@ -632,7 +613,7 @@ export default function RankingsPage() {
               <ChartContainer
                 config={activityChartConfig}
                 role="img"
-                aria-label={`${t("Privacy findings over time")}: ${windowLogs.length}`}
+                aria-label={`${t("Privacy findings over time")}: ${chartTotal}`}
                 className="aspect-auto min-h-[240px] w-full flex-1"
               >
                 {/* Recharts keeps the empty first render of an Area chart. The key
@@ -689,7 +670,7 @@ export default function RankingsPage() {
           <CardHeader>
             <CardTitle>{t("Findings by detector")}</CardTitle>
             <CardDescription>
-              {t("Share of privacy findings by detector {{period}}.", { period: periodLong })}
+              {t("Share of privacy findings by detector {{period}}.", { period: windowLabel })}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-1 flex-col justify-start">
@@ -704,26 +685,15 @@ export default function RankingsPage() {
                 {detectorData.map(entry => {
                   const percent = totalFindings > 0 ? Math.round((entry.value / totalFindings) * 100) : 0
                   return (
-                    <button
-                      key={entry.detector}
-                      type="button"
-                      onClick={() => {
-                        setDetectorFocus(signalKeyForDetector(entry.detector))
-                        document.getElementById("lowest-sites")?.scrollIntoView?.({ behavior: "smooth", block: "start" })
-                      }}
-                      aria-label={`${t("Show sites with the lowest")} ${entry.label} ${t("score")}`}
-                      aria-describedby={`detector-${entry.detector}-count`}
-                      className="-mx-2 w-[calc(100%+1rem)] space-y-1.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      <span className="flex items-center justify-between gap-3 text-sm">
+                    <div key={entry.detector} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-3 text-sm">
                         <span className="truncate">{entry.label}</span>
-                        <span id={`detector-${entry.detector}-count`} className="flex shrink-0 items-center gap-2 tabular-nums text-muted-foreground">
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
                           {entry.value} · {percent}%
-                          <ChevronRight className="size-3.5" aria-hidden="true" />
                         </span>
-                      </span>
+                      </div>
                       <Progress value={percent} aria-hidden="true" className="h-1.5" />
-                    </button>
+                    </div>
                   )
                 })}
               </div>
@@ -733,34 +703,20 @@ export default function RankingsPage() {
       </div>
 
       <Card
-        id="lowest-sites"
         role="region"
         aria-label={t("Lowest-scoring sites")}
         className="@container/card"
       >
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
           <div className="min-w-0 space-y-1.5">
-            <CardTitle>
-              {focusedLabel
-                ? t("Sites with the lowest {{detector}} score", { detector: focusedLabel })
-                : t("Lowest-scoring sites")}
-            </CardTitle>
+            <CardTitle>{t("Lowest-scoring sites")}</CardTitle>
             <CardDescription>
-              {focusedLabel
-                ? t("Ranked by the current {{detector}} score, lowest first. Clear the filter to return to overall safety.", { detector: focusedLabel })
-                : t("Ranked by current safety score, lowest first. Open a site to see what lowered its score.")}
+              {t("Ranked by current safety score, lowest first. Open a site to see what lowered its score.")}
             </CardDescription>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {detectorFocus && (
-              <Button variant="outline" size="sm" className="h-8" onClick={() => setDetectorFocus(null)}>
-                {t("Clear filter")}
-              </Button>
-            )}
-            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-              {plural(searchedSites.length, "{{count}} site", "{{count}} sites")}
-            </Badge>
-          </div>
+          <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+            {plural(searchedSites.length, "{{count}} site", "{{count}} sites")}
+          </Badge>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {rankedSites.length === 0 ? (
@@ -797,7 +753,7 @@ export default function RankingsPage() {
                           <TableHead className="w-10 pl-4">#</TableHead>
                           <TableHead>{t("Site")}</TableHead>
                           <TableHead>{t("Safety score")}</TableHead>
-                          <TableHead className="hidden md:table-cell">{focusedLabel ?? t("Weakest area")}</TableHead>
+                          <TableHead className="hidden md:table-cell">{t("Weakest area")}</TableHead>
                           <TableHead className="hidden lg:table-cell">{t("Last analyzed")}</TableHead>
                           <TableHead className="w-[1%] pr-4 text-right">
                             <span className="sr-only">{t("Actions")}</span>
@@ -807,7 +763,6 @@ export default function RankingsPage() {
                       <TableBody>
                         {pagedSites.map((site, index) => {
                           const weakest = weakestArea(site)
-                          const focusScore = detectorFocus ? site.breakdown[detectorFocus] : null
                           return (
                             <TableRow key={site.domain}>
                               <TableCell className="pl-4 text-sm tabular-nums text-muted-foreground">
@@ -823,30 +778,25 @@ export default function RankingsPage() {
                                 >
                                   {site.domain.replace(/^www\./, "")}
                                 </button>
-                                {detectorFocus ? (
-                                  <span className="mt-1 block text-xs text-muted-foreground md:hidden">
-                                    {focusedLabel}: {focusScore ?? "—"}
-                                  </span>
-                                ) : weakest && (
+                                {weakest && (
                                   <span className="mt-1 block text-xs text-muted-foreground md:hidden">
                                     {t("Weakest area")}: {t(weakest.label)} {weakest.score}
                                   </span>
                                 )}
                               </TableCell>
                               <TableCell>
+                                {/* One value. The band is the badge colour and the
+                                    tooltip, so the cell never reads "85 Good". */}
                                 <Badge
                                   variant="outline"
+                                  title={t(getSafetyLabel(getSafetyLevel(site.wss)))}
                                   className={cn("px-2 py-0.5 text-xs font-semibold tabular-nums shadow-none", safetyBadgeClass(site.wss))}
                                 >
-                                  {site.wss} {t(getSafetyLabel(getSafetyLevel(site.wss)))}
+                                  {site.wss}
                                 </Badge>
                               </TableCell>
                               <TableCell className="hidden md:table-cell">
-                                {detectorFocus ? (
-                                  <span className="text-xs tabular-nums text-muted-foreground">
-                                    {focusScore ?? "—"}
-                                  </span>
-                                ) : weakest ? (
+                                {weakest ? (
                                   <span className="text-xs text-muted-foreground">
                                     {t(weakest.label)}{" "}
                                     <span className="font-medium tabular-nums text-foreground">{weakest.score}</span>
@@ -990,16 +940,7 @@ export default function RankingsPage() {
                       <TableRow key={row.detector}>
                         <TableCell className="pl-6">
                           <span className="flex flex-col gap-1">
-                            <button
-                              type="button"
-                              onClick={() => setDetectorFocus(current => current === row.detector ? null : row.detector)}
-                              aria-pressed={detectorFocus === row.detector}
-                              aria-label={`${t("Show sites with the lowest")} ${t(row.label)} ${t("score")}`}
-                              className="flex w-fit items-center gap-1.5 rounded-sm text-left hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                            >
-                              <span className="text-sm font-medium">{t(row.label)}</span>
-                              <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                            </button>
+                            <span className="text-sm font-medium">{t(row.label)}</span>
                             {row.riskLevel && (
                               <span className="flex items-center gap-2 sm:hidden">
                                 <Badge variant="outline" className={cn("px-1.5 text-xs font-medium", levelClass(row.riskLevel))}>

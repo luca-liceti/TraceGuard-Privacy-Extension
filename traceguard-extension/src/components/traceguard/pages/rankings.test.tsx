@@ -245,19 +245,25 @@ describe('weakestArea', () => {
 });
 
 describe('rankings page', () => {
-    it('scopes the activity figures to the selected range', async () => {
+    it('moves only the chart when the chart range changes', async () => {
         await seedRankings();
         renderPage();
 
-        const title = await screen.findByText('Privacy findings');
-        const card = title.parentElement as HTMLElement;
-        expect(await within(card).findByText('2')).toBeInTheDocument();
+        const value = (await screen.findByText('Privacy findings')).parentElement as HTMLElement;
+        const chart = screen.getByRole('region', { name: 'Privacy findings over time' });
 
-        fireEvent.click(screen.getByRole('radio', { name: 'Last 7 days' }));
+        // The range control lives in the chart card, next to the data it moves.
+        expect(within(chart).getByRole('radio', { name: 'Last 30 days' })).toHaveAttribute('aria-checked', 'true');
+        expect(within(value).getByText('2')).toBeInTheDocument();
+        expect(chart).toHaveTextContent('Findings detected over the last 30 days');
+
+        fireEvent.click(within(chart).getByRole('radio', { name: 'Last 7 days' }));
 
         await waitFor(() => {
-            expect(within(card).getByText('1')).toBeInTheDocument();
+            expect(chart).toHaveTextContent('Findings detected over the last 7 days');
         });
+        // The metric row is a 30-day figure, so the chart control cannot move it.
+        expect(within(value).getByText('2')).toBeInTheDocument();
     });
 
     it('ranks the lowest-scoring site first and opens its details', async () => {
@@ -276,32 +282,35 @@ describe('rankings page', () => {
         expect(await screen.findByRole('dialog')).toBeInTheDocument();
     });
 
-    it('opens the sites behind a findings-by-detector row', async () => {
+    it('reads the detector lists without filtering the site table', async () => {
         await seedRankings();
         renderPage();
 
-        const region = await screen.findByRole('region', { name: 'Findings by detector' });
-        fireEvent.click(within(region).getByRole('button', { name: 'Show sites with the lowest Tracking score' }));
+        const findings = await screen.findByRole('region', { name: 'Findings by detector' });
+        const scores = screen.getByRole('region', { name: 'Detector scores' });
+
+        // The rows report a figure. They are not controls that change another card.
+        expect(within(findings).queryAllByRole('button')).toHaveLength(0);
+        expect(within(scores).queryAllByRole('button')).toHaveLength(0);
+        expect(within(findings).getByText('Tracking')).toBeInTheDocument();
+        expect(within(scores).getByText('Tracking')).toBeInTheDocument();
 
         const sites = screen.getByRole('region', { name: 'Lowest-scoring sites' });
-        expect(await within(sites).findByText('Sites with the lowest Tracking score')).toBeInTheDocument();
-        expect(within(sites).getByRole('button', { name: 'View details: low.com' })).toBeInTheDocument();
+        expect(within(sites).getByText('Lowest-scoring sites')).toBeInTheDocument();
+        expect(within(sites).queryByRole('button', { name: 'Clear filter' })).toBeNull();
     });
 
-    it('opens the sites behind a detector score and clears the filter', async () => {
+    it('shows the safety score as the number alone', async () => {
         await seedRankings();
         renderPage();
 
-        const detectorRegion = await screen.findByRole('region', { name: 'Detector scores' });
-        fireEvent.click(within(detectorRegion).getByRole('button', { name: 'Show sites with the lowest Tracking score' }));
+        const region = await screen.findByRole('region', { name: 'Lowest-scoring sites' });
+        const rows = within(region).getAllByRole('row');
 
-        const sitesRegion = screen.getByRole('region', { name: 'Lowest-scoring sites' });
-        expect(await within(sitesRegion).findByText('Sites with the lowest Tracking score')).toBeInTheDocument();
-        expect(within(sitesRegion).getByRole('button', { name: 'View details: low.com' })).toBeInTheDocument();
-
-        fireEvent.click(within(sitesRegion).getByRole('button', { name: 'Clear filter' }));
-        await waitFor(() => {
-            expect(within(sitesRegion).getByText('Lowest-scoring sites')).toBeInTheDocument();
-        });
+        // low.com scores 30, the Poor band. The badge carries the number, and
+        // the band name is the colour and the tooltip, not a second word.
+        const badge = within(rows[1]).getByText('30');
+        expect(badge).toHaveTextContent(/^30$/);
+        expect(badge).toHaveAttribute('title', 'Poor');
     });
 });

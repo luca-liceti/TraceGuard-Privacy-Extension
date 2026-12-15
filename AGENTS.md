@@ -21,4 +21,5 @@ Edit `.agents/AGENTS.md` instead.
 - Your Footprint and Rankings & Stats use the shared `EmptyState` and the shadcn `Table`. Do not add a page-local empty state or a hand-built bar row.
 - Dashboard charts use grayscale (`var(--primary)` with stepped opacity), like the Overview. Reserve semantic color for safety badges and detector score bars.
 - A tracker company name opens `/company/:organization`, a full company page. Do not replace that page with an inline expansion.
-- Detector rows and the findings donut legend filter the lowest-scoring sites table to the sites behind that signal.
+- On Rankings & Stats, a card owns its controls and its period. The findings chart holds the only time range control, and it moves only that chart. The detector scores table and the findings by detector list are read-only: a row must not filter a table on another card.
+- A safety badge shows one value. Put the score number in the badge and the band name in its colour and `title`, never "85 Good" in the same pill.

@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.4.4
+
+**What's fixed**
+
+- Rankings & Stats: the Today, Last 7 days, and Last 30 days control is now in the header of the findings chart, the only card it changes. The metric row and the findings by detector card stay on the last 30 days and say so, so a 7-day chart can no longer move a 30-day number.
+- The detector scores table and the findings by detector list are read-only. A detector row no longer filters the lowest-scoring sites table, a card further down the page with no visible link to the row that changed it.
+- The safety score in the lowest-scoring sites table is the number alone. It used to read "85 Good", which showed the same fact twice. The badge colour and the tooltip keep the band name.
+
 ## v2.4.3
 
 **What's fixed**

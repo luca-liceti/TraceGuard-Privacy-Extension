@@ -1,6 +1,6 @@
 {
   "name": "traceguard-extension",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "description": "Real-time privacy scoring and tracking alerts Chrome extension with WSS/UPS metrics",
   "main": "index.js",
   "scripts": {
