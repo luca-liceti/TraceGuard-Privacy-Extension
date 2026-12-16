@@ -171,4 +171,84 @@ describe('PII confirmation card', () => {
             safe: false,
         });
     });
+
+    it('shows the specific decision message and the site safety score', async () => {
+        const { shadow } = await show({
+            reason: 'unnecessary',
+            message: 'This type of site has no business asking for this data.',
+            siteWSS: 38,
+        });
+
+        expect(shadow.textContent).toContain('This type of site has no business asking for this data.');
+        expect(shadow.textContent).toContain('Site safety score: 38/100');
+    });
+
+    it('falls back to reason-specific copy when the worker sends no message', async () => {
+        const { shadow } = await show({ reason: 'unverified', message: '', siteWSS: 65 });
+
+        expect(shadow.textContent).toContain('This site has no verified privacy policy.');
+        expect(shadow.textContent).toContain('Site safety score: 65/100');
+    });
+
+    it('focuses the safe default action and describes the dialog with its body and notes', async () => {
+        const { dialog, shadow } = await show();
+        const safeAction = shadow.querySelector('.tg-btn-primary') as HTMLButtonElement;
+
+        expect(safeAction).toHaveAttribute('autofocus');
+        expect(shadow.activeElement).toBe(safeAction);
+
+        const describedBy = (dialog.getAttribute('aria-describedby') ?? '').split(' ');
+        expect(describedBy).toContain('tg-pii-body');
+        expect(describedBy).toContain('tg-pii-note');
+        expect(describedBy).toContain('tg-pii-score');
+        expect(shadow.getElementById('tg-pii-body')).not.toBeNull();
+        expect(shadow.getElementById('tg-pii-note')).not.toBeNull();
+    });
+
+    it('has focus-visible outlines, large targets, and reduced-motion styling', async () => {
+        const { shadow } = await show();
+        const css = shadow.querySelector('style')?.textContent ?? '';
+
+        expect(css).toMatch(/prefers-reduced-motion:\s*reduce/);
+        expect(css).toMatch(/:focus-visible/);
+        expect(css).toMatch(/\.tg-btn\s*\{[^}]*min-height:\s*36px/);
+        expect(css).toMatch(/\.tg-close\s*\{[^}]*min-height:\s*32px/);
+    });
+
+    it('waits for the worker before showing Added and dismissing', async () => {
+        const sendMessage = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>;
+        let resolveSend!: (value: unknown) => void;
+        sendMessage.mockImplementationOnce(() => new Promise((resolve) => { resolveSend = resolve; }));
+        const { shadow } = await show();
+        const confirmBtn = shadow.querySelector('.tg-btn-secondary') as HTMLButtonElement;
+
+        confirmBtn.click();
+
+        expect(sendMessage).toHaveBeenCalledWith({
+            type: 'PII_CONFIRM_RESULT',
+            domain: CARD.domain,
+            safe: true,
+        });
+        expect(confirmBtn.disabled).toBe(true);
+        expect(confirmBtn.textContent).toBe('Adding...');
+        expect(confirmBtn.textContent).not.toContain('Added');
+
+        resolveSend({ success: true });
+        await vi.waitFor(() => expect(confirmBtn.textContent).toBe('✓ Added'));
+        expect(shadow.querySelector('.tg-note')?.textContent).toContain('was added to your allow list');
+    });
+
+    it('keeps the card open and restores the action when the worker rejects it', async () => {
+        const sendMessage = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>;
+        sendMessage.mockResolvedValueOnce({ success: false, error: 'tab-mismatch' });
+        const { shadow } = await show();
+        const confirmBtn = shadow.querySelector('.tg-btn-secondary') as HTMLButtonElement;
+
+        confirmBtn.click();
+
+        await vi.waitFor(() => expect(confirmBtn.textContent).toBe('Trust this site'));
+        expect(confirmBtn.disabled).toBe(false);
+        expect(shadow.querySelector('.tg-error')?.textContent).toContain('Could not add this site');
+        expect(document.getElementById('traceguard-pii-confirm-host')).not.toBeNull();
+    });
 });

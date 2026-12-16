@@ -15,6 +15,10 @@ const BANNED_CLAIMS = [
     /\bwe block\b/i,
 ];
 
+// TraceGuard reports signals; it does not protect the user or their data. The
+// word also hides by describing a protection the extension cannot provide.
+const PROTECTION_CLAIMS = [/\bprotect/i];
+
 function walk(dir: string, out: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
         const p = join(dir, name);
@@ -67,6 +71,13 @@ describe('no overclaimed effects in user-facing copy', () => {
             .filter(s => BANNED_CLAIMS.some(re => re.test(s.value)))
             .map(s => `"${s.value}" (${s.source})`);
         expect(offenders, `Copy that claims a block TraceGuard cannot perform:\n  ${offenders.join('\n  ')}`).toEqual([]);
+    });
+
+    it('never calls scoring or TraceGuard a protection', () => {
+        const offenders = strings
+            .filter(s => PROTECTION_CLAIMS.some(re => re.test(s.value)))
+            .map(s => `"${s.value}" (${s.source})`);
+        expect(offenders, `Copy that calls TraceGuard a protection:\n  ${offenders.join('\n  ')}`).toEqual([]);
     });
 
     it('keeps the store descriptions free of protection and blocking claims', () => {

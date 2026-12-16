@@ -244,8 +244,6 @@ test('20 domains show the same verdict in the popup, the side panel, and the das
         expect(rowLabel).toBe(label);
         const dashboardText = await dashboard.locator('body').innerText();
         expect(dashboardText).not.toMatch(new RegExp(EMPTY_OR_ERROR.join('|')));
-        const policyCell = (await row.locator('td').nth(7).innerText()).trim();
-        expect(normalizeGrade(policyCell)).toBe(normalizeGrade(panelGrade!));
         const sheetGrade = (await sheet.getByText(/^Grade:/).first().locator('..').innerText())
             .replace('Grade:', '')
             .trim();

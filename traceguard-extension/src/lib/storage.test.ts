@@ -643,20 +643,48 @@ describe('storage clear/reset paths', () => {
         expect(errorLog).toBeUndefined();
     });
 
-    it('resetScore removes encrypted scoreHistory/siteCache/crossSiteExposure', async () => {
+    it('resetScore removes score history, footprint, journal, site cache, and session buffers but keeps activity logs', async () => {
         const key = await makeKey();
         await chrome.storage.local.set({
             scoreHistory: await encryptData(key, [{ timestamp: 1, ups: 90, avgSiteRisk: 50, reason: 'x' }]),
             siteCache: await encryptData(key, { 'a.com': { domain: 'a.com' } }),
             crossSiteExposure: await encryptData(key, { email: ['a.com'] }),
+            piiDetections: await encryptData(key, [{ site: 'a.com', fieldType: 'email', timestamp: 1 }]),
+            detectorLogs: await encryptData(key, [{ detector: 'tracking', domain: 'a.com', timestamp: 1 }]),
+            logs: [{ timestamp: 1, message: 'kept' }],
+        });
+        await chrome.storage.session.set({
+            bufferedScoreHistory: 'a',
+            bufferedSiteCache: 'b',
+            bufferedExposure: 'c',
+            bufferedPii: 'd',
         });
 
         await storage.resetScore();
 
-        const res = await chrome.storage.local.get(['scoreHistory', 'siteCache', 'crossSiteExposure']);
+        const res = await chrome.storage.local.get([
+            'scoreHistory',
+            'siteCache',
+            'crossSiteExposure',
+            'piiDetections',
+            'detectorLogs',
+            'logs',
+        ]);
         expect(res.scoreHistory).toBeUndefined();
         expect(res.siteCache).toBeUndefined();
         expect(res.crossSiteExposure).toBeUndefined();
+        expect(res.piiDetections).toBeUndefined();
+        // Activity logs are not part of the reset, as the dialog states.
+        expect(res.detectorLogs).toBeDefined();
+        expect(res.logs).toBeDefined();
+
+        const session = await chrome.storage.session.get([
+            'bufferedScoreHistory',
+            'bufferedSiteCache',
+            'bufferedExposure',
+            'bufferedPii',
+        ]);
+        expect(session).toEqual({});
     });
 });
 

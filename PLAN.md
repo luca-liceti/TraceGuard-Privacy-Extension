@@ -8,7 +8,7 @@ there is lost.
 `ROADMAP.md` says what the product builds next. This file says what is being
 worked on now, in order, and what is already done.
 
-Last updated: December 15, 2026.
+Last updated: December 16, 2026.
 
 The P0 list and most of P1 to P4 were lost from this file when the conversation
 was shortened. They are restored here from the user's copy, with the status of
@@ -24,21 +24,21 @@ each task checked against the code on the date above.
 - **UNKNOWN**: it needs a check outside this repository, such as the Chrome Web
   Store dashboard.
 
-Last checks: `npm audit --omit=dev --audit-level=high` exits 0, `npm run build`
-(which runs the typecheck) exits 0, `npm run lint` reports 0 errors, and
-`npm run test:run` passes 771 tests with 6 skipped. `npx playwright test` passes
-2 tests: the popup smoke test and the 20-site cross-surface test.
+Last checks (December 16, 2026): `npm run build` (which runs the typecheck)
+exits 0, `npm run lint` reports 0 errors, and `npm run test:run` passes 854
+tests with 6 skipped. The Playwright end-to-end specs were not rerun after the
+dashboard table column change.
 
-Status counts across T1 to T113: 99 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
+Status counts across T1 to T114: 100 DONE, 11 PARTIAL, 0 OPEN, 3 N/A.
 
 Runtime screenshots (draft release, not published):
 https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagged-f9f15030b6de4d6f9d64
 
 ## Where the version stands
 
-- `traceguard-extension/package.json` is at 2.2.1. The newest git tag is
-  `v2.0.1`. The top `CHANGELOG.md` section is v2.2.1.
-- So 2.2.1 is written and tested, but it is not tagged and not on the store.
+- `traceguard-extension/package.json` is at 2.7.0. The newest git tag is
+  `v2.0.1`. The top `CHANGELOG.md` section is v2.7.0.
+- So 2.7.0 is written and tested, but it is not tagged and not on the store.
   This is the same drift T9 exists to stop.
 
 ## P0: ship the current build
@@ -831,6 +831,35 @@ Project completion is not "no more ideas". It is this state:
   and the tracker column move beside the sites at 868px. Not committed. The
   shots came from a dev preview shell with seeded storage, not from the loaded
   extension.
+
+- `[x]` **T114. Fix the dashboard UI/UX audit findings.** Run read-only audits
+  of Overview, Your Footprint, and Rankings & Stats, then rebuild the three
+  pages and fix the wider audit findings across navigation, storage errors,
+  copy, contrast, dialogs, site details, and data counts. Done when the pages
+  pass the typecheck, full tests, build, and a visual check at 360px and 1280px
+  in light and dark on the built extension. **DONE:** `OverviewPage`,
+  `ExposurePage`, and `RankingsPage` now use the shared page spacing, status
+  cards with Retry, `EmptyState`, `StatCard`, and chart cards that own their
+  range controls. `DataTable` groups visits by domain in a named card with
+  labelled toolbar buttons, responsive columns, wrapped domains, localized
+  dates, and one menu per row. Your Footprint adds the always-present digest,
+  expandable previews, company links, stable ranks, explained Allow controls,
+  per-row saving, error toasts, filter reset, Clear filters, and the filtered
+  count. Rankings moves the table directly after three tiles, adds the
+  below-threshold toggle and URL state, global ranks, numeric scores, sample
+  counts, and removes the distribution card and average tile. Wider fixes cover
+  cached site details, exact reset scope, watcher and company counts, popup and
+  panel wrapping, mobile sidebar and search, import confirmation, PII card
+  focus and motion, overclaim copy, Contrast tokens, and localized dates.
+  Full tests pass 854 tests with 6 skipped; `npm run build` and `npm run lint`
+  pass. Visual check on the built extension in Chromium at 360px and 1280px in
+  light and dark covered Overview, Your Footprint, and Rankings & Stats with
+  seeded long-domain data, an expanded table row, and a focus ring; there was
+  no horizontal overflow, clipped text, or console error. Shots are in
+  `/tmp/traceguard-visual` and are not committed. Popup, side panel, settings
+  modal, and content-script surfaces were tested but not visually reviewed in
+  this round; the Playwright end-to-end specs were not rerun. New locale
+  entries are deferred to release preparation under `.agents/AGENTS.md`.
 
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an

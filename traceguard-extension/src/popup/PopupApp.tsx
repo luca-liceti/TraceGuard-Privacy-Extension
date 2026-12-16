@@ -131,7 +131,7 @@ export function PopupApp() {
                                 <span className={`text-4xl font-bold ${safety.color}`}>{confirmedSite.wss}</span>
                                 <span className="text-sm text-muted-foreground">/ 100</span>
                             </div>
-                            <p className="mt-1 truncate text-sm font-medium" title={confirmedSite.domain}>{confirmedSite.domain}</p>
+                            <p className="mt-1 break-words text-sm font-medium" title={confirmedSite.domain}>{confirmedSite.domain}</p>
                             <p className="mt-2 text-xs text-muted-foreground">{t(safety.description)}</p>
                             {weakest && weakest[1] < 80 && (
                                 <div className="mt-3 flex items-center justify-between gap-2 border-t pt-2 text-xs">

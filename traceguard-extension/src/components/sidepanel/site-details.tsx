@@ -289,7 +289,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                         onClick={() => chrome.tabs.create({
                             url: chrome.runtime.getURL(`src/dashboard/index.html#/overview?viewSite=${encodeURIComponent(currentSite.domain)}`),
                         })}
-                        className="block w-fit max-w-full cursor-pointer truncate text-left hover:underline hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm"
+                        className="block w-fit max-w-full cursor-pointer break-all rounded-sm text-left hover:underline hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         {currentSite.domain}
                     </button>
@@ -326,7 +326,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                         : policyGrade ?? (score === POLICY_UNRATED_SCORE ? '—' : scoreToGrade(score))}
                                                     {/* A failed analysis leaves no grade, so say so here where the user can see it without opening the section. */}
                                                     {!policyReportBusy && !policyGrade && visiblePolicyReportError && (
-                                                        <AlertTriangle aria-label={t('Policy analysis failed')} className="h-3.5 w-3.5 text-destructive" />
+                                                        <AlertTriangle aria-label={t('Policy analysis failed')} className="h-3.5 w-3.5 text-destructive-text" />
                                                     )}
                                                 </span>
                                             ) : (
@@ -459,7 +459,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                             <div className="space-y-1">
                                                                 {needsPolicyCapableModel && (
                                                                     <div className="flex items-start gap-1.5 rounded-sm bg-muted/50 px-2 py-1.5">
-                                                                        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+                                                                        <AlertTriangle className="h-4 w-4 shrink-0 text-warning-text" />
                                                                         <div className="space-y-1">
                                                                             <p className="text-xs leading-tight">
                                                                                 {t('{{model}} is below the size recommended for a policy report. The report may be less reliable.', { model: selectedModel })}
@@ -472,7 +472,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                                 variant="outline"
                                                                                 size="sm"
                                                                                 className="h-6 px-2 text-xs"
-                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/settings?tab=privacy') })}
+                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/overview?openSettings=privacy') })}
                                                                             >
                                                                                 {t('Open model settings')}
                                                                             </Button>
@@ -487,7 +487,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                     </p>
                                                                 )}
                                                                 {visiblePolicyReportError && (
-                                                                    <div role="alert" className="text-xs text-destructive">
+                                                                    <div role="alert" className="text-xs text-destructive-text">
                                                                         {policyErrorNeedsOriginHelp
                                                                             ? t('Ollama refused this extension. Allow the extension in OLLAMA_ORIGINS, then try again.')
                                                                             : visiblePolicyReportError}{' '}
@@ -503,7 +503,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         )}{' '}
                                                                         <button
                                                                             type="button"
-                                                                            className="underline"
+                                                                            className="rounded-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                                             onClick={() => {
                                                                                 attemptedDomains.current.delete(currentDomain);
                                                                                 void generatePolicyReport();
@@ -546,7 +546,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                                 return (
                                                                                     <li key={point.caseId}>
                                                                                         <details>
-                                                                                            <summary className="flex cursor-pointer list-none items-start gap-2 py-1">
+                                                                                            <summary className="flex cursor-pointer list-none items-start gap-2 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                                                                                 <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
                                                                                                 <span className="text-xs underline decoration-dotted">{point.title}</span>
                                                                                             </summary>
@@ -557,7 +557,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                                                 href={visiblePolicyReport.policyUrl}
                                                                                                 target="_blank"
                                                                                                 rel="noopener noreferrer"
-                                                                                                className="ml-6 text-[11px] underline text-muted-foreground"
+                                                                                                className="ml-6 rounded-sm text-[11px] underline text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                                                                             >
                                                                                                 {t('Open the policy')}
                                                                                             </a>

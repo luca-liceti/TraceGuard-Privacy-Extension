@@ -912,7 +912,7 @@ export function SettingsModal() {
                                         {whitelist.map(domain => (
                                             <li key={domain} className="flex items-center justify-between p-2 px-3 text-sm">
                                                 <span>{domain}</span>
-                                                <Button variant="ghost" size="icon" aria-label={`${t("Delete")}: ${domain}`} title={`${t("Delete")}: ${domain}`} className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => {
+                                                <Button variant="ghost" size="icon" aria-label={`${t("Delete")}: ${domain}`} title={`${t("Delete")}: ${domain}`} className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive-text" onClick={() => {
                                                     setWhitelist(whitelist.filter(d => d !== domain));
                                                     handleChange();
                                                 }}>
@@ -967,7 +967,7 @@ export function SettingsModal() {
                                         {blacklist.map(domain => (
                                             <li key={domain} className="flex items-center justify-between p-2 px-3 text-sm">
                                                 <span>{domain}</span>
-                                                <Button variant="ghost" size="icon" aria-label={`${t("Delete")}: ${domain}`} title={`${t("Delete")}: ${domain}`} className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => {
+                                                <Button variant="ghost" size="icon" aria-label={`${t("Delete")}: ${domain}`} title={`${t("Delete")}: ${domain}`} className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive-text" onClick={() => {
                                                     setBlacklist(blacklist.filter(d => d !== domain));
                                                     handleChange();
                                                 }}>
@@ -1103,7 +1103,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Reset Privacy Score?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("This will reset your privacy score back to 100 and clear your historical score data. Activity logs will not be deleted.")}
+                                                 {t("This resets your Privacy Score to 100 and deletes score history, footprint records, recorded personal-information entries, the site analysis cache, and unsaved session data. Activity logs stay on this device.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1145,7 +1145,7 @@ export function SettingsModal() {
 
                         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-destructive/50 p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
-                                 <Label className="text-base font-medium text-destructive">{t("Danger Zone")}</Label>
+                                 <Label className="text-base font-medium text-destructive-text">{t("Danger Zone")}</Label>
                                  <p className="text-sm text-muted-foreground break-words">{t("Permanently remove all TraceGuard data from this browser")}</p>
                              </div>
                             <div className="flex justify-end">

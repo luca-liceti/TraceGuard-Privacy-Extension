@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ArrowUpRight } from "lucide-react"
 import { Link } from "react-router-dom"
 
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -55,11 +56,14 @@ export function StatCard({
                     />
                 )}
             </CardHeader>
-            {subtitle && (
-                <CardFooter className="mt-auto items-start p-4 pt-0 text-xs leading-snug text-muted-foreground">
-                    {typeof subtitle === "string"
-                        ? <p className="line-clamp-2">{subtitle}</p>
-                        : subtitle}
+            {(subtitle || href) && (
+                <CardFooter className="mt-auto items-start justify-between gap-2 p-4 pt-0 text-xs leading-snug text-muted-foreground">
+                    {subtitle && (
+                        typeof subtitle === "string"
+                            ? <p className="line-clamp-2">{subtitle}</p>
+                            : subtitle
+                    )}
+                    {href && <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 </CardFooter>
             )}
         </Card>

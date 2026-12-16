@@ -93,7 +93,10 @@ describe('buildCompanyProfile', () => {
 
         expect(profile.organization).toBe('Google');
         expect(profile.siteCount).toBe(2);
-        expect(profile.trackerCount).toBe(3);
+        // Counts match the deduplicated lists below, not raw hits across sites.
+        expect(profile.trackerCount).toBe(2);
+        expect(profile.cookieCount).toBe(1);
+        expect(profile.fingerprintingCount).toBe(1);
         expect(profile.categories).toEqual(['advertising', 'analytics']);
         expect(profile.dataTypes).toEqual(['email', 'password']);
         expect(profile.trackerDomains).toEqual(['google-analytics.com', 'googletagmanager.com']);
@@ -120,6 +123,29 @@ describe('buildCompanyProfile', () => {
 
         expect(profile.sites[0].domain).toBe('www.a.com');
         expect(profile.sites[0].dataTypes).toEqual(['email']);
+    });
+
+    it('excludes resources the browser stopped before loading', () => {
+        const base = enriched('a.com', [
+            { organization: 'Google LLC', category: 'analytics', domain: 'google-analytics.com' },
+            { organization: 'Google LLC', category: 'advertising', domain: 'stopped.example' },
+        ]);
+        const items = base.enrichedDetails!.trackers.items;
+        items[1] = { ...items[1], status: 'blockedByBrowser' };
+        const cookie = base.enrichedDetails!.cookies.items[0];
+        base.enrichedDetails!.cookies.items = [
+            { ...cookie, name: '_ga' },
+            { ...cookie, name: '_blocked', status: 'blockedByBrowser' },
+        ];
+        const siteCache: Record<string, SiteRiskData> = { 'a.com': base };
+        const report = buildExposureReport({ exposure: { email: ['a.com'] }, siteCache, now: 1_700_000_000_000 });
+
+        const profile = buildCompanyProfile({ organization: 'Google', report, siteCache });
+
+        expect(profile.trackerDomains).toEqual(['google-analytics.com']);
+        expect(profile.trackerCount).toBe(1);
+        expect(profile.cookieNames).toEqual(['_ga']);
+        expect(profile.cookieCount).toBe(1);
     });
 
     it('returns an empty profile for a company with no matching trackers', () => {

@@ -56,6 +56,18 @@ function DeepLinkHandler() {
     return null
 }
 
+const SETTINGS_TABS = new Set(['appearance', 'privacy', 'notifications', 'domain-lists', 'data', 'about'])
+
+// Old links used #/settings?tab=privacy when Settings was a route. Settings is
+// a modal now, so send those links to the real dashboard route and open the
+// requested tab instead of landing on an empty page.
+function LegacySettingsRedirect() {
+    const location = useLocation()
+    const requested = new URLSearchParams(location.search).get('tab') ?? 'privacy'
+    const tab = SETTINGS_TABS.has(requested) ? requested : 'privacy'
+    return <Navigate to={`/overview?openSettings=${encodeURIComponent(tab)}`} replace />
+}
+
 function AppContent() {
     const { t } = useTranslation()
 
@@ -106,6 +118,10 @@ function AppContent() {
                         <Route path="/rankings" element={<PageWrapper><RankingsPage /></PageWrapper>} />
                         <Route path="/help" element={<PageWrapper><HelpPage /></PageWrapper>} />
                         <Route path="/privacy-policy" element={<PageWrapper><PrivacyPolicyPage /></PageWrapper>} />
+
+                        {/* Legacy settings links and unknown URLs never render a blank page. */}
+                        <Route path="/settings" element={<LegacySettingsRedirect />} />
+                        <Route path="*" element={<Navigate to="/overview" replace />} />
                     </Routes>
                 </Suspense>
                 </SiteDetailsProvider>

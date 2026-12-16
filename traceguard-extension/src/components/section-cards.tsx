@@ -2,54 +2,60 @@ import { useTranslation } from "react-i18next"
 import { Building2, Globe, ShieldAlert } from "lucide-react"
 
 import { StatCard } from "@/components/ui/stat-card"
-import { useExposureReport, useSettings } from "@/lib/useStorage"
+import type { ExposureReport } from "@/lib/exposure"
+import type { SiteRiskData } from "@/lib/types"
 
 /**
  * The Overview metric row.
  *
- * Three tiles, each a fact the reader can act on: how many sites hold data,
- * how many tracker companies were seen, and how many sites score below the
- * threshold. The lifetime counters that used to sit here (trackers detected and
- * fingerprinting attempts) only grew, named no site, and led nowhere, so they
- * stay gone. Every tile opens the page that lists the sites behind it.
+ * Three tiles, each a fact the reader can act on: how many sites have recorded
+ * form entries, how many tracker companies were seen, and how many sites score
+ * below the threshold. The page passes the data it already decrypted, so the
+ * tiles cannot briefly disagree with the charts above them.
  */
-export function SectionCards() {
-  const { t } = useTranslation()
-  const { report, siteCache } = useExposureReport()
-  const settings = useSettings()
-  const threshold = settings?.wssThreshold ?? 60
-  const sitesBelow = Object.values(siteCache).filter(
-    site => typeof site.wss === "number" && site.wss < threshold
-  ).length
+export function SectionCards({
+    report,
+    siteCache,
+    threshold,
+}: {
+    report: ExposureReport
+    siteCache: Record<string, SiteRiskData>
+    threshold: number
+}) {
+    const { t, i18n } = useTranslation()
+    const sitesBelow = Object.values(siteCache).filter(
+        site => typeof site.wss === "number" && site.wss < threshold
+    ).length
+    const fieldTypes = report.handedOver.slice(0, 3).map(group => t(group.fieldType))
+    const extraTypes = Math.max(0, report.handedOver.length - fieldTypes.length)
+    const typedSubtitle = report.handedOver.length === 0
+        ? t("No form entries recorded yet")
+        : `${fieldTypes.join(", ")}${extraTypes > 0 ? ` ${t("+{{count}} more", { count: extraTypes })}` : ""}`
 
-  return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <StatCard
-        title={t("Sites holding your data")}
-        value={report.totals.domains.toLocaleString()}
-        subtitle={
-          report.handedOver.length === 0
-            ? t("Nothing handed over yet")
-            : report.handedOver.map(group => t(group.fieldType)).join(", ")
-        }
-        icon={Globe}
-        href="/exposure"
-      />
-      <StatCard
-        title={t("Tracker companies")}
-        value={report.totals.organizations.toLocaleString()}
-        subtitle={t("Companies whose trackers loaded")}
-        icon={Building2}
-        href="/exposure"
-      />
-      <StatCard
-        title={t("Sites below {{threshold}}", { threshold })}
-        value={sitesBelow.toLocaleString()}
-        subtitle={t("Current sites below your threshold")}
-        icon={ShieldAlert}
-        iconColor="text-warning-text"
-        href="/rankings"
-      />
-    </div>
-  )
+    return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard
+                title={t("Sites where you typed data")}
+                value={report.totals.domains.toLocaleString(i18n.language)}
+                subtitle={typedSubtitle}
+                icon={Globe}
+                href="/exposure"
+            />
+            <StatCard
+                title={t("Tracker companies")}
+                value={report.totals.organizations.toLocaleString(i18n.language)}
+                subtitle={t("Companies whose trackers loaded")}
+                icon={Building2}
+                href="/exposure"
+            />
+            <StatCard
+                title={t("Sites below {{threshold}}", { threshold })}
+                value={sitesBelow.toLocaleString(i18n.language)}
+                subtitle={t("Current sites below your threshold")}
+                icon={ShieldAlert}
+                iconColor="text-warning-text"
+                href="/rankings?below=1"
+            />
+        </div>
+    )
 }

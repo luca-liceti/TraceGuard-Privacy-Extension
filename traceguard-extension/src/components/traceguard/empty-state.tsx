@@ -1,4 +1,4 @@
-import type { ComponentType } from "react"
+import type { ComponentType, ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
 /**
@@ -11,11 +11,13 @@ export function EmptyState({
     icon: Icon,
     title,
     description,
+    action,
     className,
 }: {
     icon: ComponentType<{ className?: string }>
     title: string
     description: string
+    action?: ReactNode
     className?: string
 }) {
     return (
@@ -27,6 +29,7 @@ export function EmptyState({
                 <p className="text-sm font-medium">{title}</p>
                 <p className="mx-auto max-w-sm text-xs text-muted-foreground">{description}</p>
             </div>
+            {action && <div className="pt-1">{action}</div>}
         </div>
     )
 }

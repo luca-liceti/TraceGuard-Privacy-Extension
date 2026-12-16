@@ -37,6 +37,7 @@
 
 import type { CrossSiteExposure, PIIDetectionEvent, SiteRiskData } from './types';
 import { SAFE_WSS_THRESHOLD } from './pii';
+import { isStoppedBeforeLoading } from './tracker-status';
 
 // =============================================================================
 // TUNING CONSTANTS
@@ -53,9 +54,6 @@ export const DORMANT_DAYS = 180;
 
 /** Below this WSS at the moment of entry, the handover is flagged as low-trust. */
 export const LOW_TRUST_WSS = 50;
-
-/** How many watchers to surface. The long tail is not informative. */
-export const MAX_WATCHERS = 25;
 
 /**
  * How many sites may be recorded per data type in crossSiteExposure.
@@ -205,10 +203,15 @@ function judge(
         }
     }
 
-    // The score at the moment of entry is the more honest signal when we have it;
-    // the cached score is the fallback.
-    const score = minWssAtEntry ?? site?.wss;
-    if (typeof score === 'number' && score < LOW_TRUST_WSS) {
+    // The entry-time score records how risky the site was when the data was
+    // typed. The current cached score records how risky it is now. Either one
+    // below the threshold is a reason to look at the site again.
+    const entryScore = minWssAtEntry;
+    const currentScore = site?.wss;
+    if (
+        (typeof entryScore === 'number' && entryScore < LOW_TRUST_WSS)
+        || (typeof currentScore === 'number' && currentScore < LOW_TRUST_WSS)
+    ) {
         reasons.push('low-trust');
     }
 
@@ -476,6 +479,9 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
         const perSite = new Map<string, { count: number; categories: Set<string> }>();
 
         for (const item of items) {
+            // The browser or another extension stopped this resource before it
+            // loaded. It is not a tracker the site actually loaded.
+            if (isStoppedBeforeLoading(item?.status)) continue;
             const organization = canonicalOrganization(item?.organization);
             if (!organization) continue;
 
@@ -511,8 +517,7 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
             if (a.siteCount !== b.siteCount) return b.siteCount - a.siteCount;
             if (a.trackerCount !== b.trackerCount) return b.trackerCount - a.trackerCount;
             return a.organization.localeCompare(b.organization);
-        })
-        .slice(0, MAX_WATCHERS);
+        });
 
     return {
         handedOver,

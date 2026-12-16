@@ -160,7 +160,7 @@ describe('site ledger', () => {
         expect(screen.queryByText('Data types handed over')).not.toBeInTheDocument()
         expect(screen.queryByText('Sites to review')).not.toBeInTheDocument()
 
-        const region = screen.getByRole('region', { name: 'Sites holding your data' })
+        const region = screen.getByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByText('3 sites')).toBeInTheDocument()
         expect(within(region).getByRole('radio', { name: /All sites \(3\)/ })).toBeInTheDocument()
     })
@@ -178,7 +178,7 @@ describe('site ledger', () => {
         })
         renderPage()
 
-        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
 
@@ -193,7 +193,7 @@ describe('site ledger', () => {
         expect(within(region).getByText('Excellent')).toHaveAttribute('title', 'Safety score: 92/100')
 
         // Each row footer carries the last seen date and the allow control.
-        expect(within(region).getAllByText(/^Last seen /)).toHaveLength(2)
+        expect(within(region).getAllByText(/^Last entry /)).toHaveLength(2)
         expect(within(region).getByRole('button', { name: 'Allow: flagged.com' })).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'Allow: safe.com' })).toBeInTheDocument()
 
@@ -205,7 +205,7 @@ describe('site ledger', () => {
         await seed({ exposure: { email: ['unknown.com'] } })
         renderPage()
 
-        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByRole('button', { name: 'View details: unknown.com' })).toBeInTheDocument()
         expect(within(region).getByText('Not analyzed')).toBeInTheDocument()
         expect(within(region).queryByText('Poor')).not.toBeInTheDocument()
@@ -222,7 +222,7 @@ describe('site ledger', () => {
         await seed({ exposure, siteCache })
         renderPage()
 
-        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByText('12 sites')).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'View details: site01.example' })).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'View details: site06.example' })).toBeInTheDocument()
@@ -251,7 +251,7 @@ describe('site filters', () => {
         })
         renderPage()
 
-        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
         expect(within(region).getByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
 
@@ -261,11 +261,18 @@ describe('site filters', () => {
             expect(within(region).queryByRole('button', { name: 'View details: safe.com' })).not.toBeInTheDocument()
         })
         expect(within(region).getByRole('button', { name: 'View details: flagged.com' })).toBeInTheDocument()
+        expect(within(region).getByText('1 of 2 sites')).toBeInTheDocument()
 
         fireEvent.change(within(region).getByRole('textbox', { name: 'Search domains' }), {
             target: { value: 'nothing' },
         })
         expect(await within(region).findByText('No matching sites')).toBeInTheDocument()
+        expect(within(region).getByText('0 of 2 sites')).toBeInTheDocument()
+
+        fireEvent.click(within(region).getByRole('button', { name: 'Clear filters' }))
+        expect(within(region).getByRole('textbox', { name: 'Search domains' })).toHaveValue('')
+        expect(await within(region).findByRole('button', { name: 'View details: safe.com' })).toBeInTheDocument()
+        expect(within(region).getByRole('radio', { name: /All sites \(2\)/ })).toHaveAttribute('aria-checked', 'true')
     })
 
     it('keeps the review filter in the site section and drops the old summary cards', async () => {
@@ -278,7 +285,7 @@ describe('site filters', () => {
         })
         renderPage()
 
-        const region = await screen.findByRole('region', { name: 'Sites holding your data' })
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByRole('radio', { name: /Needs review/ })).toBeInTheDocument()
         expect(screen.queryByRole('region', { name: 'Review status' })).not.toBeInTheDocument()
         expect(screen.queryByRole('region', { name: 'What you handed over' })).not.toBeInTheDocument()
@@ -314,9 +321,9 @@ describe('tracker companies', () => {
         expect(within(region).getByText('Google')).toBeInTheDocument()
         // The row states coverage across the analyzed sites, and the link name
         // carries the company, categories, and coverage for screen readers.
-        expect(within(region).getByText('2 of 2')).toBeInTheDocument()
+        expect(within(region).getByText('2 of 2 sites')).toBeInTheDocument()
         const companyLink = within(region).getByRole('link', {
-            name: 'View company: Google, Advertising, 2 of 2',
+            name: 'View company: Google, Advertising, 2 of 2 sites',
         })
         expect(companyLink).toHaveAttribute('href', '/company/Google')
 
@@ -439,9 +446,11 @@ describe('allow control on Your Footprint', () => {
         })
         renderPage()
 
-        expect(screen.queryByText('Allowing a site exempts it from the handover penalty. Nothing is deleted.')).not.toBeInTheDocument()
+        const help = await screen.findByText('Allowing a site exempts it from the handover penalty. Nothing is deleted.')
+        expect(help).toHaveAttribute('id', 'allow-help')
         const allow = await screen.findByRole('button', { name: 'Allow: once.com' })
         expect(allow).toHaveAttribute('aria-pressed', 'false')
+        expect(allow).toHaveAttribute('aria-describedby', 'allow-help')
         // The visible label stays at every width, so the state never hides
         // behind an icon alone.
         expect(allow.textContent).toContain('Allow')
@@ -476,7 +485,7 @@ describe('allow control on Your Footprint', () => {
 
         await waitFor(async () => expect(await storedWhitelist()).toContain('once.com'))
 
-        const region = screen.getByRole('region', { name: 'Sites holding your data' })
+        const region = screen.getByRole('region', { name: 'Sites where you typed data' })
         expect(within(region).getByRole('button', { name: 'View details: once.com' })).toBeInTheDocument()
         expect(within(region).getByText('email')).toBeInTheDocument()
         expect(within(region).getByText('password')).toBeInTheDocument()

@@ -46,6 +46,10 @@ export interface PIIConfirmData {
         note: string;
         added: string;
         addedNote: string;
+        /** Optional localized labels for the score line and async states. */
+        siteScoreLabel?: string;
+        adding?: string;
+        addFailed?: string;
     };
     /**
      * What this handover costs here, and what it would cost on a site we could
@@ -78,6 +82,7 @@ interface ThemePalette {
     primaryBg: string;
     primaryFg: string;
     warning: string;
+    danger: string;
     shadow: string;
 }
 
@@ -92,6 +97,7 @@ const PALETTES: Record<ThemeName, ThemePalette> = {
         primaryBg: 'oklch(0.205 0 0)',
         primaryFg: 'oklch(0.985 0 0)',
         warning: 'oklch(0.795 0.184 86.047)', // --warning
+        danger: 'oklch(0.50 0.20 25.331)', // --destructive-text
         shadow: '0 4px 16px rgba(0, 0, 0, 0.1)',
     },
     // .dark tokens (globals.css)
@@ -104,6 +110,7 @@ const PALETTES: Record<ThemeName, ThemePalette> = {
         primaryBg: 'oklch(0.922 0 0)',
         primaryFg: 'oklch(0.205 0 0)',
         warning: 'oklch(0.852 0.199 91.936)', // --warning
+        danger: 'oklch(0.78 0.18 25.331)', // --destructive-text
         shadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
     },
 };
@@ -141,24 +148,39 @@ type ConfirmWorkerMessage =
     | { type: 'PII_CONFIRM_RESULT'; domain: string; safe: boolean }
     | { type: 'PII_CONFIRM_BLOCKED'; domain: string };
 
-/** Sends an answer or a blocked report, logging a lost worker as expected. */
-function sendToWorker(message: ConfirmWorkerMessage, code: string, description: string): void {
+/**
+ * Sends an answer or a blocked report to the worker.
+ *
+ * The promise resolves only when the worker accepted the message (or when the
+ * runtime is unavailable, which is logged). A rejected answer must not make
+ * the card claim the change succeeded.
+ */
+async function sendToWorker(
+    message: ConfirmWorkerMessage,
+    code: string,
+    description: string,
+): Promise<{ ok: boolean; error?: string }> {
     try {
-        chrome.runtime.sendMessage(message).catch((error) => {
-            // The background may be unavailable (e.g. during unload); its
-            // confirmation timeout then falls back to penalizing. Expected,
-            // so record it as a session warning rather than a bug.
+        const response = await Promise.resolve(chrome.runtime.sendMessage(message)) as
+            | { success?: boolean; error?: string }
+            | undefined;
+        if (response && response.success === false) {
             logEvent('pii', 'warn', code, description, {
                 domain: message.domain,
-                error: String(error),
+                error: String(response.error ?? 'rejected'),
             });
-        });
+            return { ok: false, error: response.error };
+        }
+        return { ok: true };
     } catch (error) {
-        // chrome.runtime may be missing (e.g. in unit tests) - ignore.
-        logEvent('pii', 'debug', 'pii_confirm_runtime_missing', 'chrome.runtime unavailable while messaging the worker', {
+        // The background may be unavailable (e.g. during unload); its
+        // confirmation timeout then falls back to penalizing. Expected,
+        // so record it as a session warning rather than a bug.
+        logEvent('pii', 'warn', code, description, {
             domain: message.domain,
             error: String(error),
         });
+        return { ok: false, error: String(error) };
     }
 }
 
@@ -166,7 +188,7 @@ function buildCard(
     data: PIIConfirmData,
     theme: ThemeName,
     onLost: () => void,
-): { host: HTMLElement; dialog: HTMLDialogElement; destroy: () => void } {
+): { host: HTMLElement; dialog: HTMLDialogElement; destroy: () => void; focusSafeAction: () => void } {
     const p = PALETTES[theme];
 
     // The page owns this host. The guard keeps its styles protected, puts it
@@ -224,6 +246,10 @@ function buildCard(
             from { transform: translateX(16px); opacity: 0; }
             to { transform: translateX(0); opacity: 1; }
         }
+        @media (prefers-reduced-motion: reduce) {
+            .tg-card { animation: none; }
+            .tg-btn, .tg-close { transition: none; }
+        }
         .tg-header {
             display: flex;
             align-items: flex-start;
@@ -248,18 +274,47 @@ function buildCard(
             font-size: 16px;
             line-height: 1;
             cursor: pointer;
-            padding: 2px 4px;
+            padding: 4px;
+            min-width: 32px;
+            min-height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             border-radius: 0.375rem;
         }
-        .tg-close:hover {
+        .tg-close:hover:not(:disabled) {
             color: ${p.cardFg};
             background: ${p.mutedBg};
+        }
+        .tg-close:disabled { opacity: 0.6; cursor: default; }
+        .tg-close:focus-visible,
+        .tg-btn:focus-visible {
+            outline: 2px solid ${p.primaryBg};
+            outline-offset: 2px;
         }
         .tg-body {
             font-size: 13px;
             line-height: 1.45;
             color: ${p.mutedFg};
             margin: 8px 0 12px;
+        }
+        .tg-reason {
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: ${p.cardFg};
+            margin: 0 0 8px;
+        }
+        .tg-score {
+            font-size: 12px;
+            line-height: 1.4;
+            color: ${p.mutedFg};
+            margin: 0 0 12px;
+        }
+        .tg-error {
+            font-size: 12px;
+            line-height: 1.4;
+            color: ${p.danger};
+            margin: 8px 0 0;
         }
         .tg-ledger {
             font-size: 12px;
@@ -285,7 +340,8 @@ function buildCard(
             font-weight: 500;
             border: 1px solid transparent;
             border-radius: 0.5rem;
-            padding: 7px 12px;
+            padding: 8px 12px;
+            min-height: 36px;
             cursor: pointer;
             transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
         }
@@ -353,6 +409,29 @@ function buildCard(
         addedNote: '{{domain}} was added to your allow list. TraceGuard won\u2019t penalize personal info here anymore.',
     };
 
+    // Show the reason the worker actually chose, and the site score that fed
+    // it. The message is already localized when the worker sends `texts`; the
+    // English fallback only runs when no translated copy is present.
+    const reasonFallback = (() => {
+        switch (data.reason) {
+            case 'blacklisted':
+                return 'This site is on the dangerous-site list.';
+            case 'unnecessary':
+                return 'This type of site has no business asking for this data.';
+            case 'unverified':
+                return 'This site has no verified privacy policy.';
+            case 'risky':
+                return 'We cannot verify that this site is safe.';
+            default:
+                return '';
+        }
+    })();
+    const reasonMessage = (data.message || '').trim() || reasonFallback;
+    const score = typeof data.siteWSS === 'number' && Number.isFinite(data.siteWSS)
+        ? Math.max(0, Math.min(100, Math.round(data.siteWSS)))
+        : null;
+    const describedByIds: string[] = [];
+
     const title = document.createElement('p');
     title.className = 'tg-title';
     title.id = 'tg-pii-title';
@@ -361,6 +440,7 @@ function buildCard(
     titleRow.append(warningIcon, title);
 
     const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.className = 'tg-close';
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', text.dismissLabel);
@@ -369,6 +449,7 @@ function buildCard(
 
     const body = document.createElement('p');
     body.className = 'tg-body';
+    body.id = 'tg-pii-body';
     body.append(
         text.bodyPrefix,
         ' ',
@@ -376,6 +457,36 @@ function buildCard(
         ' ',
         text.bodySuffix
     );
+    describedByIds.push(body.id);
+
+    card.append(header, body);
+
+    if (reasonMessage) {
+        const reason = document.createElement('p');
+        reason.className = 'tg-reason';
+        reason.id = 'tg-pii-reason';
+        reason.textContent = reasonMessage;
+        card.append(reason);
+        describedByIds.push(reason.id);
+    }
+
+    if (score !== null) {
+        const scoreLine = document.createElement('p');
+        scoreLine.className = 'tg-score';
+        scoreLine.id = 'tg-pii-score';
+        scoreLine.textContent = `${text.siteScoreLabel ?? 'Site safety score'}: ${score}/100`;
+        card.append(scoreLine);
+        describedByIds.push(scoreLine.id);
+    }
+
+    if (data.ledgerNote) {
+        const ledger = document.createElement('p');
+        ledger.className = 'tg-ledger';
+        ledger.id = 'tg-pii-ledger';
+        ledger.textContent = data.ledgerNote;
+        card.append(ledger);
+        describedByIds.push(ledger.id);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'tg-actions';
@@ -383,29 +494,31 @@ function buildCard(
     // The safe default is primary. Trusting the site is the exception, so it
     // stays secondary even though it is the action that clears the warning.
     const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
     confirmBtn.className = 'tg-btn tg-btn-secondary';
     confirmBtn.textContent = text.confirm;
 
     const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
     dismissBtn.className = 'tg-btn tg-btn-primary';
     dismissBtn.textContent = text.notSure;
+    // Focus starts on the safe choice, not on the close control.
+    dismissBtn.setAttribute('autofocus', '');
 
     actions.append(dismissBtn, confirmBtn);
 
     const note = document.createElement('p');
     note.className = 'tg-note';
+    note.id = 'tg-pii-note';
     note.textContent = text.note;
+    describedByIds.push(note.id);
 
-    card.append(header, body);
+    const errorNote = document.createElement('p');
+    errorNote.className = 'tg-error';
+    errorNote.setAttribute('role', 'alert');
+    errorNote.hidden = true;
 
-    if (data.ledgerNote) {
-        const ledger = document.createElement('p');
-        ledger.className = 'tg-ledger';
-        ledger.textContent = data.ledgerNote;
-        card.append(ledger);
-    }
-
-    card.append(actions, note);
+    card.append(actions, note, errorNote);
 
     if (data.costNote) {
         const costNote = document.createElement('p');
@@ -417,7 +530,9 @@ function buildCard(
     const dialog = document.createElement('dialog');
     dialog.className = 'tg-dialog';
     dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', 'tg-pii-title');
+    dialog.setAttribute('aria-describedby', describedByIds.join(' '));
     dialog.append(card);
     shadow.append(style, dialog);
 
@@ -458,13 +573,11 @@ function buildCard(
     // Tell the background worker how the user answered the card. The penalty
     // decision (exempt vs. penalize) is made once this response is received:
     // confirming vouches for the site, dismissing leaves the entry penalized.
-    const notifyBackground = (safe: boolean) => {
-        sendToWorker(
-            { type: 'PII_CONFIRM_RESULT', domain: data.domain, safe },
-            'pii_confirm_result_undeliverable',
-            'Could not deliver the PII confirmation answer',
-        );
-    };
+    const notifyBackground = (safe: boolean) => sendToWorker(
+        { type: 'PII_CONFIRM_RESULT', domain: data.domain, safe },
+        'pii_confirm_result_undeliverable',
+        'Could not deliver the PII confirmation answer',
+    );
 
     const remove = () => {
         cleanup();
@@ -473,20 +586,42 @@ function buildCard(
     // Dismissing or closing the card counts as "not sure": the site is NOT
     // vouched for, so the entry is penalized as usual.
     const decline = () => {
-        notifyBackground(false);
+        void notifyBackground(false);
         remove();
     };
 
     closeBtn.addEventListener('click', decline);
     dismissBtn.addEventListener('click', decline);
 
-    confirmBtn.addEventListener('click', () => {
+    confirmBtn.addEventListener('click', async () => {
+        if (confirmBtn.disabled) return;
+        const originalLabel = confirmBtn.textContent ?? text.confirm;
         confirmBtn.disabled = true;
-        notifyBackground(true);
-        confirmBtn.textContent = text.added;
-        note.textContent = text.addedNote.replace('{{domain}}', data.domain);
-        // Keep the confirmation visible briefly, then dismiss.
-        setTimeout(remove, 2000);
+        dismissBtn.disabled = true;
+        closeBtn.disabled = true;
+        errorNote.hidden = true;
+        errorNote.textContent = '';
+        confirmBtn.textContent = text.adding ?? 'Adding...';
+
+        const result = await notifyBackground(true);
+        if (result.ok) {
+            confirmBtn.textContent = text.added;
+            note.textContent = text.addedNote.replace('{{domain}}', data.domain);
+            // Keep the confirmation visible briefly, then dismiss.
+            setTimeout(remove, 2000);
+            return;
+        }
+
+        // The worker did not accept the change. Keep the card open and restore
+        // the action so the user can try again; nothing was silently confirmed.
+        confirmBtn.disabled = false;
+        dismissBtn.disabled = false;
+        closeBtn.disabled = false;
+        confirmBtn.textContent = originalLabel;
+        errorNote.textContent = text.addFailed
+            ?? 'Could not add this site to your allow list. Nothing changed. Try again.';
+        errorNote.hidden = false;
+        confirmBtn.focus();
     });
 
     // Escape closes a modal dialog by default. Here that is a dismissal, not a
@@ -496,7 +631,18 @@ function buildCard(
         decline();
     });
 
-    return { host, dialog, destroy: cleanup };
+    return {
+        host,
+        dialog,
+        destroy: cleanup,
+        focusSafeAction: () => {
+            try {
+                dismissBtn.focus();
+            } catch {
+                // Focus can fail if the dialog closed between opening and this call.
+            }
+        },
+    };
 }
 
 let activeCardCleanup: (() => void) | null = null;
@@ -522,7 +668,7 @@ export async function showPIIConfirmCard(data: PIIConfirmData): Promise<void> {
     hidePIIConfirmCard();
     const theme = await resolveTheme();
     let lost = false;
-    const { dialog, destroy } = buildCard(data, theme, () => {
+    const { dialog, destroy, focusSafeAction } = buildCard(data, theme, () => {
         if (lost) return;
         lost = true;
         activeCardCleanup = null;
@@ -530,6 +676,7 @@ export async function showPIIConfirmCard(data: PIIConfirmData): Promise<void> {
     });
     activeCardCleanup = destroy;
     openModalDialog(dialog);
+    focusSafeAction();
 }
 
 /** Removes the confirmation card if it's visible. */

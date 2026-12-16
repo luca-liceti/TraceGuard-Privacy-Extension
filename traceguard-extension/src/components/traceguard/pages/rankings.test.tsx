@@ -57,7 +57,16 @@ async function seedRankings() {
         piiDetections: [],
         'siteCache:v1:00': {
             'low.com': site('low.com', 30),
-            'high.com': site('high.com', 90),
+            'high.com': site('high.com', 90, {
+                breakdown: {
+                    reputation: 90,
+                    tracking: 40,
+                    cookies: 80,
+                    input: 90,
+                    policy: 90,
+                    fingerprinting: 90,
+                },
+            }),
         },
         settings: { wssThreshold: 60 },
     });
@@ -237,6 +246,13 @@ describe('rankings page', () => {
         expect(within(findings).getByText('Tracking')).toBeInTheDocument();
         expect(within(scores).getByText('Tracking')).toBeInTheDocument();
 
+        // Detector averages state how many sites had a rating for each signal.
+        expect(within(scores).getByRole('columnheader', { name: 'Sites with data' })).toBeInTheDocument();
+        const policyRow = within(scores).getAllByRole('row')
+            .find(row => within(row).queryByText('Privacy Policy'))!;
+        expect(within(policyRow).getByText('1')).toBeInTheDocument();
+        expect(within(policyRow).getByText('90/100')).toBeInTheDocument();
+
         const sites = screen.getByRole('region', { name: 'Lowest-scoring sites' });
         expect(within(sites).getByText('Lowest-scoring sites')).toBeInTheDocument();
         expect(within(sites).queryByRole('button', { name: 'Clear filter' })).toBeNull();
@@ -250,9 +266,47 @@ describe('rankings page', () => {
         const rows = within(region).getAllByRole('row');
 
         // low.com scores 30, the Poor band. The badge carries the word alone,
-        // and the number is in the tooltip, not a second value on the pill.
+        // the number is in the tooltip and as a separate readable score.
         const badge = within(rows[1]).getByText('Poor');
         expect(badge).toHaveTextContent(/^Poor$/);
         expect(badge).toHaveAttribute('title', 'Safety score: 30/100');
+        expect(within(rows[1]).getByText('30/100')).toBeInTheDocument();
+    });
+
+    it('links the below-threshold tile to the filtered ranking and keeps global ranks', async () => {
+        await seedRankings();
+        renderPage();
+
+        const tile = await screen.findByRole('link', { name: /Sites below 60/ });
+        expect(tile).toHaveAttribute('href', '/rankings?below=1');
+
+        const region = await screen.findByRole('region', { name: 'Lowest-scoring sites' });
+        const search = within(region).getByRole('textbox', { name: 'Search sites' });
+
+        // Searching narrows the rows without renumbering them: high.com is still #2.
+        fireEvent.change(search, { target: { value: 'high' } });
+        await waitFor(() => {
+            expect(within(region).queryByRole('button', { name: 'View details: low.com' })).not.toBeInTheDocument();
+        });
+        const highRow = within(region).getAllByRole('row')[1];
+        expect(within(highRow).getByText('2')).toBeInTheDocument();
+        expect(within(region).getByText('1 of 2 sites')).toBeInTheDocument();
+
+        fireEvent.change(search, { target: { value: '' } });
+        const belowToggle = within(region).getByRole('button', { name: 'Show only sites below 60' });
+        expect(belowToggle).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(belowToggle);
+        await waitFor(() => {
+            expect(within(region).queryByRole('button', { name: 'View details: high.com' })).not.toBeInTheDocument();
+        });
+        expect(within(region).getByRole('button', { name: 'View details: low.com' })).toBeInTheDocument();
+        expect(within(region).getByText('1 of 2 sites')).toBeInTheDocument();
+
+        fireEvent.change(search, { target: { value: 'missing' } });
+        expect(await within(region).findByText('No matching sites')).toBeInTheDocument();
+        fireEvent.click(within(region).getByRole('button', { name: 'Clear filters' }));
+        expect(await within(region).findByRole('button', { name: 'View details: high.com' })).toBeInTheDocument();
+        expect(search).toHaveValue('');
+        expect(within(region).getByRole('button', { name: 'Show only sites below 60' })).toHaveAttribute('aria-pressed', 'false');
     });
 });

@@ -1,4 +1,4 @@
-import { ShieldUser, Lock } from "lucide-react"
+import { Globe, ShieldUser, Lock } from "lucide-react"
 import { useAppState, useCurrentSite } from "@/lib/useStorage"
 import { useAuth } from "@/components/traceguard/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -42,6 +42,13 @@ function App() {
     const { site: currentSite, isLoading: isCurrentSiteLoading } = useCurrentSite();
     const view = useActiveSiteSync(state, currentSite, isCurrentSiteLoading);
 
+    // A cached site is not proof of the active tab. Keep the previous site out
+    // of both the summary and the safety card until the worker confirms the
+    // tab, or a failed sync resurrects it under the new tab.
+    const confirmedSite = !view.isPending && !view.syncFailed && !view.restrictedPage
+        ? view.site
+        : undefined;
+
     if (!state) {
         return <div className="p-4 text-foreground bg-background"><LoadingSpinner label={t("Loading TraceGuard...")} /></div>;
     }
@@ -63,16 +70,28 @@ function App() {
 
             <div className="space-y-3 flex-1 min-h-0 overflow-y-auto">
                 <ScoreRing ups={state.ups} />
-                {!view.isPending && !view.replyIsAhead && currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} />}
+                {!view.isPending && !view.replyIsAhead && confirmedSite && <SummaryCard request={buildSiteSummaryRequest(confirmedSite)} />}
                 {view.isPending ? (
                     <Card>
                         <CardContent className="p-4">
                             <LoadingSpinner label={t("Loading this site...")} className="text-sm text-muted-foreground" />
                         </CardContent>
                     </Card>
+                ) : view.syncFailed ? (
+                    <Card>
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                                <h2 className="text-sm font-medium">{t("Website Safety")}</h2>
+                            </div>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {t("Could not check this site. Open the dashboard to try again.")}
+                            </p>
+                        </CardContent>
+                    </Card>
                 ) : (
                     <SiteDetails
-                        currentSite={view.site}
+                        currentSite={confirmedSite}
                         restrictedPage={view.restrictedPage}
                     />
                 )}

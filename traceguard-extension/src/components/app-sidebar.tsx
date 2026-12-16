@@ -20,6 +20,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 // This is the dashboard data
@@ -50,12 +51,24 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { t } = useTranslation()
   const userName = useUserName()
   const location = useLocation()
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  // A route change from any sidebar link, including the footer menu, closes the
+  // mobile sheet. Clicks on the current route are handled in NavMain instead,
+  // because they do not change the pathname.
+  React.useEffect(() => {
+    if (isMobile) setOpenMobile(false)
+  }, [location.pathname, isMobile, setOpenMobile])
 
   const navItems = React.useMemo(() => {
-    return data.navMain.map(item => ({
-      ...item,
-      isActive: location.pathname.includes(item.url.replace("#", ""))
-    }))
+    return data.navMain.map(item => {
+      const target = item.url.replace(/^#/, "")
+      const isActive = location.pathname === target
+        || location.pathname.startsWith(`${target}/`)
+        // A company page is part of the footprint flow.
+        || (target === "/exposure" && location.pathname.startsWith("/company/"))
+      return { ...item, url: target, isActive }
+    })
   }, [location.pathname])
 
   return (

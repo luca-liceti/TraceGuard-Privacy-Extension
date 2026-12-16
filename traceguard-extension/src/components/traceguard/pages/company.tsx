@@ -1,9 +1,10 @@
 import React from "react"
 import { Link, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Activity, ArrowLeft, Building2, Fingerprint, Key, ShieldAlert } from "lucide-react"
+import { Activity, AlertCircle, ArrowLeft, Building2, Fingerprint, Key, ShieldAlert } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyState } from "@/components/traceguard/empty-state"
 import { LoadingSpinner } from "@/components/ui/pending"
@@ -43,7 +44,7 @@ export default function CompanyPage() {
     const { t, i18n } = useTranslation()
     const { organization: rawOrganization } = useParams<{ organization: string }>()
     const { openSiteDetails } = useSiteDetails()
-    const { report, siteCache, isLoading } = useExposureReport()
+    const { report, siteCache, isLoading, error, reload } = useExposureReport()
     const organization = rawOrganization ?? ""
 
     const profile = React.useMemo(
@@ -62,10 +63,45 @@ export default function CompanyPage() {
         })
     }
 
+    const backLink = (
+        <Link
+            to="/exposure"
+            className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {t("Back to Your Footprint")}
+        </Link>
+    )
+
     if (isLoading) {
         return (
-            <div className="flex min-h-[40vh] items-center justify-center">
-                <LoadingSpinner label={t("Loading company details")} />
+            <div className="flex flex-col gap-6">
+                {backLink}
+                <div className="flex min-h-[30vh] items-center justify-center">
+                    <LoadingSpinner label={t("Loading company details")} />
+                </div>
+            </div>
+        )
+    }
+
+    if (error) {
+        return (
+            <div className="flex flex-col gap-6">
+                {backLink}
+                <Card>
+                    <CardContent>
+                        <EmptyState
+                            icon={AlertCircle}
+                            title={t("Could not load company details")}
+                            description={t("The stored records could not be read. Try again.")}
+                            action={
+                                <Button variant="outline" size="sm" onClick={reload}>
+                                    {t("Retry")}
+                                </Button>
+                            }
+                        />
+                    </CardContent>
+                </Card>
             </div>
         )
     }
@@ -73,13 +109,7 @@ export default function CompanyPage() {
     if (!profile || profile.siteCount === 0) {
         return (
             <div className="flex flex-col gap-6">
-                <Link
-                    to="/exposure"
-                    className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                    <ArrowLeft className="size-4" aria-hidden="true" />
-                    {t("Back to Your Footprint")}
-                </Link>
+                {backLink}
                 <Card>
                     <CardContent>
                         <EmptyState
@@ -96,19 +126,13 @@ export default function CompanyPage() {
     return (
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-3">
-                <Link
-                    to="/exposure"
-                    className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                    <ArrowLeft className="size-4" aria-hidden="true" />
-                    {t("Back to Your Footprint")}
-                </Link>
+                {backLink}
                 <div className="flex items-start gap-3">
                     <span className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
                         <Building2 className="size-5 text-muted-foreground" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                        <h1 className="truncate text-3xl font-bold tracking-tight">{profile.organization}</h1>
+                        <h1 className="break-words text-3xl font-bold tracking-tight">{profile.organization}</h1>
                         <p className="mt-1 text-sm text-muted-foreground">
                             {profile.siteCount === 1
                                 ? t("Tracker code from this company loaded on one of your sites.")
@@ -127,19 +151,19 @@ export default function CompanyPage() {
                 )}
             </div>
 
-            <section aria-label={t("Company summary")} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <section aria-label={t("Company summary")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard title={t("Sites covered")} value={profile.siteCount} icon={Building2} />
-                <StatCard title={t("Tracker resources")} value={profile.trackerCount} icon={Activity} />
-                <StatCard title={t("Cookies")} value={profile.cookieCount} icon={Key} />
-                <StatCard title={t("Fingerprinting")} value={profile.fingerprintingCount} icon={Fingerprint} />
+                <StatCard title={t("Tracker domains")} value={profile.trackerCount} icon={Activity} />
+                <StatCard title={t("Cookie names")} value={profile.cookieCount} icon={Key} />
+                <StatCard title={t("Fingerprinting techniques")} value={profile.fingerprintingCount} icon={Fingerprint} />
             </section>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle>{t("What it collected")}</CardTitle>
+                        <CardTitle>{t("What loaded on these sites")}</CardTitle>
                         <CardDescription>
-                            {t("The tracker domains, cookies, and fingerprinting techniques recorded for this company.")}
+                            {t("The tracker domains, cookies, and fingerprinting techniques recorded for this company on your sites.")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -189,19 +213,19 @@ export default function CompanyPage() {
                                     <TableHead className="pl-6">{t("Site")}</TableHead>
                                     <TableHead>{t("Safety")}</TableHead>
                                     <TableHead className="hidden md:table-cell">{t("Data held")}</TableHead>
-                                    <TableHead className="hidden pr-6 lg:table-cell">{t("Last seen")}</TableHead>
+                                    <TableHead className="hidden pr-6 lg:table-cell">{t("Last activity")}</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {profile.sites.map(site => (
                                     <TableRow key={site.domain}>
-                                        <TableCell className="max-w-[150px] py-3 pl-6 align-top">
+                                        <TableCell className="min-w-[140px] py-3 pl-6 align-top">
                                             <button
                                                 type="button"
                                                 title={site.domain}
                                                 aria-label={`${t("View details")}: ${site.domain}`}
                                                 onClick={() => openSiteDetails(site.domain)}
-                                                className="block max-w-full truncate text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                                className="block max-w-full break-words rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             >
                                                 {site.domain}
                                             </button>

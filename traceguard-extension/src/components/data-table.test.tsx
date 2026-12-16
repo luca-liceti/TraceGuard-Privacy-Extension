@@ -61,6 +61,15 @@ beforeEach(() => {
     logStorage.removeDetectorLogs.mockClear()
 })
 
+test('wraps the activity table in a named card region with labelled toolbar buttons', () => {
+    renderTable()
+
+    const region = screen.getByRole('region', { name: 'Recent site activity' })
+    expect(within(region).getByRole('button', { name: 'Expand All' })).toBeInTheDocument()
+    expect(within(region).getByRole('button', { name: 'Export Data' })).toBeInTheDocument()
+    expect(within(region).getByRole('textbox', { name: 'Search domains' })).toBeInTheDocument()
+})
+
 test('expands a domain with a named button and aria-controls, not a button row', () => {
     renderTable()
 
@@ -94,10 +103,22 @@ test('pairs the worst band with its own score in the summary and in each visit r
     expect(screen.getByText('Excellent')).toHaveAttribute('title', 'Safety score: 80/100')
 })
 
+test('offers a clear-search action when no domain matches', () => {
+    renderTable()
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search domains' }), {
+        target: { value: 'missing.example' },
+    })
+
+    expect(screen.getByText('No matching sites')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(screen.getByRole('button', { name: 'View details: example.com' })).toBeInTheDocument()
+})
+
 test('asks before deleting a log', async () => {
     renderTable()
 
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Open menu: example.com' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete log' }))
 
     const dialog = screen.getByRole('alertdialog')

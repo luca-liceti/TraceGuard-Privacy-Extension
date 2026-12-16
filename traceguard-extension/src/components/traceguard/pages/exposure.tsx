@@ -10,6 +10,7 @@ import {
     Plus,
     Search,
     ShieldCheck,
+    X,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -62,13 +63,13 @@ function usePlural() {
         count === 1 ? t(one, { count }) : t(many, { count })
 }
 
-function formatDate(ts: number | null): string | null {
+function formatDate(ts: number | null, language: string): string | null {
     // A null or non-finite timestamp has no date to show. `toLocaleDateString`
     // returns the string "Invalid Date" instead of throwing, so this guard is
     // what keeps that text out of the UI. No catch is needed, and a silent one
     // would have hidden a bad timestamp rather than showing nothing.
     if (ts === null || !Number.isFinite(ts)) return null
-    return new Date(ts).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    return new Date(ts).toLocaleDateString(language, { year: "numeric", month: "short", day: "numeric" })
 }
 
 /** Every flag is explainable; the UI must show the reason, not just the flag. */
@@ -114,7 +115,7 @@ function allowEntryFor(domain: string, whitelist: string[]): string | undefined 
 function useAllowList() {
     const { t } = useTranslation()
     const settings = useSettings()
-    const [isSaving, setIsSaving] = React.useState(false)
+    const [savingDomains, setSavingDomains] = React.useState<Set<string>>(() => new Set())
 
     const whitelist = React.useMemo(() => settings?.whitelist ?? [], [settings])
     // A click before the stored list arrives would write only the new host and
@@ -136,7 +137,7 @@ function useAllowList() {
             ? [...whitelist, host]
             : whitelist.filter(entry => !entryCovers(host, entry))
 
-        setIsSaving(true)
+        setSavingDomains(prev => new Set(prev).add(host))
         try {
             await storage.updateSettings({ whitelist: next })
             toast.add({
@@ -145,15 +146,30 @@ function useAllowList() {
                 description: domain,
             })
         } catch (error) {
-            // No toast on failure: the row keeps its old state, and the error
-            // goes to the durable log rather than reading as a successful change.
+            // The row keeps its old state, and the error goes to the durable
+            // log and a toast rather than reading as a successful change.
             captureError('dashboard', error, 'whitelist_save_failed')
+            toast.add({
+                type: 'error',
+                title: t('Could not update the allow list'),
+                description: domain,
+                priority: 'high',
+            })
         } finally {
-            setIsSaving(false)
+            setSavingDomains(prev => {
+                const nextSaving = new Set(prev)
+                nextSaving.delete(host)
+                return nextSaving
+            })
         }
     }, [whitelist, t])
 
-    return { isAllowed, toggleAllow, isSaving, ready }
+    return {
+        isAllowed,
+        toggleAllow,
+        isSaving: (domain: string) => savingDomains.has(domain.toLowerCase()),
+        ready,
+    }
 }
 
 /**
@@ -168,12 +184,14 @@ function AllowControl({
     allowed,
     saving,
     ready,
+    describedBy,
     onToggle,
 }: {
     domain: string
     allowed: boolean
     saving: boolean
     ready: boolean
+    describedBy?: string
     onToggle: (domain: string) => void
 }) {
     const { t } = useTranslation()
@@ -186,12 +204,13 @@ function AllowControl({
             onPressedChange={() => onToggle(domain)}
             disabled={saving || !ready}
             aria-label={`${allowed ? t("Remove from allow list") : t("Allow")}: ${domain}`}
+            aria-describedby={describedBy}
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
             className={cn(
-                "h-7 min-w-0 shrink-0 px-2 text-xs font-medium shadow-none",
+                "h-7 min-w-0 shrink-0 px-2 text-xs font-medium shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 allowed
-                    ? "text-foreground data-[state=on]:hover:text-destructive"
+                    ? "text-foreground data-[state=on]:hover:text-destructive-text"
                     : "text-muted-foreground"
             )}
         >
@@ -292,20 +311,23 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
     const { openSiteDetails } = useSiteDetails()
     const plural = usePlural()
     // The digest is a summary, not the site list. Three sites and four companies
-    // are enough to recognise the week; the rest are counted, not listed.
-    const lowScoreSites = digest.lowScoreSiteList.slice(0, 3)
-    const trackerOrganizations = digest.trackerOrganizations.slice(0, 4)
+    // are enough to recognise the week; the rest open on demand instead of
+    // sitting behind dead "and N more" text.
+    const [showAllLowScores, setShowAllLowScores] = React.useState(false)
+    const [showAllTrackers, setShowAllTrackers] = React.useState(false)
+    const lowScoreSites = showAllLowScores ? digest.lowScoreSiteList : digest.lowScoreSiteList.slice(0, 3)
+    const trackerOrganizations = showAllTrackers ? digest.trackerOrganizations : digest.trackerOrganizations.slice(0, 4)
     const columnLabel = "text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
 
     return (
-        <section aria-label={t("Weekly digest")} className="border-y">
+        <section id="weekly-digest" aria-label={t("Weekly digest")} className="border-y">
             <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Weekly digest")}</h2>
                 <span className="text-xs text-muted-foreground">{t("Last 7 days")}</span>
             </div>
             <div className="grid grid-cols-1 divide-y border-t @[640px]/footprint:grid-cols-3 @[640px]/footprint:divide-x @[640px]/footprint:divide-y-0">
                 <div className="py-3 @[640px]/footprint:pr-4">
-                    <p className={columnLabel}>{t("Personal information you entered")}</p>
+                    <p className={columnLabel}>{t("Form entries recorded")}</p>
                     {digest.handovers === 0 ? (
                         <p className="mt-1.5 text-xs text-muted-foreground">
                             {t("No personal information entered this week.")}
@@ -324,7 +346,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                                 </span>
                             </p>
                             {digest.fields.length > 0 && (
-                                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                <p className="mt-1 text-xs text-muted-foreground">
                                     {digest.fields.map((field, index) => (
                                         <React.Fragment key={field}>
                                             {index > 0 && ", "}
@@ -355,16 +377,26 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                                         title={site.domain}
                                         aria-label={`${t("View details")}: ${site.domain}`}
                                         onClick={() => openSiteDetails(site.domain)}
-                                        className="min-w-0 break-words rounded-sm text-left text-xs font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                        className="min-w-0 break-words rounded-sm text-left text-xs font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                     >
                                         {site.domain}
                                     </button>
                                     <SafetyBadge score={site.wss} className="shrink-0 px-1.5 py-0 text-[11px]" />
                                 </li>
                             ))}
-                            {digest.lowScoreSites > lowScoreSites.length && (
-                                <li className="text-xs text-muted-foreground">
-                                    {t("and {{count}} more", { count: digest.lowScoreSites - lowScoreSites.length })}
+                            {digest.lowScoreSiteList.length > 3 && (
+                                <li>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 px-0 text-xs text-muted-foreground hover:bg-transparent"
+                                        aria-expanded={showAllLowScores}
+                                        onClick={() => setShowAllLowScores(value => !value)}
+                                    >
+                                        {showAllLowScores
+                                            ? t("Show fewer")
+                                            : t("Show {{count}} more", { count: digest.lowScoreSiteList.length - 3 })}
+                                    </Button>
                                 </li>
                             )}
                         </ul>
@@ -381,12 +413,27 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
                         <ul className="mt-1.5 space-y-1">
                             {trackerOrganizations.map((organization) => (
                                 <li key={organization} className="break-words text-xs font-medium" title={organization}>
-                                    {organization}
+                                    <Link
+                                        to={`/company/${encodeURIComponent(organization)}`}
+                                        className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    >
+                                        {organization}
+                                    </Link>
                                 </li>
                             ))}
-                            {digest.trackerOrganizations.length > trackerOrganizations.length && (
-                                <li className="text-xs text-muted-foreground">
-                                    {t("and {{count}} more", { count: digest.trackerOrganizations.length - trackerOrganizations.length })}
+                            {digest.trackerOrganizations.length > 4 && (
+                                <li>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-6 px-0 text-xs text-muted-foreground hover:bg-transparent"
+                                        aria-expanded={showAllTrackers}
+                                        onClick={() => setShowAllTrackers(value => !value)}
+                                    >
+                                        {showAllTrackers
+                                            ? t("Show fewer")
+                                            : t("Show {{count}} more", { count: digest.trackerOrganizations.length - 4 })}
+                                    </Button>
                                 </li>
                             )}
                         </ul>
@@ -408,7 +455,7 @@ function WeeklyDigestSection({ digest, threshold }: { digest: WeeklyDigest; thre
  */
 function SiteRow({
     site,
-    index,
+    rank,
     allowed,
     allowSaving,
     allowReady,
@@ -417,7 +464,7 @@ function SiteRow({
     onOpen,
 }: {
     site: SiteSummary
-    index: number
+    rank: number
     allowed: boolean
     allowSaving: boolean
     allowReady: boolean
@@ -425,8 +472,8 @@ function SiteRow({
     reasonLabel: (reason: SurpriseReason) => string
     onOpen: (domain: string) => void
 }) {
-    const { t } = useTranslation()
-    const lastSeen = formatDate(site.lastSeen)
+    const { t, i18n } = useTranslation()
+    const lastSeen = formatDate(site.lastSeen, i18n.language)
 
     return (
         <li className="flex items-start gap-2.5 px-4 py-3.5 sm:gap-3 sm:px-5">
@@ -434,7 +481,7 @@ function SiteRow({
                 aria-hidden="true"
                 className="w-5 shrink-0 pt-1 text-right text-[11px] tabular-nums text-muted-foreground"
             >
-                {String(index + 1).padStart(2, "0")}
+                {String(rank).padStart(2, "0")}
             </span>
             <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-start justify-between gap-2">
@@ -443,7 +490,7 @@ function SiteRow({
                         title={site.domain}
                         aria-label={`${t("View details")}: ${site.domain}`}
                         onClick={() => onOpen(site.domain)}
-                        className="inline min-w-0 max-w-full break-words rounded-sm text-left text-base font-semibold tracking-tight hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        className="inline min-w-0 max-w-full break-words rounded-sm text-left text-base font-semibold tracking-tight hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         {site.domain}
                     </button>
@@ -464,13 +511,14 @@ function SiteRow({
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1.5">
                     <span className="min-w-0 text-xs leading-tight text-muted-foreground">
-                        {t("Last seen {{date}}", { date: lastSeen ?? "—" })}
+                        {t("Last entry {{date}}", { date: lastSeen ?? "—" })}
                     </span>
                     <AllowControl
                         domain={site.domain}
                         allowed={allowed}
                         saving={allowSaving}
                         ready={allowReady}
+                        describedBy="allow-help"
                         onToggle={onToggleAllow}
                     />
                 </div>
@@ -506,7 +554,7 @@ function WatcherList({
                 const categories = watcher.categories
                     .map(category => t(categoryLabelKey(category)))
                     .join(", ")
-                const coverage = t("{{count}} of {{total}}", { count: watcher.siteCount, total: totalSites })
+                const coverage = t("{{count}} of {{total}} sites", { count: watcher.siteCount, total: totalSites })
                 // The visual bar is hidden from assistive tech because the same
                 // fact is in the label as a number.
                 const label = categories
@@ -519,7 +567,7 @@ function WatcherList({
                             to={`/company/${encodeURIComponent(watcher.organization)}`}
                             title={watcher.organization}
                             aria-label={label}
-                            className="block px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="block px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
                         >
                             <span className="flex items-start justify-between gap-2">
                                 <span className="min-w-0 break-words text-sm font-medium">{watcher.organization}</span>
@@ -546,7 +594,7 @@ function WatcherList({
 
 export default function ExposurePage() {
     const { t } = useTranslation()
-    const { report, siteCache, piiEvents, isLoading } = useExposureReport()
+    const { report, siteCache, piiEvents, isLoading, error, reload } = useExposureReport()
     const reasonLabel = useReasonLabel()
     const settings = useSettings()
     const threshold = settings?.wssThreshold ?? 60
@@ -569,6 +617,10 @@ export default function ExposurePage() {
     const { isAllowed, toggleAllow, isSaving, ready } = useAllowList()
 
     const siteSummaries = React.useMemo(() => buildSiteSummaries(report), [report])
+    const rankByDomain = React.useMemo(
+        () => new Map(siteSummaries.map((site, index) => [site.domain, index + 1])),
+        [siteSummaries]
+    )
 
     const dataTypeOptions = React.useMemo(
         () => [...report.handedOver].sort((a, b) =>
@@ -605,15 +657,39 @@ export default function ExposurePage() {
         ? report.watchers
         : report.watchers.slice(0, WATCHER_PREVIEW_COUNT)
 
+    const handleSearchChange = (value: string) => {
+        setSearch(value)
+        setReviewFilter("all")
+        setShowAllSites(false)
+    }
+
+    const handleDataTypeChange = (value: string) => {
+        setDataTypeFilter(value)
+        setReviewFilter("all")
+        setShowAllSites(false)
+    }
+
+    const clearFilters = () => {
+        setSearch("")
+        setDataTypeFilter("all")
+        setReviewFilter("all")
+        setShowAllSites(false)
+    }
+
+    const isFiltered = search.trim().length > 0 || dataTypeFilter !== "all" || reviewFilter !== "all"
+    const countLabel = isFiltered
+        ? t("{{shown}} of {{total}} sites", { shown: filteredSites.length, total: siteSummaries.length })
+        : plural(siteSummaries.length, "{{count}} site", "{{count}} sites")
+
     return (
         <div className="@container/footprint flex flex-col gap-4 md:gap-6">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">{t("Your Footprint")}</h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                    {t("What you entered, which sites hold it, and which tracker companies loaded alongside. Built from your own browsing, stored only on this device.")}
+                    {t("Sites where you typed personal data, what field types were recorded, and which tracker companies loaded alongside. Built from your own browsing, stored only on this device.")}
                 </p>
                 {report.totals.sitesVisited > 0 && (
-                    <p className="mt-1 text-sm text-muted-foreground/80">
+                    <p className="mt-1 text-sm text-muted-foreground">
                         {report.totals.sitesVisited === 1
                             ? t("Based on one site analyzed on this device.")
                             : t("Based on {{count}} sites analyzed on this device.", { count: report.totals.sitesVisited })}
@@ -627,35 +703,51 @@ export default function ExposurePage() {
                         <LoadingSpinner label={t("Loading...")} />
                     </CardContent>
                 </Card>
+            ) : error ? (
+                <Card role="alert">
+                    <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                        <AlertCircle className="size-5 text-muted-foreground" aria-hidden="true" />
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium">{t("Could not load your footprint")}</p>
+                            <p className="mx-auto max-w-sm text-xs text-muted-foreground">
+                                {t("Your data is still on this device. Try again to reload it.")}
+                            </p>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={reload}>
+                            {t("Try again")}
+                        </Button>
+                    </CardContent>
+                </Card>
             ) : !report.hasData ? (
                 <Card>
                     <CardContent>
                         <EmptyState
                             icon={ShieldCheck}
                             title={t("Nothing to show yet")}
-                            description={t("This page fills in as you browse. It lists the personal data you enter, the sites that received it, and the companies whose trackers loaded alongside.")}
+                            description={t("This page fills in as you browse. It lists the personal data you enter, the sites where you typed it, and the companies whose trackers loaded alongside.")}
                         />
                     </CardContent>
                 </Card>
             ) : (
                 <>
-                    {digest.hasActivity && (
-                        <WeeklyDigestSection digest={digest} threshold={threshold} />
-                    )}
+                    <WeeklyDigestSection digest={digest} threshold={threshold} />
 
                     <div className="grid grid-cols-1 items-start gap-4 md:gap-6 @[860px]/footprint:grid-cols-[minmax(0,1fr)_20rem]">
-                        <section aria-label={t("Sites holding your data")} className="min-w-0 space-y-3">
+                        <section aria-label={t("Sites where you typed data")} className="min-w-0 space-y-3">
                             <div className="min-w-0 space-y-1.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h2 className="text-lg font-semibold leading-none tracking-tight">
-                                        {t("Sites holding your data")}
+                                        {t("Sites where you typed data")}
                                     </h2>
                                     <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                                        {plural(filteredSites.length, "{{count}} site", "{{count}} sites")}
+                                        {countLabel}
                                     </Badge>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
-                                    {t("Every site that received data you entered, with its current safety score. Open a site for details.")}
+                                    {t("Every site where you typed personal data, with its current safety score. Open a site for details.")}
+                                </p>
+                                <p id="allow-help" className="text-xs leading-relaxed text-muted-foreground">
+                                    {t("Allowing a site exempts it from the handover penalty. Nothing is deleted.")}
                                 </p>
                             </div>
 
@@ -664,8 +756,8 @@ export default function ExposurePage() {
                                     <CardContent>
                                         <EmptyState
                                             icon={Key}
-                                            title={t("Nothing handed over yet")}
-                                            description={t("No personal data recorded yet.")}
+                                            title={t("No form entries recorded")}
+                                            description={t("No fields where you typed personal data are recorded yet. Tracker companies still appear when they load on sites you visit.")}
                                         />
                                     </CardContent>
                                 </Card>
@@ -677,13 +769,24 @@ export default function ExposurePage() {
                                                 <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                                                 <Input
                                                     value={search}
-                                                    onChange={(event) => setSearch(event.target.value)}
+                                                    onChange={(event) => handleSearchChange(event.target.value)}
                                                     placeholder={t("Search domains...")}
                                                     aria-label={t("Search domains")}
-                                                    className="h-8 pl-8 text-sm"
+                                                    className="h-8 pl-8 pr-8 text-sm"
                                                 />
+                                                {search && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSearchChange("")}
+                                                        aria-label={t("Clear search field")}
+                                                        title={t("Clear search field")}
+                                                        className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    >
+                                                        <X className="size-3.5" aria-hidden="true" />
+                                                    </button>
+                                                )}
                                             </div>
-                                            <Select value={dataTypeFilter} onValueChange={setDataTypeFilter}>
+                                            <Select value={dataTypeFilter} onValueChange={handleDataTypeChange}>
                                                 <SelectTrigger className="h-8 w-full sm:w-40" aria-label={t("Filter by data type")}>
                                                     <SelectValue placeholder={t("All data types")} />
                                                 </SelectTrigger>
@@ -700,7 +803,11 @@ export default function ExposurePage() {
                                         <ToggleGroup
                                             type="single"
                                             value={reviewFilter}
-                                            onValueChange={(value) => value && setReviewFilter(value as "all" | "review" | "not-review")}
+                                            onValueChange={(value) => {
+                                                if (!value) return
+                                                setReviewFilter(value as "all" | "review" | "not-review")
+                                                setShowAllSites(false)
+                                            }}
                                             variant="outline"
                                             aria-label={t("Filter sites")}
                                             className="flex-wrap self-start"
@@ -724,6 +831,11 @@ export default function ExposurePage() {
                                                     icon={Search}
                                                     title={t("No matching sites")}
                                                     description={t("Try another search term or clear the filters.")}
+                                                    action={(
+                                                        <Button variant="outline" size="sm" onClick={clearFilters}>
+                                                            {t("Clear filters")}
+                                                        </Button>
+                                                    )}
                                                 />
                                             </CardContent>
                                         </Card>
@@ -735,9 +847,9 @@ export default function ExposurePage() {
                                                         <SiteRow
                                                             key={site.domain}
                                                             site={site}
-                                                            index={index}
+                                                            rank={rankByDomain.get(site.domain) ?? index + 1}
                                                             allowed={isAllowed(site.domain)}
-                                                            allowSaving={isSaving}
+                                                            allowSaving={isSaving(site.domain)}
                                                             allowReady={ready}
                                                             onToggleAllow={toggleAllow}
                                                             reasonLabel={reasonLabel}
@@ -766,14 +878,14 @@ export default function ExposurePage() {
                         </section>
 
                         <Card role="region" aria-label={t("Tracker companies on your sites")} className="min-w-0">
-                            <CardHeader className="space-y-1.5 p-4 pb-3">
+                            <CardHeader className="space-y-1.5 p-4 pb-3 sm:px-5">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <CardTitle className="text-base">{t("Tracker companies")}</CardTitle>
                                     <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
                                         {plural(report.totals.organizations, "{{count}} company", "{{count}} companies")}
                                     </Badge>
                                 </div>
-                                <CardDescription className="text-xs leading-relaxed">
+                                <CardDescription className="text-sm leading-relaxed">
                                     {t("Companies whose code loaded on the sites you visited, ranked by how many of your sites they covered.")}
                                 </CardDescription>
                             </CardHeader>

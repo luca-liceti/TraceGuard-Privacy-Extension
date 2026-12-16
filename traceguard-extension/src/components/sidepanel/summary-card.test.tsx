@@ -62,7 +62,15 @@ describe('SummaryCard', () => {
             request,
             model: 'qwen3.5:0.8b',
         });
-        expect(screen.getByText(i18n.t('Model: {{model}} · {{time}}', { model: 'qwen3.5:0.8b', time: new Date(doneEntry.generatedAt!).toLocaleTimeString() }))).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('Model: {{model}} · {{time}}', {
+            model: 'qwen3.5:0.8b',
+            time: new Date(doneEntry.generatedAt!).toLocaleString(i18n.language, {
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+            }),
+        }))).toBeInTheDocument();
     });
 
     it('shows a summary already stored by another surface', async () => {

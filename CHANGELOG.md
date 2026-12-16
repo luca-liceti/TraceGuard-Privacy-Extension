@@ -2,6 +2,28 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.0
+
+**What's new**
+
+- Overview, Your Footprint, and Rankings & Stats share one dashboard layout: the same page headers and spacing, charts in cards that own their range controls, metric rows built from the shared StatCard, tables flush inside cards, and one empty state with a clear next action.
+- Overview leads with the privacy score ring and score history, followed by three action tiles, the optional on-device summary, and a rebuilt Recent site activity card. The table groups visits by domain, keeps long domains readable, labels every toolbar control, puts one menu on each row with the domain in its name, shows dates in the selected language, and adapts its columns to the width.
+- Your Footprint is rebuilt around the sites where you typed personal data. The weekly digest is always shown when the page has data, with a Form entries recorded count, expandable lists for low-scoring sites and tracker companies, and company names that open their company page. The site ledger shows stable row numbers, wraps long domains, explains Allow beside the rows, saves one row at a time, reports a failed allow-list write, resets the review filter when the search or data type changes, links the filtered count, and offers Clear filters when nothing matches.
+- Rankings & Stats puts the lowest-scoring sites table directly after three metric tiles. The tiles link to the filtered ranking (Sites below your threshold opens `/rankings?below=1`), and the table adds a Below threshold toggle, search, Clear filters, global rank numbers that do not change when filtering, the safety badge plus the numeric score, one details button per row with a decorative chevron, and wrapped domains. The findings chart owns its range control, detector averages show how many Sites with data each score covers, and the site safety distribution card and Average site safety tile are removed.
+- Every dashboard page keeps its header visible while loading, shows an error card with Try again when storage cannot be read, and shows an empty state when there is no data instead of zero-filled metrics.
+- Side panel and popup long domains wrap instead of truncating. The mobile sidebar closes when Settings, Help, Privacy policy, Report an issue, or Lock is chosen.
+
+**What was fixed**
+
+- Site details opened from Your Footprint, a company page, or Rankings now show the cached inputs, reputation, policy, tracking, and cookie details. An unanalyzed site says No analysis is stored instead of showing 0 / Critical / Recent visit.
+- Reset Privacy Score now lists exactly what it deletes, and the confirmation matches the deletion.
+- Low-trust handover checks use the entry-time score or the current site score; watcher counts no longer stop at 25 companies; stopped-before-loading trackers are excluded from watcher lists and company profiles.
+- Mobile sidebar navigation and search, the dashboard search dialog, legacy settings links, and unknown routes behave correctly. The side panel opens the settings modal and reports sync failures.
+- Importing data opens a confirmation dialog with a staged file and an explicit Import button. Reset and clear actions describe their full scope.
+- The personal-data confirmation card uses a safe default focus, readable contrast, larger targets, reduced-motion support, and waits for the worker before showing Added.
+- User-facing copy no longer claims TraceGuard blocks or protects anything. The Help page searches Permission Transparency, the privacy policy date and sensitive-field wording are accurate, and the overclaim test now guards UI strings as well as store descriptions.
+- Status text uses the contrast-tested text tokens across toasts, popups, settings, search, and side panels. The score ring stays readable in both themes, chart tooltips show zero values, summary dates follow the selected language, and the popup summary shows its stored result without starting a new job.
+
 ## v2.6.0
 
 **What's new**

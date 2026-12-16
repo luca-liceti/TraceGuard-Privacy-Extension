@@ -2,6 +2,7 @@
 
 import { type LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router-dom"
 
 
 import {
@@ -13,6 +14,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 export function NavMain({
@@ -32,6 +34,11 @@ export function NavMain({
   }[]
 }) {
   const { t } = useTranslation()
+  const { isMobile, setOpenMobile } = useSidebar()
+  const closeMobile = () => {
+    if (isMobile) setOpenMobile(false)
+  }
+  const routeFor = (url: string) => url.replace(/^#/, "")
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{t("Platform")}</SidebarGroupLabel>
@@ -40,31 +47,45 @@ export function NavMain({
           if (item.items && item.items.length > 0) {
             return (
               <SidebarMenuItem key={item.title}>
-                <SidebarMenuButton tooltip={t(item.title)} onClick={item.onClick} asChild={!item.onClick} isActive={item.isActive}>
+                <SidebarMenuButton
+                  tooltip={t(item.title)}
+                  onClick={item.onClick ? () => { item.onClick?.(); closeMobile() } : undefined}
+                  asChild={!item.onClick}
+                  isActive={item.isActive}
+                >
                   {item.onClick ? (
                     <>
                       {item.icon && <item.icon />}
                       <span>{t(item.title)}</span>
                     </>
                   ) : (
-                    <a href={item.url}>
+                    <Link
+                      to={routeFor(item.url)}
+                      onClick={closeMobile}
+                      aria-current={item.isActive ? "page" : undefined}
+                    >
                       {item.icon && <item.icon />}
                       <span>{t(item.title)}</span>
-                    </a>
+                    </Link>
                   )}
                 </SidebarMenuButton>
                 <SidebarMenuSub>
                   {item.items?.map((subItem) => (
                     <SidebarMenuSubItem key={subItem.title}>
                       <SidebarMenuSubButton asChild>
-                        <a href={subItem.url} onClick={(e) => {
-                          if (subItem.onClick) {
+                        {subItem.onClick ? (
+                          <a href={subItem.url} onClick={(e) => {
                             e.preventDefault()
-                            subItem.onClick()
-                          }
-                        }}>
-                          <span>{t(subItem.title)}</span>
-                        </a>
+                            subItem.onClick?.()
+                            closeMobile()
+                          }}>
+                            <span>{t(subItem.title)}</span>
+                          </a>
+                        ) : (
+                          <Link to={routeFor(subItem.url)} onClick={closeMobile}>
+                            <span>{t(subItem.title)}</span>
+                          </Link>
+                        )}
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   ))}
@@ -75,17 +96,26 @@ export function NavMain({
 
           return (
             <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton tooltip={t(item.title)} onClick={item.onClick} asChild={!item.onClick} isActive={item.isActive}>
+              <SidebarMenuButton
+                tooltip={t(item.title)}
+                onClick={item.onClick ? () => { item.onClick?.(); closeMobile() } : undefined}
+                asChild={!item.onClick}
+                isActive={item.isActive}
+              >
                 {item.onClick ? (
                   <>
                     {item.icon && <item.icon />}
                     <span>{t(item.title)}</span>
                   </>
                 ) : (
-                  <a href={item.url}>
+                  <Link
+                    to={routeFor(item.url)}
+                    onClick={closeMobile}
+                    aria-current={item.isActive ? "page" : undefined}
+                  >
                     {item.icon && <item.icon />}
                     <span>{t(item.title)}</span>
-                  </a>
+                  </Link>
                 )}
               </SidebarMenuButton>
             </SidebarMenuItem>

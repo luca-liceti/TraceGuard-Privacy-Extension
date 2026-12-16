@@ -42,6 +42,18 @@ interface SiteDetailsContextValue {
 
 const SiteDetailsContext = React.createContext<SiteDetailsContextValue | null>(null)
 
+/** Turn a cache timestamp, which may be a number or an ISO string, into epoch ms. */
+function toTimestamp(value: number | string | undefined | null): number | null {
+    if (typeof value === "number") {
+        return Number.isFinite(value) && value > 0 ? value : null
+    }
+    if (typeof value === "string") {
+        const parsed = Date.parse(value)
+        return Number.isFinite(parsed) ? parsed : null
+    }
+    return null
+}
+
 export function SiteDetailsProvider({ children }: { children: React.ReactNode }) {
     const { siteCache } = useSiteCache()
     const [target, setTarget] = React.useState<{ domain: string } & SiteDetailsOptions | null>(null)
@@ -66,11 +78,14 @@ export function SiteDetailsProvider({ children }: { children: React.ReactNode })
     // cache score so a deep-linked sheet updates when the canonical score
     // changes, and always matches the popup and the side panel. Fall back to the
     // row for sites the cache no longer holds.
-    const timestamp = cached && typeof cached.lastAnalyzed === "number"
-        ? cached.lastAnalyzed
-        : visit?.timestamp ?? 0
-    const wss = cached?.wss ?? visit?.wss ?? 0
-    const safetyLevel = cached ? getSafetyLevel(cached.wss) : visit?.safetyLevel ?? getSafetyLevel(0)
+    const cachedWss = typeof cached?.wss === "number" ? cached.wss : null
+    const visitWss = typeof visit?.wss === "number" ? visit.wss : null
+    const wss = cachedWss ?? visitWss
+    const safetyLevel = cached && cachedWss !== null
+        ? getSafetyLevel(cachedWss)
+        : visit?.safetyLevel ?? (wss !== null ? getSafetyLevel(wss) : null)
+    const timestamp = toTimestamp(cached?.lastAnalyzed)
+        ?? toTimestamp(visit?.timestamp)
 
     return (
         <SiteDetailsContext.Provider value={value}>

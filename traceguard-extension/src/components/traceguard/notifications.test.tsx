@@ -63,6 +63,22 @@ describe('NotificationDropdown accessibility', () => {
         await waitFor(() => expect(mocks.removeNotification).toHaveBeenCalledWith('notification-1'));
     });
 
+    it('names the menu and uses the checked danger text token', async () => {
+        render(
+            <MemoryRouter>
+                <NotificationDropdown />
+            </MemoryRouter>,
+        );
+
+        const bell = screen.getByRole('button', { name: i18n.t('Notifications') });
+        expect(bell).toHaveClass('focus-visible:ring-2');
+        fireEvent.pointerDown(bell, { button: 0, ctrlKey: false, pointerType: 'mouse' });
+        fireEvent.pointerUp(bell, { button: 0, ctrlKey: false, pointerType: 'mouse' });
+
+        expect(await screen.findByRole('menu', { name: i18n.t('Notifications') })).toBeInTheDocument();
+        expect(screen.getByText(i18n.t('Clear all notifications'))).toHaveClass('text-destructive-text');
+    });
+
     it('asks before clearing every notification', async () => {
         render(
             <MemoryRouter>

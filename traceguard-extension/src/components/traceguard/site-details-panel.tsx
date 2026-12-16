@@ -35,7 +35,6 @@ import {
 } from "@/lib/types"
 import { sanitizeURL } from "@/lib/sanitize"
 import { isStoppedBeforeLoading, stoppedCount } from "@/lib/tracker-status"
-import { format } from "date-fns"
 import {
     CircleCheck, XCircle, AlertTriangle, ThumbsDown, Info, Globe, Server,
     ShieldUser, OctagonAlert, Network, Activity, Cookie, Key,
@@ -64,9 +63,9 @@ interface SiteDetailsPanelProps {
     siteData: SiteRiskData | null
     legacyDetails?: any
     domain: string
-    timestamp: number
-    wss: number
-    safetyLevel: string
+    timestamp: number | null
+    wss: number | null
+    safetyLevel: string | null
     open: boolean
     onOpenChange: (open: boolean) => void
     /**
@@ -74,6 +73,24 @@ interface SiteDetailsPanelProps {
      * e.g. "inputs" for a PII alert. Matches the section ids rendered below.
      */
     highlightSection?: string
+}
+
+function formatDateTime(value: number, language: string): string {
+    return new Date(value).toLocaleString(language || undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+    })
+}
+
+function formatDate(value: number, language: string): string {
+    return new Date(value).toLocaleDateString(language || undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    })
 }
 
 /**
@@ -95,7 +112,7 @@ function TechnicalDetails({ children, itemCount }: { children: React.ReactNode; 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
             <CollapsibleTrigger asChild>
-                <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1 select-none">
+                <button className="mt-1 flex select-none items-center gap-1.5 rounded-sm text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                     {open ? t("Hide") : t("Show")} {t("technical details")}{!open && itemCount !== undefined && (
                         <span className="ml-1 text-muted-foreground/60">({itemCount})</span>
@@ -138,12 +155,12 @@ const getFingerprintRiskLabels = (t: any): Record<string, string> => ({
 
 const getHeaderFriendlyNames = (t: any): Record<string, string> => ({
     "Content-Security-Policy": t("Content security policy — restricts what code can run on the page"),
-    "X-Frame-Options": t("Clickjacking protection — prevents this page from being embedded elsewhere"),
+    "X-Frame-Options": t("Clickjacking header — prevents this page from being embedded elsewhere"),
     "Strict-Transport-Security": t("HTTPS enforced — your connection must be encrypted"),
     "X-Content-Type-Options": t("MIME sniffing blocked — prevents browsers from misinterpreting files"),
     "Referrer-Policy": t("Referrer privacy — limits what URL info is shared with other sites"),
     "Permissions-Policy": t("Browser permissions locked — restricts access to camera, mic, location"),
-    "X-XSS-Protection": t("Cross-site scripting filter — legacy protection against script injection"),
+    "X-XSS-Protection": t("Cross-site scripting filter — legacy header against script injection"),
     "Cache-Control": t("Cache control — defines how responses are stored by browsers"),
     "Cross-Origin-Opener-Policy": t("Cross-origin isolation — prevents other sites from accessing this window"),
     "Cross-Origin-Embedder-Policy": t("Cross-origin embedding blocked — restricts cross-origin resource loads"),
@@ -219,12 +236,21 @@ export function SiteDetailsPanel({
         }
     }, [domain])
     const enriched = siteData?.enrichedDetails
-
-    const cookiesLegacy = legacyDetails?.cookies?.details ?? legacyDetails?.cookies
-    const trackingLegacy = legacyDetails?.tracking?.details ?? legacyDetails?.tracking
-    const inputsLegacy = legacyDetails?.inputs?.details ?? legacyDetails?.inputs
-    const reputationLegacy = legacyDetails?.reputation?.details ?? legacyDetails?.reputation
-    const policyStored = legacyDetails?.policy?.details ?? legacyDetails?.policy
+    const detection = siteData?.detectionDetails
+    const language = i18n.language
+    // The journal snapshot is the older record when there is one. Cached
+    // detection details fill the sections the snapshot does not carry, so a
+    // sheet opened with just a domain (Footprint, Rankings, Company) does not
+    // look empty for a site that was analyzed.
+    const cookiesLegacy = legacyDetails?.cookies?.details ?? legacyDetails?.cookies ?? detection?.cookies
+    const trackingLegacy = legacyDetails?.tracking?.details ?? legacyDetails?.tracking ?? detection?.tracking
+    const inputsLegacy = legacyDetails?.inputs?.details ?? legacyDetails?.inputs ?? detection?.input
+    const reputationLegacy = legacyDetails?.reputation?.details ?? legacyDetails?.reputation ?? detection?.reputation
+    const policyStored = legacyDetails?.policy?.details ?? legacyDetails?.policy ?? detection?.policy
+    // A journal row counts even when it has no detail object: its score and
+    // visit time are still a real record. Without either source there is
+    // nothing to show, and the panel must say so instead of faking a clean run.
+    const hasAnalysis = Boolean(siteData || legacyDetails || wss !== null)
     const policyRatedByTosdr = policyStored?.source === 'tosdr' && Boolean(policyStored?.grade)
     // A ToS;DR rating wins; otherwise show the report this device generated.
     const policyLegacy = policyStored && (policyRatedByTosdr || !localPolicyReport)
@@ -296,21 +322,41 @@ export function SiteDetailsPanel({
             <SheetContent className="w-full sm:max-w-[700px] flex flex-col gap-0 p-0">
                 {/* ─── Fixed Header ────────────────────────────────── */}
                 <SheetHeader className="px-6 py-4 border-b">
-                    <SheetTitle className="truncate">{domain}</SheetTitle>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <span className="flex items-center gap-1.5">
-                            <span className="text-sm text-muted-foreground">{t("Safety score")}</span>
-                            <span data-testid="site-details-score" className="text-lg font-bold leading-none text-foreground">{wss}</span>
-                            <Badge data-testid="site-details-level" variant="outline" className={`px-2.5 py-0.5 ${getSafetyBgColor(safetyLevel)} ${getSafetyTextColor(safetyLevel)}`}>
-                                {t(getSafetyLabel(safetyLevel))}
-                            </Badge>
-                        </span>
-                        <span className="text-sm text-muted-foreground">{t("Higher scores are safer")}</span>
-                        <span className="text-sm">{timestamp ? format(new Date(timestamp), "MMM d, yyyy · HH:mm") : t("Recent visit")}</span>
-                    </div>
+                    <SheetTitle className="break-all">{domain}</SheetTitle>
+                    {hasAnalysis ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                            {wss !== null && safetyLevel !== null && (
+                                <>
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="text-sm text-muted-foreground">{t("Safety score")}</span>
+                                        <span data-testid="site-details-score" className="text-lg font-bold leading-none text-foreground">{wss}</span>
+                                        <Badge data-testid="site-details-level" variant="outline" className={`px-2.5 py-0.5 ${getSafetyBgColor(safetyLevel)} ${getSafetyTextColor(safetyLevel)}`}>
+                                            {t(getSafetyLabel(safetyLevel))}
+                                        </Badge>
+                                    </span>
+                                    <span className="text-sm text-muted-foreground">{t("Higher scores are safer")}</span>
+                                </>
+                            )}
+                            {timestamp !== null && (
+                                <span className="text-sm">{formatDateTime(timestamp, language)}</span>
+                            )}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">{t("Not analyzed yet")}</p>
+                    )}
                 </SheetHeader>
 
-                {/* ─── Scrollable Content ───────────────────────────── */}
+                {!hasAnalysis ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+                        <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+                            <Info className="size-5 text-muted-foreground" aria-hidden="true" />
+                        </div>
+                        <h2 className="text-sm font-medium">{t("No analysis is stored for this site")}</h2>
+                        <p className="max-w-sm text-xs text-muted-foreground">
+                            {t("TraceGuard has no cached analysis or recorded visit for this domain. Visit the site again to create one.")}
+                        </p>
+                    </div>
+                ) : (
                 <ScrollArea className="flex-1">
                     <div className="px-6 py-4 flex flex-col gap-6">
 
@@ -319,7 +365,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-trackers" className={sectionClass('trackers')}>
                             <SectionTitle icon={Activity}>{t("Trackers")}</SectionTitle>
-                            <SectionDescription>{t("Companies that follow your activity across websites to build a profile about you.")}</SectionDescription>
+                            <SectionDescription>{t("Third-party resources that may collect information about your visit across sites.")}</SectionDescription>
 
                             {enriched?.trackers ? (() => {
                                 const { items, summary } = enriched.trackers
@@ -348,7 +394,7 @@ export function SiteDetailsPanel({
                                         <div className="flex flex-col gap-1.5">
                                             {activeItems.length === 0 && blockedItems.length === 0 && (
                                                 <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                                    {t("No trackers found — this is good!")}</InsightRow>
+                                                    {t("No trackers were detected on this page.")}</InsightRow>
                                             )}
                                             {Object.entries(grouped).map(([cat, trackers]) => {
                                                 const cfg = getTrackerCategoryDescriptions(t)[cat] ?? { label: cat, description: t("active on this page"), iconClass: "text-muted-foreground" }
@@ -398,7 +444,7 @@ export function SiteDetailsPanel({
                                                                             {(() => { const b = getCategoryBadge(t.category); return <Badge variant={b.variant} className={`text-xs capitalize ${b.extra}`}>{t.category}</Badge> })()}
                                                                         </TableCell>
                                                                         <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('warning')}`}>
-                                                                            {isBlocked ? i18n.t("Stopped by browser") : i18n.t("Tracking you")}
+                                                                            {isBlocked ? i18n.t("Stopped by browser") : i18n.t("Loaded")}
                                                                         </TableCell>
                                                                     </TableRow>
                                                                 )
@@ -420,12 +466,12 @@ export function SiteDetailsPanel({
                                             <strong>{trackingLegacy.count} {pluralize(trackingLegacy.count, "tracker detected", "trackers detected")}</strong> {t("on this page — they may be collecting data about your visit")}</InsightRow>
                                     ) : (
                                         <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                            {t("No trackers found — this is good!")}</InsightRow>
+                                            {t("No trackers were detected on this page.")}</InsightRow>
                                     )}
                                 </div>
                             ) : (
-                                <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No trackers found — this is good!")}</InsightRow>
+                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                    {t("Tracker results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -572,8 +618,8 @@ export function SiteDetailsPanel({
                                     </div>
                                 )
                             })() : (
-                                <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No cookies detected on this page.")}</InsightRow>
+                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                    {t("Cookie results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -584,7 +630,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-network" className={sectionClass('network')}>
                             <SectionTitle icon={Network}>{t("Third-Party Connections")}</SectionTitle>
-                            <SectionDescription>{t("Other companies and servers this page shared data with during your visit.")}</SectionDescription>
+                            <SectionDescription>{t("Servers this page contacted during your visit.")}</SectionDescription>
 
                             {hasNetwork ? (() => {
                                 const { summary } = enriched!.networkRequests
@@ -601,7 +647,7 @@ export function SiteDetailsPanel({
                                         <div className="flex flex-col gap-1.5">
                                             {summary.trackerRequests > 0 && (
                                                 <InsightRow icon={AlertTriangle} iconClass={getIndicatorTextColor('error')}>
-                                                    <strong>{summary.trackerRequests} × {pluralize(summary.trackerRequests, "tracker server", "tracker servers")}</strong> — {t("received data about your visit")}</InsightRow>
+                                                    <strong>{summary.trackerRequests} × {pluralize(summary.trackerRequests, "tracker server", "tracker servers")}</strong> — {t("received a request from this page")}</InsightRow>
                                             )}
                                             {(summary.thirdParty - summary.trackerRequests) > 0 && (
                                                 <InsightRow icon={Info} iconClass={getIndicatorTextColor('warning')}>
@@ -674,9 +720,12 @@ export function SiteDetailsPanel({
                                         )}
                                     </div>
                                 )
-                            })() : (
+                            })() : enriched?.networkRequests ? (
                                 <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
                                     {t("No network activity recorded.")}</InsightRow>
+                            ) : (
+                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                    {t("Network results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -730,8 +779,8 @@ export function SiteDetailsPanel({
                                     </div>
                                 )
                             })() : (
-                                <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No personal data fields detected on this page.")}</InsightRow>
+                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                    {t("Form-field results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -742,7 +791,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-fingerprinting" className={sectionClass('fingerprinting')}>
                             <SectionTitle icon={Fingerprint}>{t("Fingerprinting")}</SectionTitle>
-                            <SectionDescription>{t("Techniques used to identify your device without cookies — harder to block and often invisible.")}</SectionDescription>
+                            <SectionDescription>{t("Techniques that try to identify your device without cookies.")}</SectionDescription>
 
                             {hasFingerprinting ? (() => {
                                 const { items, summary } = enriched!.fingerprinting
@@ -816,9 +865,12 @@ export function SiteDetailsPanel({
                                         </TechnicalDetails>
                                     </div>
                                 )
-                            })() : (
+                            })() : enriched?.fingerprinting ? (
                                 <InsightRow icon={ShieldUser} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No fingerprinting scripts were detected on this page.")}</InsightRow>
+                                    {t("No fingerprinting attempts were recorded on this page.")}</InsightRow>
+                            ) : (
+                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                    {t("Fingerprinting results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -829,25 +881,30 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-reputation" className={sectionClass('reputation')}>
                             <SectionTitle icon={OctagonAlert}>{t("Reputation")}</SectionTitle>
-                            <SectionDescription>{t("Whether this site has been flagged as unsafe, malicious, or deceptive by security databases.")}</SectionDescription>
+                            <SectionDescription>{t("Whether this site appears in the recorded unsafe-domain lists.")}</SectionDescription>
 
                             {reputationLegacy ? (() => {
-                                const isClean = reputationLegacy.status === 'Clean'
+                                const status = reputationLegacy.status || 'Unknown'
+                                const isClean = status === 'Clean'
+                                const isUnknown = !isClean && status !== 'Blacklisted' && status !== 'Suspicious'
                                 const checks: string[] = reputationLegacy.checks ?? []
                                 return (
                                     <div className="space-y-2">
                                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                                            <SummaryStat label={t("Status")} value={reputationLegacy.status || t("Unknown")} highlight={!isClean} />
+                                            <SummaryStat label={t("Status")} value={t(status)} highlight={!isClean && !isUnknown} />
                                             <SummaryStat label={t("Checks")} value={checks.length} />
                                         </div>
 
                                         <div className="flex flex-col gap-1.5">
                                             {isClean ? (
                                                 <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                                    {t("This site has a")}{" "}<strong>{t("clean reputation")}</strong> {t("— no safety warnings found in any database")}</InsightRow>
+                                                    {t("This site has a")}{" "}<strong>{t("clean reputation")}</strong> {t("in the recorded checks.")}</InsightRow>
+                                            ) : isUnknown ? (
+                                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                                    {t("Reputation was not determined for this site.")}</InsightRow>
                                             ) : (
                                                 <InsightRow icon={AlertTriangle} iconClass={getIndicatorTextColor('error')}>
-                                                    {t("This site has been flagged as")}{" "}<strong>{t("suspicious or unsafe")}</strong> {t("in one or more security databases")}</InsightRow>
+                                                    {t("This site has been flagged as")}{" "}<strong>{t("suspicious or unsafe")}</strong> {t("in one or more recorded security lists.")}</InsightRow>
                                             )}
                                         </div>
 
@@ -886,8 +943,8 @@ export function SiteDetailsPanel({
                                     </div>
                                 )
                             })() : (
-                                <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No safety warnings found for this site.")}</InsightRow>
+                                <InsightRow icon={Info} iconClass="text-muted-foreground">
+                                    {t("Reputation results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -901,7 +958,9 @@ export function SiteDetailsPanel({
                             <SectionDescription>
                                 {policyLegacy?.source === 'local-model'
                                     ? t("How this site says it handles your data, read on this device.")
-                                    : t("How this site says it handles your data, graded by community reviewers.")}
+                                    : policyLegacy?.source === 'tosdr'
+                                        ? t("How this site says it handles your data, graded by community reviewers.")
+                                        : t("Privacy policy signals recorded for this site.")}
                             </SectionDescription>
                             {policyLegacy ? (
                                 <div className="space-y-3">
@@ -956,7 +1015,7 @@ export function SiteDetailsPanel({
 
                                     {Number.isFinite(policyLegacy.capturedAt) && (
                                         <p className="text-xs text-muted-foreground">
-                                            {t("Ratings data from {{date}}", { date: format(new Date(policyLegacy.capturedAt), "MMM d, yyyy") })}
+                                            {t("Ratings data from {{date}}", { date: formatDate(policyLegacy.capturedAt, language) })}
                                         </p>
                                     )}
                                     {policyLegacy.source === 'local-model' && localPolicyReport && (
@@ -1026,7 +1085,7 @@ export function SiteDetailsPanel({
                                 </div>
                             ) : (
                                 <InsightRow icon={Info} iconClass="text-muted-foreground">
-                                    {t("No privacy policy found. This counts against the site's score.")}</InsightRow>
+                                    {t("Privacy-policy results were not stored for this analysis.")}</InsightRow>
                             )}
                         </div>
 
@@ -1037,7 +1096,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-headers" className={sectionClass('headers')}>
                             <SectionTitle icon={Server}>{t("Connection Security")}</SectionTitle>
-                            <SectionDescription>{t("Protections the site uses to keep your connection safe from eavesdropping and tampering.")}</SectionDescription>
+                            <SectionDescription>{t("Security headers the site sends to reduce eavesdropping and tampering.")}</SectionDescription>
 
                             {hasHeaders ? (() => {
                                 const { items, summary } = enriched!.headers
@@ -1113,8 +1172,12 @@ export function SiteDetailsPanel({
                                                                         <TableCell>
                                                                             <Tooltip>
                                                                                 <TooltipTrigger asChild>
-                                                                                    <button className="text-muted-foreground hover:text-foreground transition-colors">
-                                                                                        <Info className="h-3.5 w-3.5" />
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        aria-label={`${t("More information")}: ${h.header}`}
+                                                                                        className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                                    >
+                                                                                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
                                                                                     </button>
                                                                                 </TooltipTrigger>
                                                                                 <TooltipContent side="left" className="max-w-[260px]">
@@ -1147,6 +1210,7 @@ export function SiteDetailsPanel({
                         <div className="h-4" />
                     </div>
                 </ScrollArea>
+                )}
             </SheetContent>
         </Sheet>
     )

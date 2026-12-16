@@ -71,18 +71,18 @@ function formatTimeAgo(timestamp: number): string {
     if (minutes < 60) return i18n.t('{{m}}m ago', { m: minutes })
     if (hours < 24) return i18n.t('{{h}}h ago', { h: hours })
     if (days < 7) return i18n.t('{{d}}d ago', { d: days })
-    return new Date(timestamp).toLocaleDateString()
+    return new Date(timestamp).toLocaleDateString(i18n.language || undefined)
 }
 
 function getSeverityIcon(severity: NotificationEvent['severity']) {
     switch (severity) {
         case 'critical':
-            return <AlertTriangle className="h-4 w-4 text-destructive-text" />
+            return <AlertTriangle className="h-4 w-4 text-destructive-text" aria-hidden="true" />
         case 'warning':
-            return <AlertCircle className="h-4 w-4 text-warning-text" />
+            return <AlertCircle className="h-4 w-4 text-warning-text" aria-hidden="true" />
         case 'info':
         default:
-            return <Info className="h-4 w-4 text-primary" />
+            return <Info className="h-4 w-4 text-primary" aria-hidden="true" />
     }
 }
 
@@ -145,7 +145,7 @@ export function NotificationDropdown() {
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="relative p-2"
+                    className="relative size-8 p-2 focus-visible:ring-2"
                     aria-label={t("Notifications")}
                     title={t("Notifications")}
                 >
@@ -159,7 +159,7 @@ export function NotificationDropdown() {
                     )}
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
+            <DropdownMenuContent align="end" className="w-80" aria-label={t("Notifications")}>
                 <div className="flex items-center justify-between pr-2">
                     <DropdownMenuLabel className="py-2">{t("Notifications")}</DropdownMenuLabel>
                     {unreadCount > 0 && (
@@ -170,7 +170,7 @@ export function NotificationDropdown() {
                                 markAllAsRead()
                             }}
                         >
-                            <Check className="h-3 w-3 mr-1" />
+                            <Check className="h-3 w-3 mr-1" aria-hidden="true" />
                             {t("Mark all read")}</DropdownMenuItem>
                     )}
                 </div>
@@ -208,10 +208,13 @@ export function NotificationDropdown() {
                                             {localizeNotification(notification, t).title}
                                         </p>
                                         {!notification.read && (
-                                            <span className={cn(
-                                                "h-2 w-2 rounded-full flex-shrink-0",
-                                                getSeverityDot(notification.severity)
-                                            )} />
+                                            <span
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    "h-2 w-2 rounded-full flex-shrink-0",
+                                                    getSeverityDot(notification.severity)
+                                                )}
+                                            />
                                         )}
                                     </div>
                                     <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
@@ -225,14 +228,14 @@ export function NotificationDropdown() {
                                     aria-hidden="true"
                                     className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 flex-shrink-0"
                                 >
-                                    <X className="h-3.5 w-3.5" />
+                                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                                 </span>
                             </DropdownMenuItem>
                         ))}
                     </ScrollArea>
                 ) : (
                     <div className="py-8 text-center text-muted-foreground">
-                        <Bell className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                        <Bell className="h-8 w-8 mx-auto mb-2 opacity-50" aria-hidden="true" />
                         <p className="text-sm">{t("No notifications yet")}</p>
                         <p className="text-xs mt-1">
                             {t("You'll see alerts for risky sites and PII detection here")}</p>

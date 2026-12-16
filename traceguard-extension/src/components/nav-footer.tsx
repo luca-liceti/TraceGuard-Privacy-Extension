@@ -44,11 +44,14 @@ import { useSettingsModal } from "@/components/traceguard/settings-context"
 import { useAuth } from "@/components/traceguard/auth-provider"
 
 export function NavFooter({ user }: { user: { name: string, email: string } }) {
-  const { isMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar()
   const { t, i18n } = useTranslation()
   const { setSettingsOpen } = useSettingsModal()
   const { lock } = useAuth()
   const navigate = useNavigate()
+  const closeMobileNav = () => {
+    if (isMobile) setOpenMobile(false)
+  }
 
   const languages = [
     { code: "en", name: "English (United States)" },
@@ -86,7 +89,7 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
             sideOffset={4}
           >
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+              <DropdownMenuItem onClick={() => { closeMobileNav(); setSettingsOpen(true) }}>
                 <Settings className="mr-2 size-4" />
                 {t("Settings")}
               </DropdownMenuItem>
@@ -124,22 +127,22 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
                   </DropdownMenuSubContent>
                 </DropdownMenuPortal>
               </DropdownMenuSub>
-              <DropdownMenuItem onClick={() => navigate('/help')}>
+              <DropdownMenuItem onClick={() => { closeMobileNav(); navigate('/help') }}>
                 <HelpCircle className="mr-2 size-4" />
                 {t("Help & Documentation")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/privacy-policy')}>
+              <DropdownMenuItem onClick={() => { closeMobileNav(); navigate('/privacy-policy') }}>
                 <Shield className="mr-2 size-4" />
                 {t("Privacy policy")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openIssues()}>
+              <DropdownMenuItem onClick={() => { closeMobileNav(); openIssues() }}>
                 <Bug className="mr-2 size-4" />
                 <span>{t("Report an Issue")}</span>
                 <ExternalLink aria-hidden="true" className="ml-auto size-3.5 text-muted-foreground" />
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => lock()}>
+            <DropdownMenuItem onClick={() => { closeMobileNav(); lock() }}>
               <Lock className="mr-2 size-4" />
               {t("Lock Extension")}
             </DropdownMenuItem>

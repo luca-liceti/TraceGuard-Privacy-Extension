@@ -19,6 +19,7 @@
 
 import type { ExposureReport } from './exposure';
 import { canonicalOrganization } from './exposure';
+import { isStoppedBeforeLoading } from './tracker-status';
 import type { SiteRiskData } from './types';
 
 export interface CompanySiteProfile {
@@ -59,12 +60,6 @@ function lastActivityOf(site: SiteRiskData): number | null {
         return Number.isNaN(parsed) ? null : parsed;
     }
     return null;
-}
-
-function addAll(target: Set<string>, values: Iterable<string | null | undefined>): void {
-    for (const value of values) {
-        if (value) target.add(value);
-    }
 }
 
 /**
@@ -109,13 +104,15 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
     const cookieNames = new Set<string>();
     const fingerprintingTechniques = new Set<string>();
     const sites: CompanySiteProfile[] = [];
-    let trackerCount = 0;
-    let cookieCount = 0;
-    let fingerprintingCount = 0;
 
     for (const [domain, site] of Object.entries(input.siteCache)) {
         const trackers = site.enrichedDetails?.trackers?.items ?? [];
-        const companyTrackers = trackers.filter(item => canonicalOrganization(item.organization) === organization);
+        // A resource the browser stopped before loading was not loaded by the
+        // site. Keep it out of the company's loaded-resource profile.
+        const companyTrackers = trackers.filter(item =>
+            canonicalOrganization(item.organization) === organization
+            && !isStoppedBeforeLoading(item.status)
+        );
         if (companyTrackers.length === 0) continue;
 
         const siteCategories = new Set<string>();
@@ -125,13 +122,19 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
         }
 
         const cookies = (site.enrichedDetails?.cookies?.items ?? [])
-            .filter(item => canonicalOrganization(item.organization) === organization);
+            .filter(item =>
+                canonicalOrganization(item.organization) === organization
+                && !isStoppedBeforeLoading(item.status)
+            );
         for (const cookie of cookies) {
             if (cookie.name) cookieNames.add(cookie.name);
         }
 
         const fingerprints = (site.enrichedDetails?.fingerprinting?.items ?? [])
-            .filter(item => canonicalOrganization(item.organization) === organization);
+            .filter(item =>
+                canonicalOrganization(item.organization) === organization
+                && !isStoppedBeforeLoading((item as { status?: unknown }).status)
+            );
         for (const fingerprint of fingerprints) {
             if (fingerprint.technique) fingerprintingTechniques.add(fingerprint.technique);
         }
@@ -141,10 +144,6 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
         ].sort();
         for (const category of siteCategories) categories.add(category);
         for (const dataType of siteDataTypes) dataTypes.add(dataType);
-
-        trackerCount += companyTrackers.length;
-        cookieCount += cookies.length;
-        fingerprintingCount += fingerprints.length;
 
         sites.push({
             domain,
@@ -167,9 +166,11 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
     return {
         organization,
         siteCount: sites.length,
-        trackerCount,
-        cookieCount,
-        fingerprintingCount,
+        // Match the deduplicated lists on the page, so a tile never shows a
+        // larger number than the names beneath it.
+        trackerCount: trackerDomains.size,
+        cookieCount: cookieNames.size,
+        fingerprintingCount: fingerprintingTechniques.size,
         categories: [...categories].sort(),
         dataTypes: [...dataTypes].sort(),
         trackerDomains: [...trackerDomains].sort(),

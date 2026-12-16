@@ -192,7 +192,8 @@ describe('weekly digest', () => {
         const section = await screen.findByRole('region', { name: 'Weekly digest' })
         expect(within(section).getByText('Last 7 days')).toBeInTheDocument()
 
-        // Personal info: the count line, then field types, never values.
+        // Form entries: the count line, then field types, never values.
+        expect(within(section).getByText('Form entries recorded')).toBeInTheDocument()
         expect(within(section).getByText('entries')).toBeInTheDocument()
         expect(within(section).getByText('sites')).toBeInTheDocument()
         expect(within(section).getByText('password')).toBeInTheDocument()
@@ -206,9 +207,9 @@ describe('weekly digest', () => {
         const badge = within(section).getByText('Fair')
         expect(badge).toHaveAttribute('title', 'Safety score: 45/100')
 
-        // Tracker companies come from the analyzed sites.
-        expect(within(section).getByText('Acme Trackers')).toBeInTheDocument()
-        expect(within(section).getByText('Beta Metrics')).toBeInTheDocument()
+        // Tracker companies come from the analyzed sites and open their company page.
+        expect(within(section).getByRole('link', { name: 'Acme Trackers' })).toHaveAttribute('href', '/company/Acme%20Trackers')
+        expect(within(section).getByRole('link', { name: 'Beta Metrics' })).toHaveAttribute('href', '/company/Beta%20Metrics')
     })
 
     it('caps the digest lists and counts the rest', async () => {
@@ -221,10 +222,18 @@ describe('weekly digest', () => {
 
         const section = await screen.findByRole('region', { name: 'Weekly digest' })
         // Five low-scoring sites and five tracker companies: the strip shows
-        // three sites and four companies, then counts the rest.
-        expect(within(section).getByText('and 2 more')).toBeInTheDocument()
-        expect(within(section).getByText('and 1 more')).toBeInTheDocument()
+        // three sites and four companies, then opens the rest on demand.
+        expect(within(section).queryByText('and 2 more')).not.toBeInTheDocument()
         expect(within(section).queryByText('low4.example')).not.toBeInTheDocument()
+        expect(within(section).getByRole('link', { name: 'Org 4' })).toHaveAttribute('href', '/company/Org%204')
+        expect(within(section).queryByRole('link', { name: 'Org 5' })).not.toBeInTheDocument()
+
+        fireEvent.click(within(section).getByRole('button', { name: 'Show 2 more' }))
+        expect(within(section).getByText('low4.example')).toBeInTheDocument()
+        expect(within(section).getByText('low5.example')).toBeInTheDocument()
+
+        fireEvent.click(within(section).getByRole('button', { name: 'Show 1 more' }))
+        expect(within(section).getByRole('link', { name: 'Org 5' })).toHaveAttribute('href', '/company/Org%205')
     })
 
     it('says when no personal information was entered this week', async () => {

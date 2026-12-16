@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SAFETY_CONFIGS, STATUS_CONFIGS } from '../lib/risk-utils';
+import { getIndicatorTextColor, getRiskLevelBadge } from '../lib/theme-utils';
 
 const css = readFileSync(join(process.cwd(), 'src/styles/globals.css'), 'utf8');
 
@@ -79,5 +81,30 @@ describe('semantic text tokens', () => {
     it('the light focus ring reaches 3:1 against the background', () => {
         const light = block(':root');
         expect(contrast(light.ring, light.background)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('score and risk helpers use the checked semantic text tokens', () => {
+        expect(SAFETY_CONFIGS.excellent.color).toBe('text-success-text');
+        expect(SAFETY_CONFIGS.good.color).toBe('text-success-text');
+        expect(SAFETY_CONFIGS.fair.color).toBe('text-warning-text');
+        expect(SAFETY_CONFIGS.poor.color).toBe('text-alert-text');
+        expect(SAFETY_CONFIGS.critical.color).toBe('text-destructive-text');
+        for (const status of Object.values(STATUS_CONFIGS)) {
+            expect(status.color).toMatch(/^text-(success|warning|alert|destructive)-text$/);
+        }
+        expect(getIndicatorTextColor('success')).toBe('text-success-text');
+        expect(getIndicatorTextColor('warning')).toBe('text-warning-text');
+        expect(getIndicatorTextColor('error')).toBe('text-destructive-text');
+        expect(getRiskLevelBadge('high').extra).toContain('text-destructive-text');
+        expect(getRiskLevelBadge('medium').extra).toContain('text-warning-text');
+        expect(getRiskLevelBadge('low').extra).toContain('text-success-text');
+    });
+
+    it('the semantic helper files contain no raw status text classes', () => {
+        const rawStatusText = /text-(?:success|warning|alert|destructive)(?![\w-])/g;
+        for (const file of ['src/lib/risk-utils.ts', 'src/lib/theme-utils.ts']) {
+            const source = readFileSync(join(process.cwd(), file), 'utf8');
+            expect(source.match(rawStatusText), file).toBeNull();
+        }
     });
 });

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { TrendingUp, TrendingDown, Activity } from "lucide-react"
+import { Activity, Minus, TrendingDown, TrendingUp } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import {
   Label,
@@ -19,8 +19,9 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ChartConfig, ChartContainer } from "@/components/ui/chart"
-import { useActivityLogs, useAppState, useScoreHistory } from "@/lib/useStorage"
-import { getScoreColor } from "@/lib/risk-utils"
+import { EmptyState } from "@/components/traceguard/empty-state"
+import { getStatusConfig } from "@/lib/risk-utils"
+import type { AppState, PIIDetectionEvent, ScoreHistoryEntry } from "@/lib/types"
 
 const chartConfig = {
   visitors: {
@@ -32,88 +33,84 @@ const chartConfig = {
   },
 } satisfies ChartConfig
 
-export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) {
+/**
+ * The Privacy Score ring and its 30-day movement.
+ *
+ * The card owns its fixed 30-day window; the separate history chart owns its
+ * range control, so changing that control never moves this number. The ring
+ * uses the dashboard's primary grayscale so the number stays readable in both
+ * themes, and the band word travels in the accessible label.
+ */
+export function RadialChartScore({
+  state,
+  history,
+  piiEvents,
+}: {
+  state: AppState | null
+  history: ScoreHistoryEntry[]
+  piiEvents: PIIDetectionEvent[]
+}) {
   const { t } = useTranslation()
-  const state = useAppState()
-  const history = useScoreHistory()
-  const piiEvents = useActivityLogs()
-  const targetScore = !state ? 0 : (state.ups ?? 100)
-  
-  const [currentScore, setCurrentScore] = React.useState(0)
-  
+  const [now] = React.useState(() => Date.now())
+  const [reduceMotion, setReduceMotion] = React.useState(false)
+  const targetScore = Math.max(0, Math.min(100, state?.ups ?? 100))
+  const status = getStatusConfig(targetScore)
+
   React.useEffect(() => {
-    const timer = setTimeout(() => setCurrentScore(targetScore), 100)
-    return () => clearTimeout(timer)
-  }, [targetScore])
-  
-  const chartData = [
-    { name: "score", visitors: currentScore, fill: "var(--color-score)" },
-  ]
-  
-  let days = 30;
-  if (timeRange === "1d") days = 1;
-  else if (timeRange === "7d") days = 7;
-  
-  const targetDate = new Date();
-  targetDate.setHours(0, 0, 0, 0);
-  if (days > 1) {
-    targetDate.setDate(targetDate.getDate() - days);
-  }
+    if (typeof window.matchMedia !== "function") return
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const update = () => setReduceMotion(query.matches)
+    update()
+    query.addEventListener?.("change", update)
+    return () => query.removeEventListener?.("change", update)
+  }, [])
 
-  // Anchor the change at the score the user had when the window STARTED (the
-  // last recorded point before it), matching the area chart's series. Using
-  // the first entry INSIDE the window would misattribute mid-window movement
-  // to the window's start (e.g. a drop at 2pm would look like "no change").
-  const beforeWindow = (history || []).filter(h => h.timestamp < targetDate.getTime())
+  const startOfWindow = new Date(now)
+  startOfWindow.setHours(0, 0, 0, 0)
+  startOfWindow.setDate(startOfWindow.getDate() - 29)
+  const windowStart = startOfWindow.getTime()
+
+  // Anchor the change at the score the user had when the 30-day window began
+  // (the last recorded point before it), matching the history chart's series.
+  const beforeWindow = history.filter(entry => entry.timestamp < windowStart)
   const anchorScore = beforeWindow.length > 0 ? beforeWindow[beforeWindow.length - 1].ups : 100
-  
-  const scoreChange = currentScore - anchorScore
-  const isUp = scoreChange >= 0
-  
-  const timeText = timeRange === "1d" ? t("today") : timeRange === "7d" ? t("this week") : t("this month")
+  const scoreChange = targetScore - anchorScore
+  const isUp = scoreChange > 0
+  const isStable = scoreChange === 0
+  const timeText = t("this month")
 
-  // The score is not a mystery number: it moves when personal data is entered on
-  // a risky site, and with the safety of the sites you visit. Naming the most
-  // recent handover that cost points is the attribution the reader needs, and it
-  // is recorded, so it does not have to be inferred.
-  const lastDrop = (piiEvents || [])
-    .filter(event => event.scoreImpact < 0 && event.timestamp >= targetDate.getTime())
+  const chartData = [
+    { name: "score", visitors: targetScore, fill: "var(--color-score)" },
+  ]
+
+  const lastDrop = piiEvents
+    .filter(event => event.scoreImpact < 0 && event.timestamp >= windowStart && event.timestamp <= now)
     .sort((a, b) => b.timestamp - a.timestamp)[0]
 
   return (
-    <Card className="flex flex-col h-full">
-      <CardHeader className="items-center pb-0">
+    <Card className="flex h-full flex-col">
+      <CardHeader>
         <CardTitle>{t("Privacy Score")}</CardTitle>
-        <CardDescription>{t("From the data you entered and how risky each site was")}</CardDescription>
+        <CardDescription>{t("From the data you entered and how risky each site was.")}</CardDescription>
       </CardHeader>
-      <CardContent className="flex-1 pb-0 flex items-center justify-center">
-        {history && history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full w-full gap-3 text-center pb-6">
-            <div className="p-3 rounded-full bg-muted/50">
-              <Activity className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">{t("No data yet")}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{t("Your privacy score will appear here.")}</p>
-            </div>
-          </div>
+      <CardContent className="flex flex-1 items-center justify-center pb-0">
+        {history.length === 0 ? (
+          <EmptyState
+            icon={Activity}
+            title={t("No data yet")}
+            description={t("Your privacy score will appear here.")}
+            className="pb-6 pt-2"
+          />
         ) : (
           <ChartContainer
             config={chartConfig}
             role="img"
-            aria-label={`${t("Privacy Score")}: ${Math.ceil(currentScore)}/100`}
+            aria-label={`${t("Privacy Score")}: ${Math.ceil(targetScore)}/100, ${t(status.label)}`}
             className="mx-auto aspect-square w-full max-w-[250px]"
           >
-            {/*
-             * Ring geometry follows the shadcn radial-text block, whose grid ring
-             * is polarRadius [90, 80]. The radii below are not the block's 80 / 90
-             * because the two recharts majors place the bar band differently:
-             * recharts 2 (what this project uses) centres the band on innerRadius
-             * and draws it at 0.4 of the inner-to-outer range, while recharts 3
-             * (what shadcn ships) centres it between the two radii at 0.8 of the
-             * range. Both produce the same 8px bar from radius 81 to 89. Moving
-             * this project to recharts 3 means putting 80 / 90 back.
-             */}
+            {/* Ring geometry follows the shadcn radial-text block. Recharts 2
+                centres the band on innerRadius, so these radii give the same
+                8px ring as the 80/90 pair in the Recharts 3 block. */}
             <RadialBarChart
               data={chartData}
               startAngle={90}
@@ -129,11 +126,11 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
                 className="first:fill-muted last:fill-background"
                 polarRadius={[90, 80]}
               />
-              <RadialBar 
-                dataKey="visitors" 
-                background 
-                cornerRadius={10} 
-                isAnimationActive={true}
+              <RadialBar
+                dataKey="visitors"
+                background
+                cornerRadius={10}
+                isAnimationActive={!reduceMotion}
                 animationDuration={1500}
                 animationEasing="ease-out"
               />
@@ -151,7 +148,7 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
                           <tspan
                             x={viewBox.cx}
                             y={viewBox.cy}
-                            className={`fill-current ${getScoreColor(currentScore)} text-4xl font-bold`}
+                            className="fill-foreground text-4xl font-bold"
                           >
                             {Math.ceil(chartData[0].visitors)}
                           </tspan>
@@ -172,15 +169,19 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
           </ChartContainer>
         )}
       </CardContent>
-      {(history && history.length > 0) && (
+      {history.length > 0 && (
         <CardFooter className="flex-col gap-2 text-sm">
-          <div className="flex items-center justify-center gap-2 font-medium leading-none text-center">
-            {scoreChange === 0 
-              ? `${t("Score is stable")} ${timeText}` 
-              : `${t("Trending")} ${isUp ? t('up') : t('down')} ${t("by")} ${Math.ceil(Math.abs(scoreChange))} ${t("pts")} ${timeText}`} 
-              {isUp ? <TrendingUp className="h-4 w-4 shrink-0" /> : <TrendingDown className="h-4 w-4 shrink-0" />}
+          <div className="flex items-center justify-center gap-2 text-center font-medium leading-none">
+            {isStable
+              ? `${t("Score is stable")} ${timeText}`
+              : `${t("Trending")} ${isUp ? t("up") : t("down")} ${t("by")} ${Math.ceil(Math.abs(scoreChange))} ${t("pts")} ${timeText}`}
+            {isStable
+              ? <Minus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              : isUp
+                ? <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                : <TrendingDown className="h-4 w-4 shrink-0" aria-hidden="true" />}
           </div>
-          <div className="leading-none text-muted-foreground text-center">
+          <div className="text-center leading-snug text-muted-foreground">
             {lastDrop
               ? t("Last drop: {{points}} pts from {{fieldType}} on {{site}}", {
                   points: Math.abs(lastDrop.scoreImpact),

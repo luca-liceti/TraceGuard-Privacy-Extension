@@ -36,7 +36,7 @@ export function PopupSummary({ request }: { request: SummaryRequest | null }) {
                         {t("The summary did not finish. Open the side panel to try again.")}
                     </p>
                 ) : entry.status === "error" ? (
-                    <p role="alert" className="mt-2 text-sm text-destructive">
+                    <p role="alert" className="mt-2 text-sm text-destructive-text">
                         {entry.error || t("The local summary could not be created.")}
                     </p>
                 ) : (

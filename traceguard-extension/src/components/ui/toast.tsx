@@ -139,7 +139,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null
 
   if (type === "success") {
-    icon = <CircleCheck className="size-4 text-success" aria-hidden="true" />
+    icon = <CircleCheck className="size-4 text-success-text" aria-hidden="true" />
   }
 
   if (type === "info") {
@@ -147,11 +147,11 @@ function ToastIcon({ type }: { type: string | undefined }) {
   }
 
   if (type === "warning") {
-    icon = <TriangleAlert className="size-4 text-warning" aria-hidden="true" />
+    icon = <TriangleAlert className="size-4 text-warning-text" aria-hidden="true" />
   }
 
   if (type === "error") {
-    icon = <OctagonX className="size-4 text-destructive" aria-hidden="true" />  }
+    icon = <OctagonX className="size-4 text-destructive-text" aria-hidden="true" />  }
 
   if (type === "loading") {
     icon = <Loader2 className="size-4 animate-spin" aria-hidden="true" />  }

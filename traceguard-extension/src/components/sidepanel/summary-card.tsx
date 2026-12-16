@@ -16,7 +16,7 @@ interface SummaryJobResponse {
 }
 
 export function SummaryCard({ request }: { request: SummaryRequest | null }) {
-    const { t } = useTranslation()
+    const { t, i18n } = useTranslation()
     const settings = useSettings()
     const stored = useStoredSummary(settings?.enableLocalSummaries ? request : null)
     const [result, setResult] = useState<StoredSummary | null>(null)
@@ -65,26 +65,31 @@ export function SummaryCard({ request }: { request: SummaryRequest | null }) {
     }
 
     return (
-        <Card className="mb-3 border-primary/20">
-            <CardHeader className="p-4 pb-2">
-                <CardTitle className="text-sm">{t('On-device summary')}</CardTitle>
-                <CardDescription className="text-xs">
+        <Card>
+            <CardHeader>
+                <CardTitle>{t('On-device summary')}</CardTitle>
+                <CardDescription>
                     {t('Uses stored findings and browsing patterns. Checks for invented details. Runs only through Ollama on this device. Form entries mean typing began, not that data was submitted.')}
                 </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 pt-2 space-y-2">
+            <CardContent className="space-y-3">
                 {summary && (
                     <div className="rounded-md bg-muted/40 p-3 text-sm" aria-live="polite">
                         <p>{summary.text}</p>
                         <p className="mt-2 text-xs text-muted-foreground">
                             {t('Model: {{model}} · {{time}}', {
                                 model: summary.model,
-                                time: new Date(summary.generatedAt ?? summary.startedAt).toLocaleTimeString(),
+                                time: new Date(summary.generatedAt ?? summary.startedAt).toLocaleString(i18n.language, {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: 'numeric',
+                                    minute: '2-digit',
+                                }),
                             })}
                         </p>
                     </div>
                 )}
-                {errorText && <p role="alert" className="text-sm text-destructive">{errorText}</p>}
+                {errorText && <p role="alert" className="text-sm text-destructive-text">{errorText}</p>}
                 <Button size="sm" variant="outline" onClick={generate} disabled={running}>
                     {running
                         ? <PendingLabel label={t('Creating summary…')} />

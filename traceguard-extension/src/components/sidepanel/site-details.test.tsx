@@ -132,6 +132,20 @@ test('warns that a small model may produce a weaker policy report', async () => 
     expect(screen.getByRole('button', { name: 'Open model settings' })).toBeInTheDocument()
 })
 
+test('opens the dashboard settings modal on the privacy tab from the model settings button', async () => {
+    mocks.settings.enableLocalPolicyReports = true
+    mocks.settings.localSummaryModel = 'qwen3.5:0.8b'
+    mocks.listRunningOllamaModels.mockResolvedValue(['qwen3.5:0.8b'])
+
+    renderWithPolicy(unratedSite)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open model settings' }))
+
+    expect(chrome.tabs.create).toHaveBeenLastCalledWith({
+        url: 'chrome-extension://test-id/src/dashboard/index.html#/overview?openSettings=privacy',
+    })
+})
+
 test('runs a policy report with a smaller model after the warning', async () => {
     mocks.settings.enableLocalPolicyReports = true
     mocks.settings.localSummaryModel = 'qwen3.5:0.8b'

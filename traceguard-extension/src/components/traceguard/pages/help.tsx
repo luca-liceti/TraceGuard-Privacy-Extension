@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next"
 import {
   BookOpen,
   Database,
-  Eye,
   ScanEye,
   ClipboardX,
   FileText,
@@ -71,7 +70,7 @@ export default function HelpPage() {
       missingRating: "Why is a site's privacy rating missing?",
       trackers: "What does tracker detection show?",
       pii: "What does personal information detection show?",
-      vault: "What does the Privacy Vault protect?",
+      vault: "What does the Privacy Vault encrypt?",
       stored: "What is stored on this device?",
       network: "Does TraceGuard send my browsing data to a server?",
       ai: "What is a local AI summary?",
@@ -98,9 +97,9 @@ export default function HelpPage() {
       network: "Most checks run on this device using bundled data. Optional Live Rating Lookup sends a site's domain to ToS;DR. Optional local AI summaries send selected analysis facts to Ollama on your device. When Local Policy Reports is enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard fetches up to four policy pages without cookies or site credentials; those policy hosts receive ordinary requests and can observe network metadata. If static HTML cannot be read, no report is created. Policy text and its page address go only to Ollama on your device.",
       ai: "When enabled, a summary request sends selected site analysis facts to an Ollama service on your device. Overview summaries use aggregate counts and a limited list of site domains, visits, and scores. They do not send page text or sensitive field types. Ollama must be running and allow the extension origin.",
       report: "When Local Policy Reports is enabled, TraceGuard automatically starts a provisional estimate for unrated sites shown in the popup or side panel if no saved report exists and a capable Ollama model is loaded. It fetches policy pages without cookies or site credentials when possible, then sends the selected text to Ollama on your device. If the static HTML cannot be read, no report is created. The model picks from a fixed list of cases and points at the sentence that supports each one; the score and grade come from those cases. The report is not a ToS;DR rating and never changes the site's score.",
-      blank: "Reload the extension from the browser's Extensions page, then reopen the panel. If it stays blank, open Settings → About and copy diagnostics to help find the error.",
+      blank: "Reload the extension from the browser's Extensions page, then reopen the panel. If it stays blank, open Settings → About and turn on Diagnostics to see the recorded error.",
       update: "The score changes in response to recognized personal information entered on a risky site, and recovers gradually as older events age. Visiting sites alone does not change it. Check that PII Detection is enabled in Settings → Privacy.",
-      wrong: "Detection depends on locally bundled lists and the signals visible to the extension. A missing tracker or rating does not prove there is no risk. Check when the site's analysis was last updated, and use Settings → About to copy diagnostics if the issue persists.",
+      wrong: "Detection depends on locally bundled lists and the signals visible to the extension. A missing tracker or rating does not prove there is no risk. Check when the site's analysis was last updated, and if the issue persists, open Settings → About and turn on Diagnostics to see the recorded error.",
       liveLookup: "Live Rating Lookup is optional and sends the site's domain to ToS;DR. Confirm it is enabled in Settings → Privacy, then retry on a service with a ToS;DR listing. A service without a community rating may still have no result.",
       model: "Start Ollama on this device, confirm the selected model is installed, and allow this extension's origin with OLLAMA_ORIGINS=chrome-extension://*, then restart Ollama. Open Settings → Privacy and use the refresh button beside the model list. For policy reports, use a model sized for the job: qwen3.5:9b is functional from 10 GB of GPU memory, gemma4:12b is better from 12 GB, and gemma4:26b is outstanding from 24 GB. The summary default qwen3.5:0.8b can run a policy report, but the report may be less reliable.",
       password: "The Master Password cannot be recovered. The reset option on the vault screen deletes the encrypted vault data so you can create a new one. Export anything you still need before resetting, if you can unlock the vault.",
@@ -230,6 +229,13 @@ export default function HelpPage() {
     }
   ], [t])
 
+  const permissionItems = useMemo(() => [
+    { id: "website-access", icon: ScanEye, title: t(helpText.websiteAccess), description: t(helpText.websiteAccessDescription) },
+    { id: "tabs-side-panel", icon: PanelRight, title: t(helpText.tabs), description: t(helpText.tabsDescription) },
+    { id: "local-storage", icon: Database, title: t(helpText.localStorage), description: t(helpText.localStorageDescription) },
+    { id: "optional-requests", icon: ShieldCheck, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
+  ], [t])
+
   const filteredFaq = faqData.map(category => ({
     ...category,
     items: category.items.filter(item =>
@@ -240,6 +246,18 @@ export default function HelpPage() {
   const filteredTroubleshooting = troubleshootingData.filter(item =>
     `${item.problem} ${item.solution}`.toLocaleLowerCase().includes(query)
   )
+
+  const permissionSectionMatches = `${t("Permission Transparency")} ${t(helpText.permissionsDescription)}`
+    .toLocaleLowerCase()
+    .includes(query)
+  const matchedPermissionItems = permissionItems.filter(item =>
+    `${item.title} ${item.description}`.toLocaleLowerCase().includes(query)
+  )
+  const showPermissionSection = !query || permissionSectionMatches || matchedPermissionItems.length > 0
+  const hasNoResults = Boolean(query)
+    && filteredFaq.length === 0
+    && filteredTroubleshooting.length === 0
+    && !showPermissionSection
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
 
@@ -349,30 +367,26 @@ export default function HelpPage() {
         </section>
       )}
 
-      {!query && (
-        <section className="space-y-4">
+      {showPermissionSection && (
+        <section id="permission-section" aria-label={t("Permission Transparency")} className="scroll-mt-6 space-y-4">
           <div>
             <h2 className="flex items-center gap-2 text-xl font-semibold"><Shield className="h-5 w-5 text-muted-foreground" />{t("Permission Transparency")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t(helpText.permissionsDescription)}</p>
           </div>
           <Card>
             <CardContent className="grid gap-6 p-6 md:grid-cols-2">
-              <div className="flex gap-3">
-                <ScanEye className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.websiteAccess)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.websiteAccessDescription)}</p></div>
-              </div>
-              <div className="flex gap-3">
-                <PanelRight className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.tabs)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.tabsDescription)}</p></div>
-              </div>
-              <div className="flex gap-3">
-                <Database className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.localStorage)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.localStorageDescription)}</p></div>
-              </div>
-              <div className="flex gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.optionalRequests)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.optionalRequestsDescription)}</p></div>
-              </div>
+              {permissionItems.map(item => {
+                const Icon = item.icon
+                return (
+                  <div key={item.id} className="flex gap-3">
+                    <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                    <div>
+                      <h3 className="font-medium">{item.title}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+                    </div>
+                  </div>
+                )
+              })}
             </CardContent>
           </Card>
         </section>
@@ -392,7 +406,7 @@ export default function HelpPage() {
         </Card>
       )}
 
-      {query && filteredFaq.length === 0 && filteredTroubleshooting.length === 0 && (
+      {hasNoResults && (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
             <Search className="h-8 w-8 text-muted-foreground" />

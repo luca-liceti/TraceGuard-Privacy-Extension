@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
-import '@/lib/i18n'
+import i18n from '@/lib/i18n'
 import type { SiteRiskData } from '@/lib/types'
 import { SettingsProvider } from './settings-context'
 
@@ -42,6 +42,20 @@ beforeEach(() => {
     ])
 })
 
+afterEach(async () => {
+    await i18n.changeLanguage('en')
+})
+
+function renderSearch() {
+    return render(
+        <MemoryRouter>
+            <SettingsProvider>
+                <SearchCommand />
+            </SettingsProvider>
+        </MemoryRouter>,
+    )
+}
+
 describe('SearchCommand', () => {
     it('shows the three most recent sites and the ten most-visited analyzed sites with rating-only badges', async () => {
         render(
@@ -79,5 +93,39 @@ describe('SearchCommand', () => {
 
         expect(await screen.findByRole('option', { name: /site-30\.com/i })).toBeInTheDocument()
         expect(screen.queryByText('No results found.')).not.toBeInTheDocument()
+    })
+
+    it('names the command dialog for screen readers', async () => {
+        renderSearch()
+
+        fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+
+        const dialog = await screen.findByRole('dialog', { name: 'Search data or settings...' })
+        expect(dialog).toBeInTheDocument()
+        expect(within(dialog).getByText('Type a command or search...')).toBeInTheDocument()
+    })
+
+    it('matches commands when the user searches in the selected language', async () => {
+        await i18n.changeLanguage('es')
+        renderSearch()
+
+        fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+        fireEvent.change(await screen.findByPlaceholderText('Escribe un comando o busca...'), {
+            target: { value: 'Descripción' },
+        })
+
+        expect(await screen.findByRole('option', { name: 'Descripción general' })).toBeInTheDocument()
+    })
+
+    it('explains the full score reset before running it', async () => {
+        renderSearch()
+
+        fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+        fireEvent.click(await screen.findByRole('option', { name: /Reset Privacy Score/ }))
+
+        const dialog = await screen.findByRole('alertdialog')
+        expect(within(dialog).getByText(
+            'This resets your Privacy Score to 100 and deletes score history, footprint records, recorded personal-info entries, site analysis cache, and unsaved session data. Activity logs stay.',
+        )).toBeInTheDocument()
     })
 })

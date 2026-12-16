@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
       <header>
         <h1 className="text-3xl font-bold tracking-tight">{t("TraceGuard Privacy Policy")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Effective date: August 3, 2026")}
+          {t("Effective date: December 16, 2026")}
         </p>
       </header>
 
@@ -64,7 +64,7 @@ export default function PrivacyPolicyPage() {
             <div>
               <h2 className="mb-1 font-semibold">{t("No PII Collection")}</h2>
               <p className="text-sm text-muted-foreground">
-                {t("We detect when you type sensitive info to protect you, but we never read or save the actual content.")}
+                {t("TraceGuard notes the type of sensitive field you type in and can lower your Privacy Score for it. It never reads or saves the value you type.")}
               </p>
             </div>
           </CardContent>

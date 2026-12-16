@@ -177,6 +177,21 @@ describe('settings modal', () => {
         expect(clearCachedPolicyReports).toHaveBeenCalledTimes(1)
     })
 
+    it('lists exactly what Reset Privacy Score deletes and says activity logs stay', async () => {
+        await open({})
+        fireEvent.mouseDown(screen.getByRole('tab', { name: /Data/i }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Reset Privacy Score' }))
+
+        const confirmation = await screen.findByRole('alertdialog')
+        const description = within(confirmation).getByText(/resets your Privacy Score to 100/i)
+        expect(description).toHaveTextContent(/score history/i)
+        expect(description).toHaveTextContent(/footprint records/i)
+        expect(description).toHaveTextContent(/recorded personal-information entries/i)
+        expect(description).toHaveTextContent(/site analysis cache/i)
+        expect(description).toHaveTextContent(/unsaved session data/i)
+        expect(description).toHaveTextContent(/Activity logs stay on this device/i)
+    })
+
     it('describes delete-all as browser data deletion rather than account deletion', async () => {
         await open({})
         fireEvent.mouseDown(screen.getByRole('tab', { name: /Data/i }))

@@ -30,7 +30,7 @@ describe('AuthProvider auto-lock', () => {
         // session storage. This must trigger a re-check and show the lock screen.
         await chrome.storage.session.remove('cryptoKeyHex');
 
-        await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
+        await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Vault Locked' })).toBeTruthy());
         // The lock screen keeps its original single-card layout: the unlock
         // field and one button, with no lock-cost footer under them.
         expect(screen.queryByText('The vault locks when the browser closes. Unlock before closing, or recorded activity is lost.')).toBeNull();
@@ -60,9 +60,45 @@ describe('AuthProvider auto-lock', () => {
             </AuthProvider>
         );
 
-        expect(await screen.findByText('TraceGuard scores privacy signals for each site.')).toBeTruthy();
+        expect(await screen.findByRole('heading', { level: 1, name: 'Secure Your Vault' })).toBeTruthy();
+        expect(screen.getByText('TraceGuard scores privacy signals for each site.')).toBeTruthy();
         expect(screen.getByText('It records the type of a form field, never the value you type.')).toBeTruthy();
         expect(screen.getByText('The vault locks when the browser closes or after your auto-lock timeout.')).toBeTruthy();
+    });
+
+    it('uses theme tokens for the setup strength bars, not fixed color names', async () => {
+        await chrome.storage.local.clear();
+
+        const { container } = render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        fireEvent.change(await screen.findByLabelText('Master Password'), { target: { value: 'Abcdefgh1!' } });
+
+        expect(container.querySelector('.bg-red-500')).toBeNull();
+        expect(container.querySelector('.bg-orange-500')).toBeNull();
+        expect(container.querySelector('.bg-yellow-500')).toBeNull();
+        expect(container.querySelector('.bg-emerald-500')).toBeNull();
+        expect(container.querySelector('.bg-destructive')).not.toBeNull();
+    });
+
+    it('opens the privacy policy with its updated date in the setup flow', async () => {
+        await chrome.storage.local.clear();
+
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Privacy Policy' }));
+
+        expect(screen.getByRole('heading', { level: 1, name: 'TraceGuard Privacy Policy' })).toBeTruthy();
+        expect(screen.getByText('Effective date: December 16, 2026')).toBeTruthy();
+        expect(screen.getByText('TraceGuard notes the type of sensitive field you type in and can lower your Privacy Score for it. It never reads or saves the value you type.')).toBeTruthy();
+        expect(screen.queryByText(/to protect you/i)).toBeNull();
     });
 
     it('announces setup errors and links them to the fields', async () => {
