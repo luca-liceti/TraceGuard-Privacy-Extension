@@ -2,6 +2,17 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.5
+
+**What's new**
+
+- Added a More actions menu (`View details`, `Mark reviewed`, `Flag site`) alongside Allow on Your Footprint site rows so reviewed domains can be cleared from the Needs review queue or flagged without whitelisting them.
+
+**What was fixed**
+
+- Applied your configured Safety Threshold to Your Footprint's low-trust flagging, deduplicated `www.` and bare domains when building the site ledger, and scrolled directly to `#typed-data` or `#tracker-companies` from Overview tiles.
+- Rendered the Weekly digest band whenever weekly activity is present, labeled all-time sections vs Last 7 days clearly, and explained missing form timestamps as older than the last 100 entries instead of a bare dash.
+
 ## v2.7.4
 
 **What's new**

@@ -609,3 +609,70 @@ describe('allow control on Your Footprint', () => {
         }
     })
 })
+
+describe('T118 footprint accuracy and safe review actions', () => {
+    it('merges www and bare domains in buildSiteSummaries', () => {
+        const report = buildExposureReport({
+            exposure: {
+                email: ['www.dup.example'],
+                password: ['dup.example'],
+            },
+            siteCache: {
+                'dup.example': site('dup.example', { wss: 45 }) as never,
+            },
+            now: Date.now(),
+        })
+
+        const summaries = buildSiteSummaries(report)
+        expect(summaries).toHaveLength(1)
+        expect(summaries[0].domain).toBe('dup.example')
+        expect(summaries[0].fieldTypes.sort()).toEqual(['email', 'password'])
+    })
+
+    it('shows the weekly digest when only digest activity exists', async () => {
+        await seed({
+            exposure: {},
+            siteCache: {
+                'risky.example': site('risky.example', { wss: 35 }),
+            },
+        })
+        renderPage()
+
+        const digest = await screen.findByRole('region', { name: 'Weekly digest' })
+        expect(within(digest).getByRole('button', { name: 'View details: risky.example' })).toBeInTheDocument()
+    })
+
+    it('marks a site reviewed and flags a site through the row action menu without whitelisting it', async () => {
+        await seed({
+            exposure: { email: ['flagged.example'] },
+            siteCache: { 'flagged.example': site('flagged.example', { visitCount: 1, wss: 30 }) },
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
+        expect(within(region).getByText('Last entry older than last 100 entries')).toBeInTheDocument()
+        expect(within(region).getByRole('radio', { name: 'Needs review (1)' })).toBeInTheDocument()
+
+        const more = within(region).getByRole('button', { name: 'More actions: flagged.example' })
+        fireEvent.pointerDown(more)
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark reviewed' }))
+
+        await waitFor(async () => {
+            const { settings } = await chrome.storage.local.get('settings')
+            expect((settings as { reviewedDomains?: string[] }).reviewedDomains).toContain('flagged.example')
+            expect((settings as { whitelist?: string[] }).whitelist ?? []).not.toContain('flagged.example')
+        })
+        expect(within(region).getByText('Reviewed')).toBeInTheDocument()
+        expect(within(region).getByRole('radio', { name: 'Needs review (0)' })).toBeInTheDocument()
+
+        fireEvent.pointerDown(within(region).getByRole('button', { name: 'More actions: flagged.example' }))
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Flag site' }))
+
+        await waitFor(async () => {
+            const { settings } = await chrome.storage.local.get('settings')
+            expect((settings as { blacklist?: string[] }).blacklist).toContain('flagged.example')
+        })
+        expect(within(region).getByText('Flagged')).toBeInTheDocument()
+    })
+})
+

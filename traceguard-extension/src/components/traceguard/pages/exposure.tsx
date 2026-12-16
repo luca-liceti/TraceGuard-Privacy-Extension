@@ -1,12 +1,15 @@
 import React from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import {
     AlertCircle,
     Building2,
     Check,
     ChevronRight,
+    Eye,
+    Flag,
     Key,
+    MoreHorizontal,
     Plus,
     Search,
     ShieldCheck,
@@ -16,6 +19,12 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { EmptyState } from "@/components/traceguard/empty-state"
 import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
@@ -104,68 +113,64 @@ function allowEntryFor(domain: string, whitelist: string[]): string | undefined 
     return whitelist.find(entry => entryCovers(host, entry))
 }
 
+function normalizeHost(domain: string): string {
+    return domain.toLowerCase().replace(/^www\./, "")
+}
+
 /**
- * Allow and un-allow a site, from the row that names it.
+ * Allow, review, and flag state on site rows.
  *
- * The same action already exists while you type, through the confirmation card
- * in `content/pii-confirm.ts`, and this writes the same list, so the two cannot
- * disagree about which sites are trusted. It is also the only control on this
- * page that lowers safety, which is why the state stays visible on the row and
- * a second click takes it back.
+ * Uses serialized storage.updateSettings writes so concurrent row actions never
+ * overwrite each other, and keeps allow-list and flag-list mutually exclusive.
  */
-function useAllowList(settings: { whitelist?: string[] } | null) {
+function useSiteActions(settings: { whitelist?: string[]; blacklist?: string[]; reviewedDomains?: string[] } | null) {
     const { t } = useTranslation()
     const [savingDomains, setSavingDomains] = React.useState<Set<string>>(() => new Set())
-    // A synchronous guard closes the gap before React disables the clicked
-    // button, so a fast double tap cannot queue an add and a remove together.
     const savingRef = React.useRef<Set<string>>(new Set())
 
     const whitelist = React.useMemo(() => settings?.whitelist ?? [], [settings])
-    // A click before the stored list arrives would write only the new host and
-    // could replace an existing list. The control stays disabled until then.
+    const blacklist = React.useMemo(() => settings?.blacklist ?? [], [settings])
+    const reviewedDomains = React.useMemo(() => settings?.reviewedDomains ?? [], [settings])
     const ready = Boolean(settings)
 
     const isAllowed = React.useCallback(
         (domain: string) => allowEntryFor(domain, whitelist) !== undefined,
         [whitelist]
     )
+    const isFlagged = React.useCallback(
+        (domain: string) => {
+            const host = domain.toLowerCase()
+            const bare = normalizeHost(domain)
+            return blacklist.some(entry => entryCovers(host, entry) || entryCovers(bare, entry))
+        },
+        [blacklist]
+    )
+    const isReviewed = React.useCallback(
+        (domain: string) => {
+            const bare = normalizeHost(domain)
+            return reviewedDomains.some(entry => normalizeHost(entry) === bare)
+        },
+        [reviewedDomains]
+    )
 
-    const toggleAllow = React.useCallback(async (domain: string) => {
-        const host = domain.toLowerCase()
+    const runAction = React.useCallback(async (
+        host: string,
+        fn: () => Promise<void>,
+        errorEvent: string,
+        errorTitle: string,
+        domainLabel: string
+    ) => {
         if (savingRef.current.has(host)) return
-        // Decide the intent from the row the user clicked, then apply it to the
-        // freshest stored list inside the serialized settings write. Two quick
-        // row clicks therefore both survive instead of the last one winning
-        // from a stale whitelist snapshot.
-        const adding = allowEntryFor(host, whitelist) === undefined
-
         savingRef.current.add(host)
         setSavingDomains(prev => new Set(prev).add(host))
         try {
-            await storage.updateSettings(current => {
-                const list = current.whitelist ?? []
-                if (adding) {
-                    const alreadyCovered = list.some(entry => entryCovers(host, entry))
-                    return alreadyCovered ? {} : { whitelist: [...list, host] }
-                }
-                // Removing every covering entry is what actually un-allows the row:
-                // dropping only the first one would leave a parent or duplicate entry
-                // vouching for it, and the row would still read as allowed.
-                return { whitelist: list.filter(entry => !entryCovers(host, entry)) }
-            })
-            toast.add({
-                type: 'success',
-                title: adding ? t('Added to allow list') : t('Removed from allow list'),
-                description: domain,
-            })
+            await fn()
         } catch (error) {
-            // The row keeps its old state, and the error goes to the durable
-            // log and a toast rather than reading as a successful change.
-            captureError('dashboard', error, 'whitelist_save_failed')
+            captureError('dashboard', error, errorEvent)
             toast.add({
                 type: 'error',
-                title: t('Could not update the allow list'),
-                description: domain,
+                title: errorTitle,
+                description: domainLabel,
                 priority: 'high',
             })
         } finally {
@@ -176,12 +181,91 @@ function useAllowList(settings: { whitelist?: string[] } | null) {
                 return nextSaving
             })
         }
-    }, [whitelist, t])
+    }, [])
+
+    const toggleAllow = React.useCallback(async (domain: string) => {
+        const host = domain.toLowerCase()
+        const bare = normalizeHost(domain)
+        const adding = allowEntryFor(host, whitelist) === undefined
+
+        await runAction(host, async () => {
+            await storage.updateSettings(current => {
+                const list = current.whitelist ?? []
+                const blocked = current.blacklist ?? []
+                if (adding) {
+                    const alreadyCovered = list.some(entry => entryCovers(host, entry))
+                    const nextBlacklist = blocked.filter(entry => !entryCovers(host, entry) && !entryCovers(bare, entry))
+                    return {
+                        ...(alreadyCovered ? {} : { whitelist: [...list, host] }),
+                        ...(nextBlacklist.length !== blocked.length ? { blacklist: nextBlacklist } : {}),
+                    }
+                }
+                return { whitelist: list.filter(entry => !entryCovers(host, entry)) }
+            })
+            toast.add({
+                type: 'success',
+                title: adding ? t('Added to allow list') : t('Removed from allow list'),
+                description: domain,
+            })
+        }, 'whitelist_save_failed', t('Could not update the allow list'), domain)
+    }, [whitelist, runAction, t])
+
+    const toggleReviewed = React.useCallback(async (domain: string) => {
+        const bare = normalizeHost(domain)
+        const adding = !reviewedDomains.some(entry => normalizeHost(entry) === bare)
+
+        await runAction(bare, async () => {
+            await storage.updateSettings(current => {
+                const list = current.reviewedDomains ?? []
+                if (adding) {
+                    if (list.some(entry => normalizeHost(entry) === bare)) return {}
+                    return { reviewedDomains: [...list, bare] }
+                }
+                return { reviewedDomains: list.filter(entry => normalizeHost(entry) !== bare) }
+            })
+            toast.add({
+                type: 'success',
+                title: adding ? t('Marked as reviewed') : t('Returned to review queue'),
+                description: domain,
+            })
+        }, 'reviewed_domains_save_failed', t('Could not update review status'), domain)
+    }, [reviewedDomains, runAction, t])
+
+    const toggleFlagged = React.useCallback(async (domain: string) => {
+        const host = domain.toLowerCase()
+        const bare = normalizeHost(domain)
+        const adding = !blacklist.some(entry => entryCovers(host, entry) || entryCovers(bare, entry))
+
+        await runAction(bare, async () => {
+            await storage.updateSettings(current => {
+                const list = current.blacklist ?? []
+                const allowed = current.whitelist ?? []
+                if (adding) {
+                    const alreadyBlocked = list.some(entry => entryCovers(host, entry) || entryCovers(bare, entry))
+                    const nextWhitelist = allowed.filter(entry => !entryCovers(host, entry))
+                    return {
+                        ...(alreadyBlocked ? {} : { blacklist: [...list, bare] }),
+                        ...(nextWhitelist.length !== allowed.length ? { whitelist: nextWhitelist } : {}),
+                    }
+                }
+                return { blacklist: list.filter(entry => !entryCovers(host, entry) && !entryCovers(bare, entry)) }
+            })
+            toast.add({
+                type: 'success',
+                title: adding ? t('Added to flagged sites') : t('Removed from flagged sites'),
+                description: domain,
+            })
+        }, 'blacklist_save_failed', t('Could not update flagged sites'), domain)
+    }, [blacklist, runAction, t])
 
     return {
         isAllowed,
+        isFlagged,
+        isReviewed,
         toggleAllow,
-        isSaving: (domain: string) => savingDomains.has(domain.toLowerCase()),
+        toggleReviewed,
+        toggleFlagged,
+        isSaving: (domain: string) => savingDomains.has(domain.toLowerCase()) || savingDomains.has(normalizeHost(domain)),
         ready,
     }
 }
@@ -273,9 +357,10 @@ export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
 
     for (const group of report.handedOver) {
         for (const site of group.sites) {
-            const existing = byDomain.get(site.domain)
+            const key = normalizeHost(site.domain)
+            const existing = byDomain.get(key)
             if (!existing) {
-                byDomain.set(site.domain, {
+                byDomain.set(key, {
                     domain: site.domain,
                     fieldTypes: [group.fieldType],
                     wss: site.wss,
@@ -284,6 +369,9 @@ export function buildSiteSummaries(report: ExposureReport): SiteSummary[] {
                     reasons: [...site.reasons],
                 })
                 continue
+            }
+            if (existing.domain.toLowerCase().startsWith('www.') && !site.domain.toLowerCase().startsWith('www.')) {
+                existing.domain = site.domain
             }
 
             if (!existing.fieldTypes.includes(group.fieldType)) {
@@ -471,18 +559,26 @@ function SiteRow({
     site,
     rank,
     allowed,
-    allowSaving,
-    allowReady,
+    flagged,
+    reviewed,
+    actionSaving,
+    actionReady,
     onToggleAllow,
+    onToggleReviewed,
+    onToggleFlagged,
     reasonLabel,
     onOpen,
 }: {
     site: SiteSummary
     rank: number
     allowed: boolean
-    allowSaving: boolean
-    allowReady: boolean
+    flagged: boolean
+    reviewed: boolean
+    actionSaving: boolean
+    actionReady: boolean
     onToggleAllow: (domain: string) => void
+    onToggleReviewed: (domain: string) => void
+    onToggleFlagged: (domain: string) => void
     reasonLabel: (reason: SurpriseReason) => string
     onOpen: (domain: string) => void
 }) {
@@ -499,15 +595,27 @@ function SiteRow({
             </span>
             <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-start justify-between gap-2">
-                    <button
-                        type="button"
-                        title={site.domain}
-                        aria-label={`${t("View details")}: ${site.domain}`}
-                        onClick={() => onOpen(site.domain)}
-                        className="inline min-w-0 max-w-full break-words rounded-sm text-left text-base font-semibold tracking-tight hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                        {site.domain}
-                    </button>
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <button
+                            type="button"
+                            title={site.domain}
+                            aria-label={`${t("View details")}: ${site.domain}`}
+                            onClick={() => onOpen(site.domain)}
+                            className="inline min-w-0 max-w-full break-words rounded-sm text-left text-base font-semibold tracking-tight hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            {site.domain}
+                        </button>
+                        {reviewed && (
+                            <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
+                                {t("Reviewed")}
+                            </Badge>
+                        )}
+                        {flagged && (
+                            <Badge variant="outline" className="border-alert/30 bg-alert/10 px-1.5 py-0 text-[11px] font-normal text-alert-text shadow-none">
+                                {t("Flagged")}
+                            </Badge>
+                        )}
+                    </div>
                     {site.wss !== null ? (
                         <SafetyBadge score={site.wss} className="shrink-0" />
                     ) : (
@@ -525,16 +633,51 @@ function SiteRow({
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1.5">
                     <span className="min-w-0 text-xs leading-tight text-muted-foreground">
-                        {t("Last entry {{date}}", { date: lastSeen ?? "—" })}
+                        {lastSeen
+                            ? t("Last entry {{date}}", { date: lastSeen })
+                            : t("Last entry older than last 100 entries")}
                     </span>
-                    <AllowControl
-                        domain={site.domain}
-                        allowed={allowed}
-                        saving={allowSaving}
-                        ready={allowReady}
-                        describedBy="allow-help"
-                        onToggle={onToggleAllow}
-                    />
+                    <div className="flex items-center gap-1.5">
+                        <AllowControl
+                            domain={site.domain}
+                            allowed={allowed}
+                            saving={actionSaving}
+                            ready={actionReady}
+                            describedBy="allow-help"
+                            onToggle={onToggleAllow}
+                        />
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={actionSaving || !actionReady}
+                                    aria-label={`${t("More actions")}: ${site.domain}`}
+                                    title={`${t("More actions")}: ${site.domain}`}
+                                    className="size-7 text-muted-foreground hover:text-foreground"
+                                >
+                                    <MoreHorizontal className="size-4" aria-hidden="true" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                                <DropdownMenuItem onSelect={() => onOpen(site.domain)}>
+                                    <Eye className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
+                                    <span>{t("View details")}</span>
+                                </DropdownMenuItem>
+                                {(site.surprising || reviewed) && (
+                                    <DropdownMenuItem onSelect={() => void onToggleReviewed(site.domain)}>
+                                        <Check className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
+                                        <span>{reviewed ? t("Needs review again") : t("Mark reviewed")}</span>
+                                    </DropdownMenuItem>
+                                )}
+                                <DropdownMenuItem onSelect={() => void onToggleFlagged(site.domain)}>
+                                    <Flag className="mr-2 size-4 text-muted-foreground" aria-hidden="true" />
+                                    <span>{flagged ? t("Remove flag") : t("Flag site")}</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
         </li>
@@ -608,11 +751,12 @@ function WatcherList({
 
 export default function ExposurePage() {
     const { t } = useTranslation()
-    const { report, siteCache, piiEvents, isLoading, error, reload } = useExposureReport()
-    const reasonLabel = useReasonLabel()
+    const location = useLocation()
     const settingsState = useSettingsState()
     const settings = settingsState.settings
     const threshold = settings?.wssThreshold ?? 60
+    const { report, siteCache, piiEvents, isLoading, error, reload } = useExposureReport(threshold)
+    const reasonLabel = useReasonLabel()
     const pageLoading = isLoading || settingsState.isLoading
     const pageError = error ?? settingsState.error
     const retryPage = () => {
@@ -621,6 +765,16 @@ export default function ExposurePage() {
     }
     const plural = usePlural()
     const { openSiteDetails } = useSiteDetails()
+
+    // Scroll to #typed-data or #tracker-companies when navigated from Overview stat cards.
+    React.useEffect(() => {
+        const targetId = location.hash.replace(/^#/, "")
+        if (!targetId || pageLoading) return
+        const el = document.getElementById(targetId)
+        if (el && typeof el.scrollIntoView === "function") {
+            el.scrollIntoView({ block: "start" })
+        }
+    }, [location.hash, pageLoading])
 
     // The window is fixed when the page opens. A digest that slid forward on
     // every render would drop entries out of the week while it was on screen,
@@ -634,8 +788,17 @@ export default function ExposurePage() {
         [piiEvents, siteCache, now, threshold]
     )
 
-    // One allow list for the whole page rather than a subscription per row.
-    const { isAllowed, toggleAllow, isSaving, ready } = useAllowList(settings)
+    // One serialized action handler set for the whole page.
+    const {
+        isAllowed,
+        isFlagged,
+        isReviewed,
+        toggleAllow,
+        toggleReviewed,
+        toggleFlagged,
+        isSaving,
+        ready,
+    } = useSiteActions(settings)
 
     const siteSummaries = React.useMemo(() => buildSiteSummaries(report), [report])
     const rankByDomain = React.useMemo(
@@ -665,12 +828,16 @@ export default function ExposurePage() {
         })
     }, [siteSummaries, search, dataTypeFilter])
 
-    const reviewCount = baseSites.filter(site => site.surprising).length
+    const needsReview = React.useCallback(
+        (site: SiteSummary) => site.surprising && !isReviewed(site.domain),
+        [isReviewed]
+    )
+    const reviewCount = baseSites.filter(needsReview).length
     const notReviewCount = baseSites.length - reviewCount
     const filteredSites = reviewFilter === "review"
-        ? baseSites.filter(site => site.surprising)
+        ? baseSites.filter(needsReview)
         : reviewFilter === "not-review"
-            ? baseSites.filter(site => !site.surprising)
+            ? baseSites.filter(site => !needsReview(site))
             : baseSites
     const visibleSites = showAllSites ? filteredSites : filteredSites.slice(0, SITE_PREVIEW_COUNT)
 
@@ -739,7 +906,7 @@ export default function ExposurePage() {
                         </Button>
                     </CardContent>
                 </Card>
-            ) : !report.hasData ? (
+            ) : !report.hasData && !digest.hasActivity ? (
                 <Card>
                     <CardContent>
                         <EmptyState
@@ -754,15 +921,18 @@ export default function ExposurePage() {
                     <WeeklyDigestSection digest={digest} threshold={threshold} />
 
                     <div className="grid grid-cols-1 items-start gap-4 md:gap-6 @[860px]/footprint:grid-cols-[minmax(0,1fr)_20rem]">
-                        <section aria-label={t("Sites where you typed data")} className="min-w-0 space-y-3">
+                        <section id="typed-data" aria-label={t("Sites where you typed data")} className="min-w-0 space-y-3">
                             <div className="min-w-0 space-y-1.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <h2 className="text-lg font-semibold leading-none tracking-tight">
                                         {t("Sites where you typed data")}
                                     </h2>
-                                    <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                                        {countLabel}
-                                    </Badge>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-xs text-muted-foreground">{t("All time")}</span>
+                                        <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                                            {countLabel}
+                                        </Badge>
+                                    </div>
                                 </div>
                                 <p className="text-sm text-muted-foreground">
                                     {t("Every site where you typed personal data, with its current safety score. Open a site for details.")}
@@ -870,9 +1040,13 @@ export default function ExposurePage() {
                                                             site={site}
                                                             rank={rankByDomain.get(site.domain) ?? index + 1}
                                                             allowed={isAllowed(site.domain)}
-                                                            allowSaving={isSaving(site.domain)}
-                                                            allowReady={ready}
+                                                            flagged={isFlagged(site.domain)}
+                                                            reviewed={isReviewed(site.domain)}
+                                                            actionSaving={isSaving(site.domain)}
+                                                            actionReady={ready}
                                                             onToggleAllow={toggleAllow}
+                                                            onToggleReviewed={toggleReviewed}
+                                                            onToggleFlagged={toggleFlagged}
                                                             reasonLabel={reasonLabel}
                                                             onOpen={openSiteDetails}
                                                         />
@@ -898,13 +1072,16 @@ export default function ExposurePage() {
                             )}
                         </section>
 
-                        <Card role="region" aria-label={t("Tracker companies on your sites")} className="min-w-0">
+                        <Card id="tracker-companies" role="region" aria-label={t("Tracker companies on your sites")} className="min-w-0">
                             <CardHeader className="space-y-1.5 p-4 pb-3 sm:px-5">
                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                     <CardTitle className="text-base">{t("Tracker companies")}</CardTitle>
-                                    <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                                        {plural(report.totals.organizations, "{{count}} company", "{{count}} companies")}
-                                    </Badge>
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-xs text-muted-foreground">{t("All time")}</span>
+                                        <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+                                            {plural(report.totals.organizations, "{{count}} company", "{{count}} companies")}
+                                        </Badge>
+                                    </div>
                                 </div>
                                 <CardDescription className="text-sm leading-relaxed">
                                     {t("Companies whose code loaded on the sites you visited, ranked by how many of your sites they covered.")}
