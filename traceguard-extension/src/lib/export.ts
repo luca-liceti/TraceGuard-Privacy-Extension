@@ -253,6 +253,8 @@ const UserSettingsSchema = z.object({
     enableLocalSummaries: z.boolean().optional(),
     localSummaryModel: z.string().max(100).optional(),
     enableLocalPolicyReports: z.boolean().optional(),
+    weeklyDigest: z.boolean().optional(),
+    reviewedDomains: z.array(z.string().min(1).max(255)).max(5000).optional(),
     devMode: z.boolean().optional(),
 }).passthrough();
 

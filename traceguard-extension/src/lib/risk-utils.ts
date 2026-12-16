@@ -217,10 +217,10 @@ export function getSafetyLabel(level: string | null | undefined): string {
  * @returns The status level key
  */
 export function getScoreStatus(ups: number): ScoreStatus {
-    if (ups >= 90) return 'excellent';
-    if (ups >= 70) return 'good';
-    if (ups >= 50) return 'fair';
-    if (ups >= 30) return 'poor';
+    if (ups >= 80) return 'excellent';
+    if (ups >= 60) return 'good';
+    if (ups >= 40) return 'fair';
+    if (ups >= 20) return 'poor';
     return 'critical';
 }
 
@@ -271,23 +271,25 @@ export function getScoreColor(ups: number): string {
 /**
  * True when a detector log entry represents an actual privacy finding, as
  * opposed to a routine "all clear" scan. Every page visit produces one log per
- * detector (clean or not), so the Rankings statistics must filter on this to
- * avoid counting benign scans as threats.
+ * detector (clean or not), so the dashboard filters on this to avoid counting
+ * benign scans as findings.
  *
  * Thresholds mirror the background worker's detector messages: reputation is
- * clean only at 100, tracking is a finding when any tracker was counted,
- * cookies/inputs are findings below 80 (sensitive fields/scripts present), and
- * policy is a finding below 80 except the neutral 50 ("link found, no rating").
+ * clean only at 100, tracking is a finding when any active tracker was counted,
+ * cookies/inputs/fingerprinting are findings below 80, and policy is a finding
+ * below 80 except the neutral 50 ("link found, no rating").
  */
 export function isThreatLog(log: { detector: string; score: number; details?: any }): boolean {
     switch (log.detector) {
         case 'reputation':
             return log.score < 100;
         case 'tracking':
-            return (log.details?.trackerCount ?? 0) > 0;
+            return (log.details?.trackerCount ?? log.details?.count ?? 0) > 0;
         case 'cookies':
             return log.score < 80;
         case 'inputs':
+            return log.score < 80;
+        case 'fingerprinting':
             return log.score < 80;
         case 'policy':
             return log.score < 80 && log.score !== 50;

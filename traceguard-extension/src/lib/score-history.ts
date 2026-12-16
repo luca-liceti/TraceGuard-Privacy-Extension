@@ -46,15 +46,16 @@ export function startOfToday(now: number = Date.now()): number {
  */
 export function buildTodaySeries(history: ScoreHistoryLike[], now: number = Date.now()): ScorePoint[] {
     if (history.length === 0) return [];
+    const sorted = [...history].sort((a, b) => a.timestamp - b.timestamp);
     const start = startOfToday(now);
-    const beforeToday = history.filter(h => h.timestamp < start);
+    const beforeToday = sorted.filter(h => h.timestamp < start);
     const anchorScore = beforeToday.length > 0 ? beforeToday[beforeToday.length - 1].ups : 100;
 
     const series: ScorePoint[] = [];
     if (beforeToday.length > 0) {
         series.push({ date: new Date(start).toISOString(), score: anchorScore });
     }
-    for (const h of history) {
+    for (const h of sorted) {
         if (h.timestamp >= start) {
             series.push({ date: new Date(h.timestamp).toISOString(), score: h.ups });
         }
@@ -68,12 +69,13 @@ export function buildTodaySeries(history: ScoreHistoryLike[], now: number = Date
 
 /**
  * One point per day using the last score recorded that day, oldest first.
- * History is appended chronologically, so the last entry for a day is its
- * closing score.
+ * Sorting chronologically ensures out-of-order entries never overwrite a
+ * newer closing score on the same calendar day.
  */
 export function buildDailySeries(history: ScoreHistoryLike[]): ScorePoint[] {
+    const sorted = [...history].sort((a, b) => a.timestamp - b.timestamp);
     const lastByDay = new Map<string, number>();
-    for (const h of history) {
+    for (const h of sorted) {
         lastByDay.set(localDateKey(h.timestamp), h.ups);
     }
     return Array.from(lastByDay.entries())

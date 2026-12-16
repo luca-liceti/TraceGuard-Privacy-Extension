@@ -866,6 +866,19 @@ Project completion is not "no more ideas". It is this state:
   this round; the Playwright end-to-end specs were not rerun. New locale
   entries are deferred to release preparation under `.agents/AGENTS.md`.
 
+- `[x]` **T115. Align scoring cutoffs, active tracker counts, and ledger matching.**
+  Exclude browser-stopped trackers from WSS tracking calculation and detector logs, log `fingerprinting` in `detectorLogs` and handle it in `isThreatLog`, align `getScoreStatus` (`UPS`) to `80/60/40/20` and Critical alerts to `< 20`, add `lowTrustThreshold` and `www.` domain matching to `buildExposureReport`, sort `scoreHistory` chronologically before building series, memoize `useSiteCache`, and add `reviewedDomains` to `UserSettings` and `UserSettingsSchema`. **DONE:** 863 tests pass (6 skipped), typecheck, lint, and build exit 0.
+- `[ ]` **T116. Fix shell navigation, notification dismiss, SearchCommand, and Overview accuracy.**
+  Remove `Platform` / `TraceGuard Vault` / `pointer-events-none` template leftovers, make the notification delete `X` clickable, reuse `useSiteDetails()` in `SearchCommand` and route `Safety Threshold` to `notifications`, clear `?openSettings=` in `DeepLinkHandler`, use `explainWSS` and active-only tracking cookies in Overview, stop overwriting historical visits with current `siteCache` values, fix parent-row delete scope, and sync `RadialChartScore` rounding and clock.
+- `[ ]` **T117. Rebuild navigation around Overview, Sites, and Your Data.**
+  Replace `Rankings & Stats` with a unified `Sites` directory (`/sites`, redirecting `/rankings`), drop visit-multiplied `Privacy findings` and duplicate `Form entries`, include cookie/fingerprinting-only sites on `/company/:organization`, drop duplicate company `StatCard`s, and put the site table first.
+- `[ ]` **T118. Fix Your Footprint review actions, scopes, and Weekly Digest empty state.**
+  Pass `settings.wssThreshold` to `useExposureReport`, label `All time` vs `Last 7 days`, show `"Older than last 100 entries"` instead of `"—"`, show Weekly Digest when `digest.hasActivity` is true, replace the single `Allow` button on risky rows with a safe action menu (`View details`, `Mark reviewed`, `Allow future entries`, `Flag site`), and normalize `www.` in `buildSiteSummaries`.
+- `[ ]` **T119. Fix Site Details Panel, Settings, Help, Privacy Policy, and Auth.**
+  Add the T54 non-scoring disclaimer on local policy reports, align `input.ts` field names (`credit card`, `security code`, `phone`), reset panel state on domain change, show per-detector scores/weights, fix Settings `aria-label`s, `??` fallbacks, `settings.notifications` control, and Diagnostics deferred clear, fix Help permission search and missing permissions, sync Privacy Policy copy with `PRIVACY.md`, and fix `auth-provider.tsx` session listener.
+- `[ ]` **T120. Update dashboard UI rules and run full Chromium visual review.**
+  Update `AGENTS.md` and `docs/planning/UI_GUIDELINES.md` to match the coherent 3-page model, and inspect the built extension in Chromium at 360px and 1280px in light and dark themes across all routes and modals.
+
 After T108, the project is complete in the only sense that matters: it is stable,
 honest, documented, and maintained. New features are a new project, not an
 unfinished one.

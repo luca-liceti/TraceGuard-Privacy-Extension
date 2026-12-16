@@ -69,6 +69,16 @@ describe('buildDailySeries', () => {
             { date: '2026-08-22', score: 85 },
         ]);
     });
+
+    it('keeps the latest closing score even when entries arrive out of order', () => {
+        const history = [
+            at(20, 15, 0, 90),
+            at(20, 9, 0, 100),
+        ];
+        expect(buildDailySeries(history)).toEqual([
+            { date: '2026-08-20', score: 90 },
+        ]);
+    });
 });
 
 describe('buildRangeSeries', () => {

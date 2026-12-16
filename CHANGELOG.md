@@ -2,6 +2,15 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.2
+
+**What was fixed**
+
+- Active tracker counts and detector logs now exclude trackers stopped by your browser before loading, so Overview, Rankings, Your Footprint, Weekly Digest, and Company pages agree on the same count.
+- Critical site alerts trigger below 20 (`0-19`) to match the Critical badge band, and Privacy Score bands follow the same `80/60/40/20` scale as site safety.
+- Fingerprinting detections are now recorded in the activity log so detector findings and detector averages cover the same six signals.
+- Your Footprint now matches `www.` and bare hostnames across stored exposures and site cache, and score history sorts out-of-order entries before plotting.
+
 ## v2.7.1
 
 **What was fixed**

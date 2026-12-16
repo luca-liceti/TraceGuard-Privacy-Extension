@@ -158,6 +158,8 @@ export interface BuildExposureReportInput {
     siteCache?: Record<string, SiteRiskData> | null;
     /** Injectable clock, for deterministic tests. Defaults to Date.now(). */
     now?: number;
+    /** Score below which a site is flagged as low-scoring. Defaults to LOW_TRUST_WSS (50). */
+    lowTrustThreshold?: number;
 }
 
 // =============================================================================
@@ -165,6 +167,11 @@ export interface BuildExposureReportInput {
 // =============================================================================
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Canonical host key without leading `www.`, for matching redirected hosts. */
+export function normalizeExposureDomain(domain: string): string {
+    return domain.toLowerCase().replace(/^www\./, '');
+}
 
 /** Last known activity for a cached site, preferring the real visit time. */
 function lastActivityOf(site: SiteRiskData | undefined): number | null {
@@ -186,7 +193,8 @@ function judge(
     domain: string,
     site: SiteRiskData | undefined,
     minWssAtEntry: number | null,
-    now: number
+    now: number,
+    lowTrustThreshold: number = LOW_TRUST_WSS
 ): SurpriseReason[] {
     const reasons: SurpriseReason[] = [];
 
@@ -210,8 +218,8 @@ function judge(
     // that was safe at entry and only dropped later.
     const entryScore = minWssAtEntry;
     const currentScore = site?.wss;
-    const entryLow = typeof entryScore === 'number' && entryScore < LOW_TRUST_WSS;
-    const currentLow = typeof currentScore === 'number' && currentScore < LOW_TRUST_WSS;
+    const entryLow = typeof entryScore === 'number' && entryScore < lowTrustThreshold;
+    const currentLow = typeof currentScore === 'number' && currentScore < lowTrustThreshold;
     if (entryLow) {
         reasons.push('low-trust');
     } else if (currentLow) {
@@ -360,6 +368,13 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
     const piiEvents = input.piiEvents ?? [];
     const siteCache = input.siteCache ?? {};
     const now = input.now ?? Date.now();
+    const lowTrustThreshold = input.lowTrustThreshold ?? LOW_TRUST_WSS;
+
+    const siteByNormalized = new Map<string, SiteRiskData>();
+    for (const [cachedDomain, cachedSite] of Object.entries(siteCache)) {
+        const key = normalizeExposureDomain(cachedDomain);
+        if (!siteByNormalized.has(key)) siteByNormalized.set(key, cachedSite);
+    }
 
     // -------------------------------------------------------------------------
     // Index the PII events by field type + domain, for dates and entry-time score
@@ -370,7 +385,7 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
         if (!event || typeof event.site !== 'string' || typeof event.fieldType !== 'string') continue;
         if (typeof event.timestamp !== 'number') continue;
 
-        const key = `${event.fieldType}\u0000${event.site}`;
+        const key = `${event.fieldType}\u0000${normalizeExposureDomain(event.site)}`;
         const existing = eventsByHandover.get(key);
         // `exempt` is written by the journal but is not on the public event type.
         const wasExempt = (event as { exempt?: boolean }).exempt === true;
@@ -409,15 +424,17 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
         const sites: ExposureSite[] = [];
         const seen = new Set<string>();
 
-        for (const domain of rawDomains) {
-            if (typeof domain !== 'string' || domain.length === 0) continue;
-            if (seen.has(domain)) continue;
-            seen.add(domain);
-            allDomains.add(domain);
+        for (const rawDomain of rawDomains) {
+            if (typeof rawDomain !== 'string' || rawDomain.length === 0) continue;
+            const domain = rawDomain.toLowerCase();
+            const norm = normalizeExposureDomain(domain);
+            if (seen.has(norm)) continue;
+            seen.add(norm);
+            allDomains.add(norm);
 
-            const site = siteCache[domain];
-            const timing = eventsByHandover.get(`${fieldType}\u0000${domain}`);
-            const reasons = judge(domain, site, timing?.minWss ?? null, now);
+            const site = siteCache[rawDomain] ?? siteCache[domain] ?? siteByNormalized.get(norm);
+            const timing = eventsByHandover.get(`${fieldType}\u0000${norm}`);
+            const reasons = judge(domain, site, timing?.minWss ?? null, now, lowTrustThreshold);
 
             // A handover went to a trusted place when the gate exempted it or
             // every entry happened on a site scoring at or above the safe

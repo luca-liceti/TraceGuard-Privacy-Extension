@@ -494,3 +494,32 @@ describe('watchers merged from split organization names', () => {
         expect(report.totals.organizations).toBe(2);
     });
 });
+
+describe('threshold and www normalization', () => {
+    it('flags sites below the supplied lowTrustThreshold', () => {
+        const report = buildExposureReport({
+            exposure: { email: ['borderline.com'] },
+            piiEvents: [makeEvent('borderline.com', 'email', NOW - DAY, 55)],
+            siteCache: { 'borderline.com': makeSite('borderline.com', { visitCount: 5, wss: 55 }) },
+            now: NOW,
+            lowTrustThreshold: 60,
+        });
+
+        const site = report.handedOver[0].sites[0];
+        expect(site.surprising).toBe(true);
+        expect(site.reasons).toContain('low-trust');
+    });
+
+    it('matches siteCache and piiEvents across www and bare hostnames', () => {
+        const report = buildExposureReport({
+            exposure: { email: ['www.example.com', 'example.com'] },
+            piiEvents: [makeEvent('example.com', 'email', NOW - DAY, 85)],
+            siteCache: { 'example.com': makeSite('example.com', { visitCount: 4, wss: 85 }) },
+            now: NOW,
+        });
+
+        expect(report.handedOver[0].sites).toHaveLength(1);
+        expect(report.handedOver[0].sites[0].wss).toBe(85);
+        expect(report.handedOver[0].sites[0].lastSeen).toBe(NOW - DAY);
+    });
+});

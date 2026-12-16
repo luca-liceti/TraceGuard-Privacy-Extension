@@ -392,7 +392,7 @@ function asArray<T>(value: any): T[] {
  *
  * @returns { report, siteCache, piiEvents, isLoading }
  */
-export function useExposureReport(): {
+export function useExposureReport(lowTrustThreshold?: number): {
     report: ExposureReport;
     siteCache: Record<string, SiteRiskData>;
     piiEvents: PIIDetectionEvent[];
@@ -466,8 +466,8 @@ export function useExposureReport(): {
     // Aggregating on every render of a large site cache would be wasteful; the
     // inputs only change when the storage listener above fires.
     const report = useMemo(
-        () => buildExposureReport({ exposure, piiEvents, siteCache }),
-        [exposure, piiEvents, siteCache]
+        () => buildExposureReport({ exposure, piiEvents, siteCache, lowTrustThreshold }),
+        [exposure, piiEvents, siteCache, lowTrustThreshold]
     );
 
     return {
@@ -749,7 +749,7 @@ export function useSiteCache(): {
 
     // Flattening is cheap and only runs when a shard changed.
     const siteCache = useMemo(() => flattenSiteCacheShards(shards), [shards]);
-    const sites = Object.entries(siteCache);
+    const sites = useMemo(() => Object.entries(siteCache), [siteCache]);
 
     return {
         siteCache,

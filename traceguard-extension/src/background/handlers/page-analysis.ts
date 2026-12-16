@@ -252,7 +252,11 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // content script's small hardcoded-list score with a score derived from the
     // actual tracked domains, then recompute WSS against that correction.
     if (enrichedDetails) {
-        const uniqueTrackers = new Set(enrichedDetails.trackers.items.map(t => t.domain));
+        const uniqueTrackers = new Set(
+            enrichedDetails.trackers.items
+                .filter(t => !isStoppedBeforeLoading(t.status))
+                .map(t => t.domain)
+        );
         finalScores.tracking = calculateTrackingScore(uniqueTrackers.size);
         wss = calculateWSS(finalScores, scoreContext);
     }
@@ -358,7 +362,11 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // available; otherwise fall back to the content script's hardcoded-list
     // detection details.
     const enrichedTrackerDomains = enrichedDetails
-        ? Array.from(new Set(enrichedDetails.trackers.items.map(t => t.domain)))
+        ? Array.from(new Set(
+            enrichedDetails.trackers.items
+                .filter(t => !isStoppedBeforeLoading(t.status))
+                .map(t => t.domain)
+        ))
         : null;
     const trackingDetails = enrichedTrackerDomains
         ? {
@@ -380,6 +388,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     const trackingMessage = trackingDetails.trackerCount === 0
         ? 'No third-party trackers detected'
         : `${trackingDetails.trackerCount} trackers detected (${trackingDetails.knownTrackers.length} known)`;
+    const fpSummary = enrichedDetails?.fingerprinting?.summary;
 
     // Create human-readable messages for each detector
     const detectorMessages = {
@@ -387,7 +396,10 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         tracking: trackingMessage,
         cookies: finalScores.cookies >= 80 ? 'No tracking cookies detected' : `Tracking cookies detected (safety: ${finalScores.cookies})`,
         inputs: finalScores.input >= 80 ? 'No sensitive input fields' : `Sensitive input fields detected (safety: ${finalScores.input})`,
-        policy: finalScores.policy >= 80 ? 'Good privacy policy' : finalScores.policy <= 25 ? 'No privacy policy found' : `Privacy policy concerns (safety: ${finalScores.policy})`
+        policy: finalScores.policy >= 80 ? 'Good privacy policy' : finalScores.policy <= 25 ? 'No privacy policy found' : `Privacy policy concerns (safety: ${finalScores.policy})`,
+        fingerprinting: (fpSummary?.totalAttempts ?? 0) === 0
+            ? 'No fingerprinting attempts detected'
+            : `${fpSummary!.totalAttempts} fingerprinting attempts detected`,
     };
 
     // Log each detector's findings to storage (6 logs total, one for each detector)
@@ -441,6 +453,17 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         message: detectorMessages.policy
     });
 
+    // FINGERPRINTING: Did scripts probe device APIs?
+    if (fpSummary || finalScores.fingerprinting !== undefined) {
+        detectorLogsToWrite.push({
+            detector: 'fingerprinting',
+            domain,
+            score: finalScores.fingerprinting ?? 100,
+            details: fpSummary ? { totalAttempts: fpSummary.totalAttempts, techniques: fpSummary.techniques } : {},
+            message: detectorMessages.fingerprinting
+        });
+    }
+
     // Single batched write: avoids six read-decrypt-encrypt-write cycles of the
     // full (up to 1,000-entry) detector log array per page visit. Only write
     // once per genuine navigation so SPA re-analyses don't spam the journal.
@@ -456,8 +479,8 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // WSS is a safety score: lower = more dangerous
 
     // Notify on each genuine navigation, SPA re-analyses must not spam alerts.
-    if (isNewNavigation && wss <= 20) {
-        // CRITICAL RISK: Score is 20 or below - this site is very dangerous!
+    if (isNewNavigation && wss < 20) {
+        // CRITICAL RISK: Score is below 20 (0-19) - this site is very dangerous!
         await deps.createNotification({
             type: 'high_risk_site',
             title: 'Critical Risk Site!',

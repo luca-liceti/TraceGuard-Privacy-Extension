@@ -244,7 +244,7 @@ export interface SiteRiskData {
 // 'permissions' is retained for backward compatibility: pre-fix builds wrote
 // UPS bookkeeping entries under that label, and stored logs may still contain
 // them (the UI filters them out). New code never writes it.
-export type DetectorType = 'reputation' | 'tracking' | 'cookies' | 'inputs' | 'policy' | 'permissions';
+export type DetectorType = 'reputation' | 'tracking' | 'cookies' | 'inputs' | 'policy' | 'fingerprinting' | 'permissions';
 
 /**
  * A single log entry from a detector.
@@ -274,7 +274,8 @@ export interface UserSettings {
     notifications: boolean;              // Should we show alerts?
     theme: 'light' | 'dark' | 'system';  // Color theme preference
     whitelist: string[];                 // Domains the user trusts (always safe)
-    blacklist: string[];                 // Domains the user blocked (always danger)
+    blacklist: string[];                 // Sites the user marked as high risk
+    reviewedDomains?: string[];          // Footprint domains dismissed from Needs review
     notificationLevel?: 'silent' | 'balanced' | 'aggressive';  // How often to alert
     wssThreshold?: number;               // Safety threshold for warnings
     logRetentionDays?: number;           // How long to keep logs
