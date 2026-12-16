@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 import Layout from './layout';
 import { AuthProvider } from './auth-provider';
+import { SiteDetailsProvider } from './site-details-context';
 
 function setViewportWidth(width: number) {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width });
@@ -17,9 +18,11 @@ function renderLayout(initialPath = '/overview') {
     return render(
         <MemoryRouter initialEntries={[initialPath]}>
             <AuthProvider>
-                <Layout>
-                    <div>page-content</div>
-                </Layout>
+                <SiteDetailsProvider>
+                    <Layout>
+                        <div>page-content</div>
+                    </Layout>
+                </SiteDetailsProvider>
             </AuthProvider>
         </MemoryRouter>,
     );

@@ -20,7 +20,9 @@ import {
   useSettingsState,
 } from "@/lib/useStorage"
 import { DetectorType } from "@/lib/types"
-import { WSS_WEIGHTS } from "@/lib/scoring"
+import { explainWSS, POLICY_UNRATED_SCORE } from "@/lib/scoring"
+import { getSafetyLabel, getSafetyLevel } from "@/lib/risk-utils"
+import { isStoppedBeforeLoading } from "@/lib/tracker-status"
 import { buildLogSummaryRequest } from "@/lib/ai/facts"
 
 export default function OverviewPage() {
@@ -58,7 +60,7 @@ export default function OverviewPage() {
   }
 
   const groupedVisits = useMemo(() => {
-    const groups = new Map<string, { domain: string; timestamp: number; wss: number; detectors: Record<string, { score: number, details: any }> }>()
+    const groups = new Map<string, { domain: string; timestamp: number; detectors: Record<string, { score: number; details: any }> }>()
 
     const sortedLogs = [...detectorLogs].sort((a, b) => b.timestamp - a.timestamp)
 
@@ -70,7 +72,6 @@ export default function OverviewPage() {
         groups.set(key, {
           domain: log.domain,
           timestamp: log.timestamp,
-          wss: 0,
           detectors: {}
         })
       }
@@ -79,89 +80,82 @@ export default function OverviewPage() {
       group.detectors[log.detector] = { score: log.score, details: log.details || {} }
     }
 
-    // The canonical weights live in scoring.ts (explainWSS). Detector log names
-    // ("inputs") are mapped onto the ScoreBreakdown keys ("input") so this
-    // fallback can never disagree with the popup, the side panel, or the score
-    // the background worker stored.
-    const weights: Record<string, number> = {
-      reputation: WSS_WEIGHTS.reputation,
-      tracking: WSS_WEIGHTS.tracking,
-      cookies: WSS_WEIGHTS.cookies,
-      fingerprinting: WSS_WEIGHTS.fingerprinting,
-      inputs: WSS_WEIGHTS.input,
-      policy: WSS_WEIGHTS.policy,
-      permissions: 0
-    }
-
-    const getSafetyLevel = (wss: number): string => {
-      if (wss >= 80) return "Excellent"
-      if (wss >= 60) return "Good"
-      if (wss >= 40) return "Fair"
-      if (wss >= 20) return "Poor"
-      return "Critical"
-    }
-
+    const latestByDomain = new Set<string>()
     const visits: SiteVisit[] = []
 
     for (const group of groups.values()) {
-      let totalScore = 0
-      let totalWeight = 0
+      const isNewestForDomain = !latestByDomain.has(group.domain)
+      latestByDomain.add(group.domain)
 
-      for (const [detector, data] of Object.entries(group.detectors)) {
-        const weight = weights[detector as DetectorType] || 0
-        totalScore += data.score * weight
-        totalWeight += weight
+      const cachedSite = siteCache[group.domain]
+      const cachedDetails = cachedSite?.detectionDetails || {}
+      const enriched = isNewestForDomain ? cachedSite?.enrichedDetails : undefined
+
+      const breakdown = {
+        reputation: group.detectors.reputation?.score ?? 100,
+        tracking: group.detectors.tracking?.score ?? 100,
+        cookies: group.detectors.cookies?.score ?? 100,
+        fingerprinting: group.detectors.fingerprinting?.score ?? (isNewestForDomain ? cachedSite?.breakdown?.fingerprinting : undefined) ?? 100,
+        input: group.detectors.inputs?.score ?? 100,
+        policy: group.detectors.policy?.score ?? POLICY_UNRATED_SCORE,
       }
-
-      // Prefer the canonical WSS from the site cache (computed by the
-      // background scorer) so the table always matches the popup/side panel
-      // for the same site. Fall back to a local weighted average only for
-      // domains the cache no longer holds (e.g. after a cache clear).
-      const wss = siteCache[group.domain]?.wss ?? (totalWeight > 0 ? Math.round(totalScore / totalWeight) : 0)
-      const safetyLevel = getSafetyLevel(wss)
-
-      const cachedDetails = siteCache[group.domain]?.detectionDetails || {};
+      // For the newest visit of a cached site, keep the canonical cached WSS
+      // (which includes HTTPS context caps). For older visits, compute WSS
+      // from that visit's own detector scores via explainWSS so historical rows
+      // reflect how the site scored at the time of that visit.
+      const wss = isNewestForDomain && typeof cachedSite?.wss === "number"
+        ? cachedSite.wss
+        : explainWSS(breakdown).total
+      const safetyLevel = getSafetyLabel(getSafetyLevel(wss))
 
       const trackingDetails = Object.keys(group.detectors.tracking?.details || {}).length > 0
         ? group.detectors.tracking?.details
-        : cachedDetails.tracking;
+        : (isNewestForDomain ? cachedDetails.tracking : undefined)
 
       const cookiesDetails = Object.keys(group.detectors.cookies?.details || {}).length > 0
         ? group.detectors.cookies?.details
-        : cachedDetails.cookies;
+        : (isNewestForDomain ? cachedDetails.cookies : undefined)
 
-      // The activity journal records the page state at navigation time only;
-      // forms rendered later by SPAs (e.g. a multi-step signup that asks for
-      // an SSN on a later step) appear in the site cache's latest analysis
-      // instead. Prefer the fresher cache when it reports sensitive fields the
-      // journal missed, so a site's details stay accurate after a re-analysis.
-      const journalInputs = group.detectors.inputs?.details;
+      const journalInputs = group.detectors.inputs?.details
       const inputsDetails = (journalInputs?.sensitive ?? 0) > 0
         ? journalInputs
-        : (cachedDetails.input?.sensitive ?? 0) > 0
+        : isNewestForDomain && (cachedDetails.input?.sensitive ?? 0) > 0
           ? cachedDetails.input
-          : journalInputs ?? cachedDetails.input;
+          : journalInputs ?? (isNewestForDomain ? cachedDetails.input : undefined)
 
       const policyDetails = Object.keys(group.detectors.policy?.details || {}).length > 0
         ? group.detectors.policy?.details
-        : cachedDetails.policy;
+        : (isNewestForDomain ? cachedDetails.policy : undefined)
 
       const reputationDetails = Object.keys(group.detectors.reputation?.details || {}).length > 0 && group.detectors.reputation?.details?.status
         ? group.detectors.reputation?.details
-        : { status: group.detectors.reputation?.score === 100 ? 'Clean' : group.detectors.reputation?.score === 0 ? 'Blacklisted' : 'Suspicious' };
+        : { status: group.detectors.reputation?.score === 100 ? 'Clean' : group.detectors.reputation?.score === 0 ? 'Blacklisted' : 'Suspicious' }
 
-      const enriched = siteCache[group.domain]?.enrichedDetails
+      // Count active trackers and tracking/marketing/analytics cookies consistently.
+      const activeEnrichedTrackers = enriched?.trackers?.items
+        ? enriched.trackers.items.filter(item => !isStoppedBeforeLoading(item.status)).length
+        : undefined
+      const trackersCount = activeEnrichedTrackers
+        ?? trackingDetails?.trackerCount
+        ?? trackingDetails?.count
+        ?? 0
 
-      const trackersCount = enriched?.trackers?.summary?.total ?? trackingDetails?.trackerCount ?? trackingDetails?.count ?? 0
-      const cookiesCount = enriched?.cookies?.summary?.total ?? cookiesDetails?.tracking ?? 0
+      const activeTrackingCookies = enriched?.cookies?.items
+        ? enriched.cookies.items.filter(
+            item => !isStoppedBeforeLoading(item.status)
+              && (item.category === 'marketing' || item.category === 'analytics' || item.isThirdParty)
+          ).length
+        : undefined
+      const cookiesCount = cookiesDetails?.tracking
+        ?? activeTrackingCookies
+        ?? 0
+
       const sensitiveInputsCount = inputsDetails?.sensitive ?? 0
       const reputationStatus = reputationDetails?.status ?? "Unknown"
-      // A ToS;DR rating wins; otherwise show the grade this device generated,
-      // which is what the site details panel already shows.
       const policyRatedByTosdr = policyDetails?.source === 'tosdr' && Boolean(policyDetails?.grade)
       const policyGrade = policyRatedByTosdr
         ? String(policyDetails.grade)
-        : localPolicyGrades[group.domain] ?? policyDetails?.grade ?? "N/A"
+        : (isNewestForDomain ? localPolicyGrades[group.domain] : undefined) ?? policyDetails?.grade ?? "N/A"
 
       const finalDetails = {
         tracking: { details: trackingDetails },
@@ -172,7 +166,9 @@ export default function OverviewPage() {
       }
 
       const headersGrade = enriched?.headers?.summary?.grade ?? undefined
-      const fingerprintingAttempts = enriched?.fingerprinting?.summary?.totalAttempts ?? undefined
+      const fingerprintingAttempts = group.detectors.fingerprinting?.details?.totalAttempts
+        ?? enriched?.fingerprinting?.summary?.totalAttempts
+        ?? undefined
 
       visits.push({
         id: `${group.domain}-${group.timestamp}`,

@@ -2,6 +2,16 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.3
+
+**What was fixed**
+
+- Removed leftover sidebar template text and replaced the non-interactive header wrapper, simplified the footer menu label to Lock Vault, and switched the dashboard wrapper to the resolved light or dark theme so system mode matches.
+- Made the notification row delete button a sibling control so dismissing individual alerts works reliably while preserving Delete-key removal and menu accessibility.
+- Connected SearchCommand to the shared site details dialog, routed Safety Threshold to Notifications settings, added Privacy policy to search navigation, and cleared `?openSettings=` URL parameters when opening settings links.
+- Computed older visits in Overview's Recent site activity table from their own recorded signals instead of overwriting historical visits with current cached site scores, limited cookie counts to active tracking/marketing/analytics cookies, clarified Sensitive fields column naming, and added mobile tracker/cookie counts plus whole-domain log deletion on grouped rows.
+- Unified Privacy Score ring rounding across the SVG label, band, and accessible description, and kept live 30-day drop filtering accurate over long sessions.
+
 ## v2.7.2
 
 **What was fixed**

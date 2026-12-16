@@ -115,10 +115,31 @@ test('offers a clear-search action when no domain matches', () => {
     expect(screen.getByRole('button', { name: 'View details: example.com' })).toBeInTheDocument()
 })
 
-test('asks before deleting a log', async () => {
+test('asks before deleting all logs for a grouped domain', async () => {
     renderTable()
 
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Open menu: example.com' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete all logs' }))
+
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Delete all 2 logs for example.com?')
+    expect(logStorage.removeDetectorLogs).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete all logs' }))
+
+    await waitFor(() => {
+        expect(logStorage.removeDetectorLogs).toHaveBeenCalledTimes(1)
+    })
+})
+
+test('asks before deleting a single expanded visit log', async () => {
+    renderTable()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Expand visits for example.com' }))
+    const childMenus = screen.getAllByRole('button', { name: 'Open menu: example.com' })
+    expect(childMenus.length).toBeGreaterThan(1)
+
+    fireEvent.pointerDown(childMenus[1])
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete log' }))
 
     const dialog = screen.getByRole('alertdialog')
@@ -131,3 +152,4 @@ test('asks before deleting a log', async () => {
         expect(logStorage.removeDetectorLogs).toHaveBeenCalledTimes(1)
     })
 })
+

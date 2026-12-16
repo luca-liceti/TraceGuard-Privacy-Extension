@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react'
-import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { HashRouter as Router, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toast"
 import { WeeklyDigestToast } from "@/components/traceguard/weekly-digest-toast"
@@ -40,18 +40,21 @@ import { toast } from "@/components/ui/toast"
 import { useTranslation } from "react-i18next"
 
 // Deep-link: open the settings modal (e.g. from a notification) via ?openSettings=privacy.
-// Must live inside <Router> because it uses useLocation().
+// Must live inside <Router> because it uses useSearchParams().
 function DeepLinkHandler() {
-    const location = useLocation()
+    const [searchParams, setSearchParams] = useSearchParams()
     const { setSettingsOpen, setActiveTab } = useSettingsModal()
 
     useEffect(() => {
-        const params = new URLSearchParams(location.search)
-        if (params.get('openSettings')) {
+        const requested = searchParams.get('openSettings')
+        if (requested) {
+            setActiveTab(requested || 'privacy')
             setSettingsOpen(true)
-            setActiveTab(params.get('openSettings') || 'privacy')
+            const next = new URLSearchParams(searchParams)
+            next.delete('openSettings')
+            setSearchParams(next, { replace: true })
         }
-    }, [location.search, setActiveTab, setSettingsOpen])
+    }, [searchParams, setSearchParams, setActiveTab, setSettingsOpen])
 
     return null
 }

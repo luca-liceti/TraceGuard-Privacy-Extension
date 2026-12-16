@@ -7,6 +7,7 @@ import { SettingsProvider } from './settings-context'
 
 const mocks = vi.hoisted(() => ({
     sites: [] as Array<[string, SiteRiskData]>,
+    openSiteDetails: vi.fn(),
 }))
 
 vi.mock('@/lib/useStorage', () => ({
@@ -17,8 +18,8 @@ vi.mock('@/components/traceguard/auth-provider', () => ({
     useAuth: () => ({ lock: vi.fn() }),
 }))
 
-vi.mock('@/components/traceguard/site-details-panel', () => ({
-    SiteDetailsPanel: () => null,
+vi.mock('@/components/traceguard/site-details-context', () => ({
+    useSiteDetails: () => ({ openSiteDetails: mocks.openSiteDetails }),
 }))
 
 vi.mock('./export-data-dialog', () => ({

@@ -225,7 +225,7 @@ interface GroupedTableBodyProps {
   onToggle: (domain: string) => void
   onViewDetails: (visit: SiteVisit, section?: string) => void
   onExportLog: (visit: SiteVisit) => void
-  onDeleteLog: (visit: SiteVisit) => void
+  onDeleteLog: (target: { visit: SiteVisit; deleteDomain: boolean; visitCount: number }) => void
   t: (key: string, opts?: any) => string
   language: string
 }
@@ -313,6 +313,10 @@ function GroupedTableBody({
                     <span className="mt-0.5 block whitespace-nowrap text-xs text-muted-foreground md:hidden">
                       {formatVisitTime(s.timestamp, language)}
                     </span>
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground xl:hidden">
+                      <span className="lg:hidden">{t("Trackers")}: {s.trackers} · </span>
+                      {t("Cookies")}: {s.cookies}
+                    </span>
                   </div>
                 </div>
               </TableCell>
@@ -350,7 +354,7 @@ function GroupedTableBody({
               </TableCell>
 
               <TableCell className="hidden sm:table-cell">
-                <SectionLink section="inputs" label="Typed data" visit={s} onViewDetails={onViewDetails}>
+                <SectionLink section="inputs" label="Sensitive fields" visit={s} onViewDetails={onViewDetails}>
                   <span>{t(s.inputs)}</span>
                 </SectionLink>
               </TableCell>
@@ -368,7 +372,7 @@ function GroupedTableBody({
                       <MoreVerticalIcon className="size-4" aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-36">
+                  <DropdownMenuContent align="end" className="w-40">
                     <DropdownMenuItem onClick={() => onViewDetails(s)}>
                       {t("View details")}
                     </DropdownMenuItem>
@@ -378,9 +382,9 @@ function GroupedTableBody({
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       className="text-destructive-text focus:text-destructive-text"
-                      onClick={() => onDeleteLog(s)}
+                      onClick={() => onDeleteLog({ visit: s, deleteDomain: isMulti, visitCount: group.visitCount })}
                     >
-                      {t("Delete log")}
+                      {isMulti ? t("Delete all logs") : t("Delete log")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -443,7 +447,7 @@ function GroupedTableBody({
                 </TableCell>
 
                 <TableCell className="hidden sm:table-cell">
-                  <SectionLink section="inputs" label="Typed data" visit={visit} onViewDetails={onViewDetails}>
+                  <SectionLink section="inputs" label="Sensitive fields" visit={visit} onViewDetails={onViewDetails}>
                     <span className="text-sm">{t(visit.inputs)}</span>
                   </SectionLink>
                 </TableCell>
@@ -471,7 +475,7 @@ function GroupedTableBody({
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         className="text-destructive-text focus:text-destructive-text"
-                        onClick={() => onDeleteLog(visit)}
+                        onClick={() => onDeleteLog({ visit, deleteDomain: false, visitCount: 1 })}
                       >
                         {t("Delete log")}
                       </DropdownMenuItem>
@@ -538,7 +542,11 @@ export function DataTable({
   }
 
   const [exportDataOpen, setExportDataOpen] = React.useState(false)
-  const [pendingDelete, setPendingDelete] = React.useState<SiteVisit | null>(null)
+  const [pendingDelete, setPendingDelete] = React.useState<{
+    visit: SiteVisit
+    deleteDomain: boolean
+    visitCount: number
+  } | null>(null)
   const { openSiteDetails } = useSiteDetails()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -584,13 +592,20 @@ export function DataTable({
     }
   }
 
-  const handleDeleteLog = async (visit: SiteVisit) => {
+  const handleDeleteLog = async (target: { visit: SiteVisit; deleteDomain: boolean }) => {
     try {
       const key = await storage.getVaultKey()
+      const { visit, deleteDomain } = target
+      if (deleteDomain) {
+        await storage.removeDetectorLogs((log: any) => log.domain === visit.domain, key)
+        toast.add({ type: "success", title: t("Logs deleted successfully") })
+        return
+      }
       const timeWindow = Math.floor(visit.timestamp / 5000) * 5000
       await storage.removeDetectorLogs((log: any) => {
+        if (log.domain !== visit.domain) return false
         const logTimeWindow = Math.floor(log.timestamp / 5000) * 5000
-        return log.domain === visit.domain && logTimeWindow === timeWindow
+        return logTimeWindow === timeWindow || Math.abs(log.timestamp - visit.timestamp) <= 2500
       }, key)
       toast.add({ type: "success", title: t("Log deleted successfully") })
     } catch (e) {
@@ -751,21 +766,30 @@ export function DataTable({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Delete this log?")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {pendingDelete?.deleteDomain
+                ? t("Delete all {{count}} logs for {{domain}}?", {
+                    count: pendingDelete.visitCount,
+                    domain: pendingDelete.visit.domain,
+                  })
+                : t("Delete this log?")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("This removes the visit from this device. It cannot be undone.")}
+              {pendingDelete?.deleteDomain
+                ? t("This removes every visit recorded for this domain from this device. It cannot be undone.")
+                : t("This removes the visit from this device. It cannot be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                const visit = pendingDelete
+                const target = pendingDelete
                 setPendingDelete(null)
-                if (visit) void handleDeleteLog(visit)
+                if (target) void handleDeleteLog(target)
               }}
             >
-              {t("Delete log")}
+              {pendingDelete?.deleteDomain ? t("Delete all logs") : t("Delete log")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

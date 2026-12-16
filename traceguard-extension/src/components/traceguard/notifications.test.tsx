@@ -61,6 +61,12 @@ describe('NotificationDropdown accessibility', () => {
 
         fireEvent.keyDown(item, { key: 'Delete' });
         await waitFor(() => expect(mocks.removeNotification).toHaveBeenCalledWith('notification-1'));
+
+        mocks.removeNotification.mockClear();
+        const group = screen.getByRole('group', { name: 'Tracker found' });
+        const dismiss = within(group).getByRole('menuitem', { name: 'Dismiss notification' });
+        fireEvent.click(dismiss);
+        await waitFor(() => expect(mocks.removeNotification).toHaveBeenCalledWith('notification-1'));
     });
 
     it('names the menu and uses the checked danger text token', async () => {

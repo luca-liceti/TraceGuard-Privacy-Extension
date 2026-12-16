@@ -178,60 +178,78 @@ export function NotificationDropdown() {
 
                 {recentNotifications.length > 0 ? (
                     <ScrollArea className="h-72">
-                        {recentNotifications.map((notification) => (
-                            <DropdownMenuItem
-                                key={notification.id}
-                                className={cn(
-                                    "flex items-start gap-2 p-3 cursor-pointer relative group",
-                                    !notification.read && "bg-accent/50"
-                                )}
-                                onClick={() => handleNotificationClick(notification)}
-                                aria-label={`${localizeNotification(notification, t).title}. ${t("Press Delete to remove")}`}
-                                aria-keyshortcuts="Delete"
-                                onKeyDown={(e) => {
-                                    if (e.key === "Delete" || e.key === "Backspace") {
-                                        e.preventDefault()
-                                        e.stopPropagation()
-                                        removeNotification(notification.id)
-                                    }
-                                }}
-                            >
-                                <div className="flex-shrink-0 mt-0.5">
-                                    {getSeverityIcon(notification.severity)}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2">
-                                        <p className={cn(
-                                            "text-sm truncate",
-                                            !notification.read && "font-medium"
-                                        )}>
-                                            {localizeNotification(notification, t).title}
-                                        </p>
-                                        {!notification.read && (
-                                            <span
-                                                aria-hidden="true"
-                                                className={cn(
-                                                    "h-2 w-2 rounded-full flex-shrink-0",
-                                                    getSeverityDot(notification.severity)
-                                                )}
-                                            />
-                                        )}
-                                    </div>
-                                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
-                                        {localizeNotification(notification, t).message}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground mt-1.5">
-                                        {formatTimeAgo(notification.timestamp)}
-                                    </p>
-                                </div>
-                                <span
-                                    aria-hidden="true"
-                                    className="pointer-events-none flex h-6 w-6 items-center justify-center rounded-md opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 flex-shrink-0"
+                        {recentNotifications.map((notification) => {
+                            const localized = localizeNotification(notification, t)
+                            return (
+                                <div
+                                    key={notification.id}
+                                    role="group"
+                                    aria-label={localized.title}
+                                    className={cn(
+                                        "group flex items-start gap-1 pr-1.5 rounded-sm",
+                                        !notification.read && "bg-accent/50"
+                                    )}
                                 >
-                                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                </span>
-                            </DropdownMenuItem>
-                        ))}
+                                    <DropdownMenuItem
+                                        className="flex flex-1 min-w-0 items-start gap-2 p-3 cursor-pointer"
+                                        onClick={() => handleNotificationClick(notification)}
+                                        aria-label={`${localized.title}. ${t("Press Delete to remove")}`}
+                                        aria-keyshortcuts="Delete"
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Delete" || e.key === "Backspace") {
+                                                e.preventDefault()
+                                                e.stopPropagation()
+                                                removeNotification(notification.id)
+                                            }
+                                        }}
+                                    >
+                                        <div className="flex-shrink-0 mt-0.5">
+                                            {getSeverityIcon(notification.severity)}
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <p className={cn(
+                                                    "text-sm truncate",
+                                                    !notification.read && "font-medium"
+                                                )}>
+                                                    {localized.title}
+                                                </p>
+                                                {!notification.read && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className={cn(
+                                                            "h-2 w-2 rounded-full flex-shrink-0",
+                                                            getSeverityDot(notification.severity)
+                                                        )}
+                                                    />
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+                                                {localized.message}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground mt-1.5">
+                                                {formatTimeAgo(notification.timestamp)}
+                                            </p>
+                                        </div>
+                                    </DropdownMenuItem>
+                                    <Button
+                                        type="button"
+                                        role="menuitem"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={t("Dismiss notification")}
+                                        title={`${t("Dismiss notification")}: ${localized.title}`}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            removeNotification(notification.id)
+                                        }}
+                                        className="mt-2.5 h-6 w-6 shrink-0 text-muted-foreground opacity-70 transition-opacity hover:text-foreground hover:opacity-100 focus-visible:opacity-100"
+                                    >
+                                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                    </Button>
+                                </div>
+                            )
+                        })}
                     </ScrollArea>
                 ) : (
                     <div className="py-8 text-center text-muted-foreground">

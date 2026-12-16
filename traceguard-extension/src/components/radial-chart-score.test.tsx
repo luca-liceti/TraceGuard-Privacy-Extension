@@ -68,4 +68,12 @@ describe('privacy score ring', () => {
         expect(screen.getByText('No data yet')).toBeInTheDocument();
         expect(screen.queryByRole('img')).not.toBeInTheDocument();
     });
+
+    it('matches status band and aria-label to the rounded displayed score', () => {
+        renderChart({ state: { ups: 79.6 } as AppState });
+        const chart = screen.getByRole('img');
+        expect(chart).toHaveAttribute('aria-label', 'Privacy Score: 80/100, Excellent');
+        expect(screen.getByText('80')).toBeInTheDocument();
+    });
 });
+

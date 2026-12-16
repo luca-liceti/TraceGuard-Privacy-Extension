@@ -42,18 +42,17 @@ interface LayoutProps {
 }
 
 export default function Layout({ children }: LayoutProps) {
-  const { theme } = useTheme()
+  const { resolvedTheme } = useTheme()
   // Auto-collapse the sidebar when the window gets too small, expand when it
   // returns to a normal size (see useAutoCollapseSidebar).
   const [sidebarOpen, setSidebarOpen] = useAutoCollapseSidebar()
 
   // next-themes puts the `dark` class on <html>, so the theme is already applied
-  // before this renders; the extra class below is a belt-and-braces match for the
-  // shadcn template. No mount guard is needed: this is a Vite SPA with no
-  // server render, so gating on `mounted` only added a blank first frame.
+  // before this renders; the extra class below uses resolvedTheme so "system"
+  // in dark mode matches the document class.
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
-      <div className={`flex min-h-screen w-full ${theme === "dark" ? "dark" : ""}`}>
+      <div className={`flex min-h-screen w-full ${resolvedTheme === "dark" ? "dark" : ""}`}>
         <AppSidebar />
         <SidebarInset>
           <SiteHeader />

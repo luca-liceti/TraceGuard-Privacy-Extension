@@ -41,7 +41,7 @@ export function NavMain({
   const routeFor = (url: string) => url.replace(/^#/, "")
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{t("Platform")}</SidebarGroupLabel>
+      <SidebarGroupLabel className="sr-only">{t("Navigation")}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           if (item.items && item.items.length > 0) {

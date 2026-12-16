@@ -76,16 +76,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="pointer-events-none">
-              <div className="flex aspect-square size-8 items-center justify-center group-data-[state=expanded]:-ml-2 group-data-[state=expanded]:-mr-2">
-                <ShieldUser className="size-6 text-foreground" />
+            <div className="flex h-12 items-center gap-2 px-2 text-left text-sm">
+              <div className="flex aspect-square size-8 shrink-0 items-center justify-center">
+                <ShieldUser className="size-6 text-foreground" aria-hidden="true" />
               </div>
-              <div className="flex min-w-0 flex-1 items-center text-left text-sm leading-tight">
-                {/* One truncation point for the whole title: long translations
-                    such as "Tableau de bord" used to be cut mid-word. */}
-                {/* 16px, not 18px: the sidebar gives the title about 200px, and
-                    the wider fallback face used when Inter is not installed
-                    pushed 18px past that, so the last letters were ellipsized. */}
+              <div className="flex min-w-0 flex-1 items-center text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                 <span
                   className="truncate font-semibold text-base text-foreground"
                   title={`${t("TraceGuard")} ${t("Dashboard")}`}
@@ -93,7 +88,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   {t("TraceGuard")} <span className="text-muted-foreground">{t("Dashboard")}</span>
                 </span>
               </div>
-            </SidebarMenuButton>
+            </div>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -101,7 +96,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain items={navItems} />
       </SidebarContent>
       <SidebarFooter>
-        <NavFooter user={{ name: userName || t("User"), email: "TraceGuard Vault" }} />
+        <NavFooter user={{ name: userName || t("User") }} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

@@ -51,9 +51,8 @@ import { useSiteCache } from "@/lib/useStorage"
 import { storage } from "@/lib/storage"
 import { ExportDataDialog } from "./export-data-dialog"
 import { useSettingsModal } from "./settings-context"
-import { SiteDetailsPanel } from "./site-details-panel"
+import { useSiteDetails } from "./site-details-context"
 import { SafetyBadge } from "./safety-badge"
-import { getSafetyLevel } from "@/lib/risk-utils"
 import { SiteRiskData } from "@/lib/types"
 import { useAuth } from "@/components/traceguard/auth-provider"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -73,14 +72,11 @@ export function SearchCommand() {
   const [siteSearch, setSiteSearch] = React.useState("")
   const { sites } = useSiteCache()
   const { setSettingsOpen, setActiveTab } = useSettingsModal()
+  const { openSiteDetails: openSharedSiteDetails } = useSiteDetails()
   const navigate = useNavigate()
   const { lock } = useAuth()
   const isMobile = useIsMobile()
 
-  // State for Site Details Panel
-  const [selectedSiteData, setSelectedSiteData] = React.useState<SiteRiskData | null>(null)
-  const [selectedDomain, setSelectedDomain] = React.useState<string>("")
-  const [isSitePanelOpen, setIsSitePanelOpen] = React.useState(false)
   const [exportOpen, setExportOpen] = React.useState(false)
   const [pendingConfirm, setPendingConfirm] = React.useState<ConfirmAction | null>(null)
 
@@ -113,12 +109,10 @@ export function SearchCommand() {
     }, 50)
   }
 
-  const openSiteDetails = (domain: string, data: SiteRiskData) => {
+  const openSiteDetails = (domain: string) => {
     setOpen(false)
     setTimeout(() => {
-      setSelectedDomain(domain)
-      setSelectedSiteData(data)
-      setIsSitePanelOpen(true)
+      openSharedSiteDetails(domain)
     }, 50)
   }
 
@@ -134,14 +128,8 @@ export function SearchCommand() {
   }
 
   const handleLockExtension = () => {
-    requestConfirmation({
-      title: t("Lock TraceGuard?"),
-      description: t("You will need to re-enter your Master Password to continue."),
-      confirmLabel: t("Lock Extension"),
-      onConfirm: () => {
-        lock()
-      },
-    })
+    setOpen(false)
+    lock()
   }
 
   const handleExportData = () => {
@@ -177,7 +165,7 @@ export function SearchCommand() {
         toast.add({
           type: "success",
           title: t("Privacy Score Reset"),
-          description: t("Your UPS has been reset to 100."),
+          description: t("Your Privacy Score has been reset to 100."),
         })
       },
     })
@@ -210,19 +198,19 @@ export function SearchCommand() {
   // ── Render helpers ─────────────────────────────────────────────────────────
 
   const SiteItem = ({ domain, data }: { domain: string; data: SiteRiskData }) => {
-    const wss = data.wss || 0
+    const wss = typeof data.wss === "number" ? data.wss : null
     return (
       <CommandItem
         key={String(domain)}
         value={String(domain)}
-        onSelect={() => openSiteDetails(domain, data)}
+        onSelect={() => openSiteDetails(domain)}
         className="flex items-center justify-between group"
       >
         <div className="flex items-center flex-1 min-w-0 mr-4">
           <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{domain}</span>
         </div>
-        <SafetyBadge score={wss} className="shrink-0" />
+        {wss !== null && <SafetyBadge score={wss} className="shrink-0" />}
       </CommandItem>
     )
   }
@@ -301,15 +289,19 @@ export function SearchCommand() {
               <HelpCircle className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Help & Documentation")}</span>
             </CommandItem>
+            <CommandItem value={`${t("Privacy policy")} privacy policy data collection`} onSelect={() => goTo("/privacy-policy")}>
+              <ShieldUser className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Privacy policy")}</span>
+            </CommandItem>
           </CommandGroup>
 
           <CommandSeparator />
 
           {/* ── Quick Actions ─────────────────────────────────────────────── */}
           <CommandGroup heading={t("Quick Actions")}>
-            <CommandItem value={`${t("Lock Extension")} lock extension vault security`} onSelect={handleLockExtension}>
+            <CommandItem value={`${t("Lock Vault")} lock vault extension security`} onSelect={handleLockExtension}>
               <Lock className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t("Lock Extension")}</span>
+              <span>{t("Lock Vault")}</span>
             </CommandItem>
             <CommandItem value={`${t("Export Data")} export data backup download json`} onSelect={handleExportData}>
               <Download className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -347,17 +339,13 @@ export function SearchCommand() {
               <Power className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Extension Enabled")}</span>
             </CommandItem>
-            <CommandItem value={`${t("PII Detection")} pii detection privacy monitor personal data`} onSelect={() => openSettings("privacy")}>
+            <CommandItem value={`${t("Personal Information Detection")} pii detection privacy monitor personal data`} onSelect={() => openSettings("privacy")}>
               <ShieldUser className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t("PII Detection")}</span>
+              <span>{t("Personal Information Detection")}</span>
             </CommandItem>
             <CommandItem value={`${t("Vault Auto-Lock")} vault auto-lock auto lock timeout`} onSelect={() => openSettings("privacy")}>
               <Lock className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Vault Auto-Lock")}</span>
-            </CommandItem>
-            <CommandItem value={`${t("Safety Threshold")} safety threshold alert level risk trigger`} onSelect={() => openSettings("privacy")}>
-              <AlertTriangle className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t("Safety Threshold")}</span>
             </CommandItem>
           </CommandGroup>
 
@@ -368,6 +356,10 @@ export function SearchCommand() {
             <CommandItem value={`${t("Alert Level")} notifications alert level silent balanced aggressive`} onSelect={() => openSettings("notifications")}>
               <Bell className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Alert Level")}</span>
+            </CommandItem>
+            <CommandItem value={`${t("Safety Threshold")} safety threshold alert level risk trigger`} onSelect={() => openSettings("notifications")}>
+              <AlertTriangle className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Safety Threshold")}</span>
             </CommandItem>
           </CommandGroup>
 
@@ -415,18 +407,6 @@ export function SearchCommand() {
           )}
         </CommandList>
       </CommandDialog>
-
-      {/* Site Details Panel */}
-      <SiteDetailsPanel
-        siteData={selectedSiteData}
-        legacyDetails={selectedSiteData?.detectionDetails}
-        domain={selectedDomain}
-        timestamp={Number(selectedSiteData?.lastAnalyzed) || 0}
-        wss={selectedSiteData?.wss || 0}
-        safetyLevel={getSafetyLevel(selectedSiteData?.wss || 0)}
-        open={isSitePanelOpen}
-        onOpenChange={setIsSitePanelOpen}
-      />
 
       <ExportDataDialog open={exportOpen} onOpenChange={setExportOpen} />
 

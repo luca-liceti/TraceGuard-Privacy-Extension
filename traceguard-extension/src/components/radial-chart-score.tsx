@@ -54,7 +54,8 @@ export function RadialChartScore({
   const [now] = React.useState(() => Date.now())
   const [reduceMotion, setReduceMotion] = React.useState(false)
   const targetScore = Math.max(0, Math.min(100, state?.ups ?? 100))
-  const status = getStatusConfig(targetScore)
+  const displayScore = Math.round(targetScore)
+  const status = getStatusConfig(displayScore)
 
   React.useEffect(() => {
     if (typeof window.matchMedia !== "function") return
@@ -72,20 +73,27 @@ export function RadialChartScore({
 
   // Anchor the change at the score the user had when the 30-day window began
   // (the last recorded point before it), matching the history chart's series.
-  const beforeWindow = history.filter(entry => entry.timestamp < windowStart)
+  const sortedHistory = React.useMemo(
+    () => [...history].sort((a, b) => a.timestamp - b.timestamp),
+    [history]
+  )
+  const beforeWindow = sortedHistory.filter(entry => entry.timestamp < windowStart)
   const anchorScore = beforeWindow.length > 0 ? beforeWindow[beforeWindow.length - 1].ups : 100
-  const scoreChange = targetScore - anchorScore
+  const scoreChange = displayScore - Math.round(anchorScore)
   const isUp = scoreChange > 0
   const isStable = scoreChange === 0
   const timeText = t("this month")
 
   const chartData = [
-    { name: "score", visitors: targetScore, fill: "var(--color-score)" },
+    { name: "score", visitors: displayScore, fill: "var(--color-score)" },
   ]
 
-  const lastDrop = piiEvents
-    .filter(event => event.scoreImpact < 0 && event.timestamp >= windowStart && event.timestamp <= now)
-    .sort((a, b) => b.timestamp - a.timestamp)[0]
+  const lastDrop = React.useMemo(
+    () => piiEvents
+      .filter(event => event.scoreImpact < 0 && event.timestamp >= windowStart)
+      .sort((a, b) => b.timestamp - a.timestamp)[0],
+    [piiEvents, windowStart]
+  )
 
   return (
     <Card className="flex h-full flex-col">
@@ -105,7 +113,7 @@ export function RadialChartScore({
           <ChartContainer
             config={chartConfig}
             role="img"
-            aria-label={`${t("Privacy Score")}: ${Math.ceil(targetScore)}/100, ${t(status.label)}`}
+            aria-label={`${t("Privacy Score")}: ${displayScore}/100, ${t(status.label)}`}
             className="mx-auto aspect-square w-full max-w-[250px]"
           >
             {/* Ring geometry follows the shadcn radial-text block. Recharts 2
@@ -150,7 +158,7 @@ export function RadialChartScore({
                             y={viewBox.cy}
                             className="fill-foreground text-4xl font-bold"
                           >
-                            {Math.ceil(chartData[0].visitors)}
+                            {displayScore}
                           </tspan>
                           <tspan
                             x={viewBox.cx}
@@ -174,7 +182,7 @@ export function RadialChartScore({
           <div className="flex items-center justify-center gap-2 text-center font-medium leading-none">
             {isStable
               ? `${t("Score is stable")} ${timeText}`
-              : `${t("Trending")} ${isUp ? t("up") : t("down")} ${t("by")} ${Math.ceil(Math.abs(scoreChange))} ${t("pts")} ${timeText}`}
+              : `${t("Trending")} ${isUp ? t("up") : t("down")} ${t("by")} ${Math.abs(scoreChange)} ${t("pts")} ${timeText}`}
             {isStable
               ? <Minus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               : isUp

@@ -20,6 +20,6 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
   { accessorKey: "safetyLevel", header: t("Site safety") },
   { accessorKey: "trackers", header: t("Trackers") },
   { accessorKey: "cookies", header: t("Cookies") },
-  { accessorKey: "inputs", header: t("Typed data") },
+  { accessorKey: "inputs", header: t("Sensitive fields") },
   { id: "actions", header: t("Actions") },
 ]
