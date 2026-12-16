@@ -1126,11 +1126,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             sendResponse({ success: false, error: 'No domain provided' });
             return true;
         }
-        storage.getSettings().then(async (settings) => {
-            const whitelist = settings.whitelist || [];
-            if (!whitelist.some(w => w.toLowerCase() === domain)) {
-                await storage.updateSettings({ whitelist: [...whitelist, domain] });
-            }
+        storage.updateSettings(current => {
+            const whitelist = current.whitelist || [];
+            if (whitelist.some(w => w.toLowerCase() === domain)) return {};
+            return { whitelist: [...whitelist, domain] };
+        }).then(() => {
             sendResponse({ success: true, domain });
         }).catch(error => {
             recordError('Add to allow list failed', String(error));
@@ -1958,10 +1958,11 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
     // The user vouched for the site from the confirmation card: add it to the
     // allow list and treat this entry as expected use (no penalty).
     if (confirmedSafe) {
-        const whitelist = settings.whitelist || [];
-        if (!whitelist.some(w => domainMatches(event.site.toLowerCase(), w.toLowerCase()))) {
-            await storage.updateSettings({ whitelist: [...whitelist, event.site] });
-        }
+        await storage.updateSettings(current => {
+            const whitelist = current.whitelist || [];
+            if (whitelist.some(w => domainMatches(event.site.toLowerCase(), w.toLowerCase()))) return {};
+            return { whitelist: [...whitelist, event.site] };
+        });
         decision = {
             penalize: false,
             reason: 'whitelisted',

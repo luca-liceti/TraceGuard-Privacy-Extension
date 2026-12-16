@@ -25,7 +25,7 @@ each task checked against the code on the date above.
   Store dashboard.
 
 Last checks (December 16, 2026): `npm run build` (which runs the typecheck)
-exits 0, `npm run lint` reports 0 errors, and `npm run test:run` passes 854
+exits 0, `npm run lint` reports 0 errors, and `npm run test:run` passes 860
 tests with 6 skipped. The Playwright end-to-end specs were not rerun after the
 dashboard table column change.
 
@@ -36,9 +36,9 @@ https://github.com/luca-liceti/TraceGuard-Privacy-Extension/releases/tag/untagge
 
 ## Where the version stands
 
-- `traceguard-extension/package.json` is at 2.7.0. The newest git tag is
-  `v2.0.1`. The top `CHANGELOG.md` section is v2.7.0.
-- So 2.7.0 is written and tested, but it is not tagged and not on the store.
+- `traceguard-extension/package.json` is at 2.7.1. The newest git tag is
+  `v2.0.1`. The top `CHANGELOG.md` section is v2.7.1.
+- So 2.7.1 is written and tested, but it is not tagged and not on the store.
   This is the same drift T9 exists to stop.
 
 ## P0: ship the current build
@@ -851,7 +851,12 @@ Project completion is not "no more ideas". It is this state:
   cached site details, exact reset scope, watcher and company counts, popup and
   panel wrapping, mobile sidebar and search, import confirmation, PII card
   focus and motion, overclaim copy, Contrast tokens, and localized dates.
-  Full tests pass 854 tests with 6 skipped; `npm run build` and `npm run lint`
+  A post-commit audit pass fixed four data defects on Your Footprint: settings
+  writes are serialized and use the freshest stored list so two quick Allow
+  clicks both survive, the page surfaces settings read failures with Retry, the
+  weekly digest drops trackers stopped before loading, and a current low score
+  gets its own "Site now scores low" reason. Regression tests cover each fix.
+  Full tests pass 860 tests with 6 skipped; `npm run build` and `npm run lint`
   pass. Visual check on the built extension in Chromium at 360px and 1280px in
   light and dark covered Overview, Your Footprint, and Rankings & Stats with
   seeded long-domain data, an expanded table row, and a focus ring; there was

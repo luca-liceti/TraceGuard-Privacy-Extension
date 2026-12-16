@@ -23,10 +23,11 @@
 import axe from 'axe-core'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
 import { buildExposureReport } from '@/lib/exposure'
+import { storage } from '@/lib/storage'
 import CompanyPage from './company'
 import ExposurePage, { buildSiteSummaries } from './exposure'
 
@@ -58,10 +59,11 @@ async function seed(options: {
     exposure: Record<string, string[]>
     siteCache?: Record<string, unknown>
     whitelist?: string[]
+    piiEvents?: unknown[]
 }) {
     await chrome.storage.local.set({
         crossSiteExposure: options.exposure,
-        piiDetections: [],
+        piiDetections: options.piiEvents ?? [],
         // The cache is read from its shards, not the legacy blob. The shard
         // number only picks a bucket, so one shard is enough for the fixture.
         'siteCache:v1:00': options.siteCache ?? {},
@@ -175,6 +177,14 @@ describe('site ledger', () => {
                 'flagged.com': site('flagged.com', { visitCount: 1, wss: 30 }),
                 'safe.com': site('safe.com', { visitCount: 12, wss: 92 }),
             },
+            piiEvents: [{
+                timestamp: Date.now(),
+                site: 'flagged.com',
+                fieldType: 'email',
+                sensitivity: 'MEDIUM',
+                siteWSS: 30,
+                scoreImpact: -2,
+            }],
         })
         renderPage()
 
@@ -199,6 +209,49 @@ describe('site ledger', () => {
 
         fireEvent.click(within(region).getByRole('button', { name: 'View details: flagged.com' }))
         expect(await screen.findByRole('dialog', { name: 'flagged.com' })).toBeInTheDocument()
+    })
+
+    it('labels a low current score as a current problem, not an entry-time one', async () => {
+        await seed({
+            exposure: { email: ['dropped.example'] },
+            siteCache: { 'dropped.example': site('dropped.example', { visitCount: 5, wss: 30 }) },
+            piiEvents: [{
+                timestamp: Date.now(),
+                site: 'dropped.example',
+                fieldType: 'email',
+                sensitivity: 'MEDIUM',
+                siteWSS: 90,
+                scoreImpact: -1,
+            }],
+        })
+        renderPage()
+
+        const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
+        expect(within(region).getByText(/Site now scores low/)).toBeInTheDocument()
+        expect(within(region).queryByText(/Entered while the site scored low/)).not.toBeInTheDocument()
+    })
+
+    it('shows a retry card when settings cannot be read, then recovers on Try again', async () => {
+        await seed({
+            exposure: { email: ['once.com'] },
+            siteCache: { 'once.com': site('once.com') },
+        })
+        const getSettingsSpy = vi.spyOn(storage, 'getSettings')
+            .mockRejectedValueOnce(new Error('settings read failed'))
+        try {
+            renderPage()
+            const alert = await screen.findByRole('alert')
+            expect(alert).toHaveTextContent('Could not load your footprint')
+            expect(screen.queryByRole('region', { name: 'Sites where you typed data' })).not.toBeInTheDocument()
+
+            fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+
+            const region = await screen.findByRole('region', { name: 'Sites where you typed data' })
+            expect(await within(region).findByRole('button', { name: 'View details: once.com' })).toBeInTheDocument()
+            expect(getSettingsSpy).toHaveBeenCalledTimes(2)
+        } finally {
+            getSettingsSpy.mockRestore()
+        }
     })
 
     it('says when a site has not been analyzed yet', async () => {
@@ -509,5 +562,50 @@ describe('allow control on Your Footprint', () => {
         // Both the parent entry and the exact host have to go. Leaving either
         // one behind would keep the row allowed after the click.
         await waitFor(async () => expect(await storedWhitelist()).toEqual([]))
+    })
+
+    it('keeps both sites when two rows are allowed before the first save finishes', async () => {
+        await seed({
+            exposure: { email: ['first.example', 'second.example'] },
+            siteCache: {
+                'first.example': site('first.example'),
+                'second.example': site('second.example'),
+            },
+        })
+        type MockSet = {
+            getMockImplementation: () => ((items: Record<string, unknown>) => Promise<void>) | undefined
+            mockImplementation: (fn: (items: Record<string, unknown>) => Promise<void>) => unknown
+        }
+        const setMock = chrome.storage.local.set as unknown as MockSet
+        const originalSet = setMock.getMockImplementation()
+        if (!originalSet) throw new Error('storage set mock is missing')
+        let releaseFirstSave: (() => void) | undefined
+        const gate = new Promise<void>((resolve) => { releaseFirstSave = resolve })
+        let gated = false
+        setMock.mockImplementation((items) => {
+            if (!gated && 'settings' in items) {
+                gated = true
+                return gate.then(() => originalSet(items))
+            }
+            return originalSet(items)
+        })
+        try {
+            renderPage()
+            const first = await screen.findByRole('button', { name: 'Allow: first.example' })
+            const second = await screen.findByRole('button', { name: 'Allow: second.example' })
+            await waitFor(() => expect(first).toBeEnabled())
+            await waitFor(() => expect(second).toBeEnabled())
+
+            fireEvent.click(first)
+            fireEvent.click(second)
+            releaseFirstSave?.()
+
+            await waitFor(async () => {
+                expect((await storedWhitelist()).sort()).toEqual(['first.example', 'second.example'])
+            })
+        } finally {
+            releaseFirstSave?.()
+            setMock.mockImplementation(originalSet)
+        }
     })
 })

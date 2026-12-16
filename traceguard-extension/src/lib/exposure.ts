@@ -83,6 +83,7 @@ export type SurpriseReason =
     | 'single-visit'        // the site was visited only once
     | 'dormant'             // no visit recorded in a long time
     | 'low-trust'           // data was entered while the site scored poorly
+    | 'scores-low-now'      // the site scores poorly now, though it did not at entry
     | 'not-recently-visited'; // no current site-cache entry at all
 
 /** One domain that received one kind of personal data. */
@@ -204,15 +205,17 @@ function judge(
     }
 
     // The entry-time score records how risky the site was when the data was
-    // typed. The current cached score records how risky it is now. Either one
-    // below the threshold is a reason to look at the site again.
+    // typed. The current cached score records how risky it is now. Keep the
+    // two reasons distinct so the label never says "entered low" for a site
+    // that was safe at entry and only dropped later.
     const entryScore = minWssAtEntry;
     const currentScore = site?.wss;
-    if (
-        (typeof entryScore === 'number' && entryScore < LOW_TRUST_WSS)
-        || (typeof currentScore === 'number' && currentScore < LOW_TRUST_WSS)
-    ) {
+    const entryLow = typeof entryScore === 'number' && entryScore < LOW_TRUST_WSS;
+    const currentLow = typeof currentScore === 'number' && currentScore < LOW_TRUST_WSS;
+    if (entryLow) {
         reasons.push('low-trust');
+    } else if (currentLow) {
+        reasons.push('scores-low-now');
     }
 
     return reasons;

@@ -256,6 +256,15 @@ describe('storage.getSettings', () => {
         expect(settings.enabled).toBe(false);
         expect(settings.notifications).toBe(true); // default preserved
     });
+
+    it('serializes concurrent reducer writes so neither update is lost', async () => {
+        await Promise.all([
+            storage.updateSettings(current => ({ whitelist: [...current.whitelist, 'first.example'] })),
+            storage.updateSettings(current => ({ whitelist: [...current.whitelist, 'second.example'] })),
+        ]);
+        const settings = await storage.getSettings();
+        expect(settings.whitelist).toEqual(['first.example', 'second.example']);
+    });
 });
 
 // =============================================================================

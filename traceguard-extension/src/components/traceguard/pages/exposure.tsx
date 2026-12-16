@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { LoadingSpinner } from "@/components/ui/pending"
-import { useExposureReport, useSettings } from "@/lib/useStorage"
+import { useExposureReport, useSettingsState } from "@/lib/useStorage"
 import { cn } from "@/lib/utils"
 import { SafetyBadge } from "@/components/traceguard/safety-badge"
 import { storage } from "@/lib/storage"
@@ -80,6 +80,7 @@ function useReasonLabel() {
             case 'single-visit': return t("Visited once")
             case 'dormant': return t("Not visited in a long time")
             case 'low-trust': return t("Entered while the site scored low")
+            case 'scores-low-now': return t("Site now scores low")
             case 'not-recently-visited': return t("Not in your recent sites")
             default: return ''
         }
@@ -112,10 +113,12 @@ function allowEntryFor(domain: string, whitelist: string[]): string | undefined 
  * page that lowers safety, which is why the state stays visible on the row and
  * a second click takes it back.
  */
-function useAllowList() {
+function useAllowList(settings: { whitelist?: string[] } | null) {
     const { t } = useTranslation()
-    const settings = useSettings()
     const [savingDomains, setSavingDomains] = React.useState<Set<string>>(() => new Set())
+    // A synchronous guard closes the gap before React disables the clicked
+    // button, so a fast double tap cannot queue an add and a remove together.
+    const savingRef = React.useRef<Set<string>>(new Set())
 
     const whitelist = React.useMemo(() => settings?.whitelist ?? [], [settings])
     // A click before the stored list arrives would write only the new host and
@@ -129,20 +132,30 @@ function useAllowList() {
 
     const toggleAllow = React.useCallback(async (domain: string) => {
         const host = domain.toLowerCase()
-        const covering = allowEntryFor(host, whitelist)
-        // Removing every covering entry is what actually un-allows the row:
-        // dropping only the first one would leave a parent or duplicate entry
-        // vouching for it, and the row would still read as allowed.
-        const next = covering === undefined
-            ? [...whitelist, host]
-            : whitelist.filter(entry => !entryCovers(host, entry))
+        if (savingRef.current.has(host)) return
+        // Decide the intent from the row the user clicked, then apply it to the
+        // freshest stored list inside the serialized settings write. Two quick
+        // row clicks therefore both survive instead of the last one winning
+        // from a stale whitelist snapshot.
+        const adding = allowEntryFor(host, whitelist) === undefined
 
+        savingRef.current.add(host)
         setSavingDomains(prev => new Set(prev).add(host))
         try {
-            await storage.updateSettings({ whitelist: next })
+            await storage.updateSettings(current => {
+                const list = current.whitelist ?? []
+                if (adding) {
+                    const alreadyCovered = list.some(entry => entryCovers(host, entry))
+                    return alreadyCovered ? {} : { whitelist: [...list, host] }
+                }
+                // Removing every covering entry is what actually un-allows the row:
+                // dropping only the first one would leave a parent or duplicate entry
+                // vouching for it, and the row would still read as allowed.
+                return { whitelist: list.filter(entry => !entryCovers(host, entry)) }
+            })
             toast.add({
                 type: 'success',
-                title: covering === undefined ? t('Added to allow list') : t('Removed from allow list'),
+                title: adding ? t('Added to allow list') : t('Removed from allow list'),
                 description: domain,
             })
         } catch (error) {
@@ -156,6 +169,7 @@ function useAllowList() {
                 priority: 'high',
             })
         } finally {
+            savingRef.current.delete(host)
             setSavingDomains(prev => {
                 const nextSaving = new Set(prev)
                 nextSaving.delete(host)
@@ -596,8 +610,15 @@ export default function ExposurePage() {
     const { t } = useTranslation()
     const { report, siteCache, piiEvents, isLoading, error, reload } = useExposureReport()
     const reasonLabel = useReasonLabel()
-    const settings = useSettings()
+    const settingsState = useSettingsState()
+    const settings = settingsState.settings
     const threshold = settings?.wssThreshold ?? 60
+    const pageLoading = isLoading || settingsState.isLoading
+    const pageError = error ?? settingsState.error
+    const retryPage = () => {
+        reload()
+        settingsState.reload()
+    }
     const plural = usePlural()
     const { openSiteDetails } = useSiteDetails()
 
@@ -614,7 +635,7 @@ export default function ExposurePage() {
     )
 
     // One allow list for the whole page rather than a subscription per row.
-    const { isAllowed, toggleAllow, isSaving, ready } = useAllowList()
+    const { isAllowed, toggleAllow, isSaving, ready } = useAllowList(settings)
 
     const siteSummaries = React.useMemo(() => buildSiteSummaries(report), [report])
     const rankByDomain = React.useMemo(
@@ -697,13 +718,13 @@ export default function ExposurePage() {
                 )}
             </div>
 
-            {isLoading ? (
+            {pageLoading ? (
                 <Card>
                     <CardContent className="flex items-center justify-center py-12">
                         <LoadingSpinner label={t("Loading...")} />
                     </CardContent>
                 </Card>
-            ) : error ? (
+            ) : pageError ? (
                 <Card role="alert">
                     <CardContent className="flex flex-col items-center justify-center gap-3 py-10 text-center">
                         <AlertCircle className="size-5 text-muted-foreground" aria-hidden="true" />
@@ -713,7 +734,7 @@ export default function ExposurePage() {
                                 {t("Your data is still on this device. Try again to reload it.")}
                             </p>
                         </div>
-                        <Button variant="outline" size="sm" onClick={reload}>
+                        <Button variant="outline" size="sm" onClick={retryPage}>
                             {t("Try again")}
                         </Button>
                     </CardContent>

@@ -411,10 +411,23 @@ export const storage = {
         return { ...DEFAULT_SETTINGS, ...(result.settings || {}) };
     },
 
-    updateSettings: async (settings: Partial<UserSettings>): Promise<void> => {
-        const current = await storage.getSettings();
-        await storage.set({ settings: { ...current, ...settings } });
-    },
+    // Serializes settings writes. A caller may pass a partial patch or a reducer
+    // that computes the patch from the freshest stored settings inside the
+    // chain, so concurrent read-modify-write callers (two allow toggles, an
+    // allow toggle and a background confirmation) never overwrite each other.
+    updateSettings: (function() {
+        let chain: Promise<void> = Promise.resolve();
+        return (settings: Partial<UserSettings> | ((current: UserSettings) => Partial<UserSettings>)): Promise<void> => {
+            const run = chain.then(async () => {
+                const current = await storage.getSettings();
+                const patch = typeof settings === 'function' ? settings(current) : settings;
+                await storage.set({ settings: { ...current, ...patch } });
+            });
+            // Keep the chain alive after a failed write so later writes still run.
+            chain = run.catch((error) => captureError('storage', error, 'settings_write_failed'));
+            return run;
+        };
+    })(),
 
     // Helper to get app state with defaults
     getState: async (): Promise<AppState> => {

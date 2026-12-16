@@ -93,6 +93,31 @@ describe('buildWeeklyDigest', () => {
         expect(digest.trackerOrganizations).toEqual(['Google', 'Meta']);
     });
 
+    it('excludes tracker companies stopped before they loaded', () => {
+        const blockedSite = site({
+            domain: 'blocked.example',
+            lastAnalyzed: now,
+            enrichedDetails: {
+                trackers: {
+                    items: [
+                        { organization: 'Blocked Co', status: 'blockedByBrowser' },
+                        { organization: 'Legacy Blocked', status: 'blocked' },
+                        { organization: 'Loaded Co', status: 'active' },
+                        { organization: 'Unknown Status Co' },
+                    ],
+                    summary: { total: 4, active: 1, blockedByBrowser: 2, byCategory: {} },
+                },
+            } as SiteRiskData['enrichedDetails'],
+        });
+        const digest = buildWeeklyDigest({
+            now,
+            piiEvents: [],
+            siteCache: { 'blocked.example': blockedSite },
+        });
+
+        expect(digest.trackerOrganizations).toEqual(['Loaded Co', 'Unknown Status Co']);
+    });
+
     it('reports a quiet week without inventing activity', () => {
         const digest = buildWeeklyDigest({ now, piiEvents: [], siteCache: {} });
 

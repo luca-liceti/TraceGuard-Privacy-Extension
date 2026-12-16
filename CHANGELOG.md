@@ -2,6 +2,15 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.1
+
+**What was fixed**
+
+- Allowing two sites quickly on Your Footprint no longer drops one of them. Settings writes are serialized, and read-modify-write updates use the freshest stored list, including allow actions from the background worker.
+- Your Footprint now shows its error card with Try again when settings cannot be read, instead of rendering with the default threshold and disabled Allow controls.
+- The weekly digest no longer counts tracker companies whose requests were stopped before they loaded, so it agrees with the tracker list and company pages.
+- A site that was safe when you typed data and scores low now gets the reason Site now scores low, instead of saying it scored low at entry.
+
 ## v2.7.0
 
 **What's new**

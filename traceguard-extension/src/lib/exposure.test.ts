@@ -219,7 +219,9 @@ describe('buildExposureReport', () => {
 
         const site = report.handedOver[0].sites[0];
         expect(site.surprising).toBe(true);
-        expect(site.reasons).toContain('low-trust');
+        // The site was safe at entry; the reason must not say otherwise.
+        expect(site.reasons).toContain('scores-low-now');
+        expect(site.reasons).not.toContain('low-trust');
     });
 
     it('flags a domain with no site-cache entry as no longer visited', () => {

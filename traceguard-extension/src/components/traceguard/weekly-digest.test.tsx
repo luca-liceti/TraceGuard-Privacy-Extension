@@ -236,6 +236,33 @@ describe('weekly digest', () => {
         expect(within(section).getByRole('link', { name: 'Org 5' })).toHaveAttribute('href', '/company/Org%205')
     })
 
+    it('does not count a tracker company that was stopped before it loaded', async () => {
+        await chrome.storage.local.set({
+            piiDetections: [],
+            crossSiteExposure: { email: ['blocked.example'] },
+            'siteCache:v1:00': {
+                'blocked.example': {
+                    domain: 'blocked.example',
+                    wss: 80,
+                    breakdown,
+                    lastAnalyzed: now - DAY,
+                    enrichedDetails: {
+                        trackers: {
+                            items: [{ organization: 'Blocked Co', status: 'blockedByBrowser' }],
+                            summary: { total: 1, active: 0, blockedByBrowser: 1, byCategory: {} },
+                        },
+                    },
+                },
+            },
+        })
+        renderFootprint()
+
+        const section = await screen.findByRole('region', { name: 'Weekly digest' })
+        expect(within(section).queryByText(/Blocked Co/)).not.toBeInTheDocument()
+        const companies = screen.getByRole('region', { name: 'Tracker companies on your sites' })
+        expect(within(companies).getByText('No tracker companies yet')).toBeInTheDocument()
+    })
+
     it('says when no personal information was entered this week', async () => {
         await chrome.storage.local.set({
             piiDetections: [],
