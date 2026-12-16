@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.7
+
+**What was fixed**
+
+- **Site Details sheet wrapping and alignment**: Fixed long domain names overlapping the sheet close button on narrow screens and constrained the inner scroll container so section score badges and borders stay inside the sheet at both `360px` and `1280px`.
+- **Dashboard UI documentation**: Updated `AGENTS.md` and `docs/planning/UI_GUIDELINES.md` to reflect the 3-page dashboard (`Overview`, `Sites`, `Your Footprint`), `All time` and `Last 7 days` scope labels, and the `More actions` row menu.
+
 ## v2.7.6
 
 **What was fixed**

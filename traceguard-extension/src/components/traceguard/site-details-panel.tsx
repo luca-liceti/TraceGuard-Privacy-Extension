@@ -340,8 +340,8 @@ export function SiteDetailsPanel({
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent className="w-full sm:max-w-[700px] flex flex-col gap-0 p-0">
                 {/* ─── Fixed Header ────────────────────────────────── */}
-                <SheetHeader className="px-6 py-4 border-b">
-                    <SheetTitle className="break-all">{domain}</SheetTitle>
+                <SheetHeader className="border-b px-6 py-4 pr-12">
+                    <SheetTitle className="break-words">{domain}</SheetTitle>
                     <SheetDescription className="sr-only">
                         {hasAnalysis
                             ? t("Privacy and safety breakdown for {{domain}}", { domain })
@@ -381,8 +381,8 @@ export function SiteDetailsPanel({
                         </p>
                     </div>
                 ) : (
-                <ScrollArea key={domain} className="flex-1">
-                    <div className="px-6 py-4 flex flex-col gap-6">
+                <ScrollArea key={domain} className="min-w-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block">
+                    <div className="flex min-w-0 flex-col gap-6 px-6 py-4">
 
                         {/* ══════════════════════════════════════════════════════
                             TRACKERS
