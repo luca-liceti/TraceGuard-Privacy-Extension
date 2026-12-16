@@ -113,7 +113,18 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
             canonicalOrganization(item.organization) === organization
             && !isStoppedBeforeLoading(item.status)
         );
-        if (companyTrackers.length === 0) continue;
+        const cookies = (site.enrichedDetails?.cookies?.items ?? [])
+            .filter(item =>
+                canonicalOrganization(item.organization) === organization
+                && !isStoppedBeforeLoading(item.status)
+            );
+        const fingerprints = (site.enrichedDetails?.fingerprinting?.items ?? [])
+            .filter(item =>
+                canonicalOrganization(item.organization) === organization
+                && !isStoppedBeforeLoading((item as { status?: unknown }).status)
+            );
+
+        if (companyTrackers.length === 0 && cookies.length === 0 && fingerprints.length === 0) continue;
 
         const siteCategories = new Set<string>();
         for (const item of companyTrackers) {
@@ -121,20 +132,11 @@ export function buildCompanyProfile(input: BuildCompanyProfileInput): CompanyPro
             if (item.domain) trackerDomains.add(item.domain);
         }
 
-        const cookies = (site.enrichedDetails?.cookies?.items ?? [])
-            .filter(item =>
-                canonicalOrganization(item.organization) === organization
-                && !isStoppedBeforeLoading(item.status)
-            );
         for (const cookie of cookies) {
             if (cookie.name) cookieNames.add(cookie.name);
+            if (cookie.category) siteCategories.add(cookie.category);
         }
 
-        const fingerprints = (site.enrichedDetails?.fingerprinting?.items ?? [])
-            .filter(item =>
-                canonicalOrganization(item.organization) === organization
-                && !isStoppedBeforeLoading((item as { status?: unknown }).status)
-            );
         for (const fingerprint of fingerprints) {
             if (fingerprint.technique) fingerprintingTechniques.add(fingerprint.technique);
         }

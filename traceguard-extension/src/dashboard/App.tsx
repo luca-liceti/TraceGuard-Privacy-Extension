@@ -15,7 +15,7 @@ import { resilientLazy } from "@/lib/resilient-lazy"
 // with "Failed to fetch dynamically imported module".
 const OverviewPage = resilientLazy(() => import("@/components/traceguard/pages/overview"))
 const HelpPage = resilientLazy(() => import("@/components/traceguard/pages/help"))
-const RankingsPage = resilientLazy(() => import("@/components/traceguard/pages/rankings"))
+const SitesPage = resilientLazy(() => import("@/components/traceguard/pages/sites"))
 const ExposurePage = resilientLazy(() => import("@/components/traceguard/pages/exposure"))
 const CompanyPage = resilientLazy(() => import("@/components/traceguard/pages/company"))
 const PrivacyPolicyPage = resilientLazy(() => import("@/components/traceguard/pages/privacy-policy"))
@@ -71,6 +71,11 @@ function LegacySettingsRedirect() {
     return <Navigate to={`/overview?openSettings=${encodeURIComponent(tab)}`} replace />
 }
 
+function LegacyRankingsRedirect() {
+    const location = useLocation()
+    return <Navigate to={`/sites${location.search}`} replace />
+}
+
 function AppContent() {
     const { t } = useTranslation()
 
@@ -113,12 +118,15 @@ function AppContent() {
                         {/* Legacy dashboard route - redirect to overview */}
                         <Route path="/dashboard" element={<Navigate to="/overview" replace />} />
 
+                        {/* Analyzed sites directory and detector health */}
+                        <Route path="/sites" element={<PageWrapper><SitesPage /></PageWrapper>} />
+                        <Route path="/rankings" element={<LegacyRankingsRedirect />} />
+
                         {/* Footprint ledger */}
                         <Route path="/exposure" element={<PageWrapper><ExposurePage /></PageWrapper>} />
                         <Route path="/company/:organization" element={<PageWrapper><CompanyPage /></PageWrapper>} />
 
                         {/* Management Pages */}
-                        <Route path="/rankings" element={<PageWrapper><RankingsPage /></PageWrapper>} />
                         <Route path="/help" element={<PageWrapper><HelpPage /></PageWrapper>} />
                         <Route path="/privacy-policy" element={<PageWrapper><PrivacyPolicyPage /></PageWrapper>} />
 

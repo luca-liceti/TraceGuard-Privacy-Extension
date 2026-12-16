@@ -20,7 +20,6 @@ import {
   Trash2,
   RotateCcw,
   RefreshCw,
-  BarChart2,
   HelpCircle,
   Power,
 } from "lucide-react"
@@ -277,13 +276,13 @@ export function SearchCommand() {
               <LayoutGrid className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Overview")}</span>
             </CommandItem>
+            <CommandItem value={`${t("Sites")} sites rankings stats analysis detectors`} onSelect={() => goTo("/sites")}>
+              <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Sites")}</span>
+            </CommandItem>
             <CommandItem value={`${t("Your Footprint")} footprint exposure data sites trackers what you shared`} onSelect={() => goTo("/exposure")}>
               <Footprints className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Your Footprint")}</span>
-            </CommandItem>
-            <CommandItem value={`${t("Rankings & Stats")} rankings stats sites analysis`} onSelect={() => goTo("/rankings")}>
-              <BarChart2 className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-              <span>{t("Rankings & Stats")}</span>
             </CommandItem>
             <CommandItem value={`${t("Help & Documentation")} help documentation faq guide support`} onSelect={() => goTo("/help")}>
               <HelpCircle className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />

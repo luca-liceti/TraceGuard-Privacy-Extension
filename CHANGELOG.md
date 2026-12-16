@@ -2,6 +2,17 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.4
+
+**What's new**
+
+- Replaced Rankings & Stats with a streamlined Sites page (`/sites`, with `/rankings` redirecting and preserving filters) focused on analyzed sites sorted by lowest score, most active trackers, or most recently analyzed, plus 30-day detector scores and findings share including fingerprinting.
+- Linked Overview summary tiles directly to the typed-data and tracker-companies sections on Your Footprint and the filtered `/sites?below=1` view.
+
+**What was fixed**
+
+- Simplified Company pages by removing the duplicate stat card row, placing Sites it was seen on first, showing Last activity across tablet and mobile widths, including companies linked via active cookies or fingerprinting alone, and clarifying that listed personal data reflects local form entries rather than proof of transmission.
+
 ## v2.7.3
 
 **What was fixed**

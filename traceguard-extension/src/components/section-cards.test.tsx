@@ -37,17 +37,17 @@ test('shows three actionable tiles and no lifetime tracker counters', () => {
 
     const typed = screen.getByText('Sites where you typed data')
     expect(typed.parentElement).toHaveTextContent('3')
-    expect(screen.getByRole('link', { name: /Sites where you typed data/ })).toHaveAttribute('href', '/exposure')
+    expect(screen.getByRole('link', { name: /Sites where you typed data/ })).toHaveAttribute('href', '/exposure#typed-data')
     // The subtitle names at most three field types, then counts the rest.
     expect(screen.getByText('email, password, phone +1 more')).toBeInTheDocument()
 
     const companies = screen.getByText('Tracker companies')
     expect(companies.parentElement).toHaveTextContent('2')
-    expect(screen.getByRole('link', { name: /Tracker companies/ })).toHaveAttribute('href', '/exposure')
+    expect(screen.getByRole('link', { name: /Tracker companies/ })).toHaveAttribute('href', '/exposure#tracker-companies')
 
     const below = screen.getByText('Sites below 60')
     expect(below.parentElement).toHaveTextContent('2')
-    expect(screen.getByRole('link', { name: /Sites below 60/ })).toHaveAttribute('href', '/rankings?below=1')
+    expect(screen.getByRole('link', { name: /Sites below 60/ })).toHaveAttribute('href', '/sites?below=1')
 
     expect(screen.queryByText('Trackers Detected')).not.toBeInTheDocument()
     expect(screen.queryByText('Fingerprinting Attempts')).not.toBeInTheDocument()

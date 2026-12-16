@@ -39,14 +39,14 @@ export function SectionCards({
                 value={report.totals.domains.toLocaleString(i18n.language)}
                 subtitle={typedSubtitle}
                 icon={Globe}
-                href="/exposure"
+                href="/exposure#typed-data"
             />
             <StatCard
                 title={t("Tracker companies")}
                 value={report.totals.organizations.toLocaleString(i18n.language)}
                 subtitle={t("Companies whose trackers loaded")}
                 icon={Building2}
-                href="/exposure"
+                href="/exposure#tracker-companies"
             />
             <StatCard
                 title={t("Sites below {{threshold}}", { threshold })}
@@ -54,7 +54,7 @@ export function SectionCards({
                 subtitle={t("Current sites below your threshold")}
                 icon={ShieldAlert}
                 iconColor="text-warning-text"
-                href="/rankings?below=1"
+                href="/sites?below=1"
             />
         </div>
     )

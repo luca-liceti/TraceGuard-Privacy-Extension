@@ -14,7 +14,8 @@ function site(domain: string, wss: number, overrides: Partial<SiteRiskData> = {}
     };
 }
 
-function enriched(domain: string, trackers: Array<{ organization: string; category: string; domain: string }>) {
+function enriched(domain: string, trackers: Array<{ organization: string; category: string; domain: string }>, defaultOrg?: string) {
+    const ownerOrg = defaultOrg ?? trackers[0]?.organization ?? 'Google LLC';
     return site(domain, 60, {
         enrichedDetails: {
             trackers: {
@@ -34,10 +35,10 @@ function enriched(domain: string, trackers: Array<{ organization: string; catego
             cookies: {
                 items: [{
                     name: '_ga',
-                    domain: '.a.com',
+                    domain: `.${domain}`,
                     category: 'analytics',
-                    organization: 'Google LLC',
-                    platform: 'Google Analytics',
+                    organization: ownerOrg,
+                    platform: 'Analytics',
                     purpose: null,
                     retentionPeriod: null,
                     privacyUrl: null,
@@ -57,8 +58,8 @@ function enriched(domain: string, trackers: Array<{ organization: string; catego
                 items: [{
                     technique: 'canvas',
                     detected: true,
-                    scriptDomain: 'a.com',
-                    organization: 'Google LLC',
+                    scriptDomain: domain,
+                    organization: ownerOrg,
                     description: 'Canvas read',
                     risk: 'medium',
                 }],
@@ -146,6 +147,20 @@ describe('buildCompanyProfile', () => {
         expect(profile.trackerCount).toBe(1);
         expect(profile.cookieNames).toEqual(['_ga']);
         expect(profile.cookieCount).toBe(1);
+    });
+
+    it('includes sites tied to the company via active cookies or fingerprinting without a tracker script', () => {
+        const siteCache: Record<string, SiteRiskData> = {
+            'cookie-only.example': enriched('cookie-only.example', [], 'Tracker Corp'),
+        };
+        const report = buildExposureReport({ exposure: { email: ['cookie-only.example'] }, siteCache, now: 1_700_000_000_000 });
+
+        const profile = buildCompanyProfile({ organization: 'Tracker Corp', report, siteCache });
+
+        expect(profile.siteCount).toBe(1);
+        expect(profile.sites.map(entry => entry.domain)).toEqual(['cookie-only.example']);
+        expect(profile.cookieNames).toEqual(['_ga']);
+        expect(profile.fingerprintingTechniques).toEqual(['canvas']);
     });
 
     it('returns an empty profile for a company with no matching trackers', () => {

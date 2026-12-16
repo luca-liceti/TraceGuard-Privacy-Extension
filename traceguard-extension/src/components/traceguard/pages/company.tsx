@@ -1,7 +1,7 @@
 import React from "react"
 import { Link, useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Activity, AlertCircle, ArrowLeft, Building2, Fingerprint, Key, ShieldAlert } from "lucide-react"
+import { AlertCircle, ArrowLeft, Building2, Fingerprint, Key, ShieldAlert } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/traceguard/empty-state"
 import { LoadingSpinner } from "@/components/ui/pending"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { StatCard } from "@/components/ui/stat-card"
 import { SafetyBadge } from "@/components/traceguard/safety-badge"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { buildCompanyProfile } from "@/lib/company-profile"
@@ -115,7 +114,7 @@ export default function CompanyPage() {
                         <EmptyState
                             icon={Building2}
                             title={t("No company data")}
-                            description={t("This company has no recorded tracker activity on your sites.")}
+                            description={t("This company has no recorded activity on your sites.")}
                         />
                     </CardContent>
                 </Card>
@@ -151,12 +150,80 @@ export default function CompanyPage() {
                 )}
             </div>
 
-            <section aria-label={t("Company summary")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard title={t("Sites covered")} value={profile.siteCount} icon={Building2} />
-                <StatCard title={t("Tracker domains")} value={profile.trackerCount} icon={Activity} />
-                <StatCard title={t("Cookie names")} value={profile.cookieCount} icon={Key} />
-                <StatCard title={t("Fingerprinting techniques")} value={profile.fingerprintingCount} icon={Fingerprint} />
-            </section>
+            <Card role="region" aria-label={t("Sites it was seen on")}>
+                <CardHeader>
+                    <CardTitle>{t("Sites it was seen on")}</CardTitle>
+                    <CardDescription>
+                        {t("Open a site to see its full analysis and the data you entered there.")}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <div className="border-t">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="pl-6">{t("Site")}</TableHead>
+                                    <TableHead>{t("Safety")}</TableHead>
+                                    <TableHead className="hidden md:table-cell">{t("Data held")}</TableHead>
+                                    <TableHead className="hidden pr-6 md:table-cell">{t("Last activity")}</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {profile.sites.map(site => (
+                                    <TableRow key={site.domain}>
+                                        <TableCell className="min-w-[140px] py-3 pl-6 align-top">
+                                            <button
+                                                type="button"
+                                                title={site.domain}
+                                                aria-label={`${t("View details")}: ${site.domain}`}
+                                                onClick={() => openSiteDetails(site.domain)}
+                                                className="block max-w-full break-words rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            >
+                                                {site.domain}
+                                            </button>
+                                            <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+                                                {site.dataTypes.length > 0 ? site.dataTypes.map(fieldType => (
+                                                    <Badge key={fieldType} variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
+                                                        {t(fieldType)}
+                                                    </Badge>
+                                                )) : (
+                                                    <span className="text-xs text-muted-foreground">{t("No personal data entered")}</span>
+                                                )}
+                                                {site.lastSeen !== null && (
+                                                    <span className="w-full text-[11px] text-muted-foreground">
+                                                        {formatDate(site.lastSeen)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="py-3 align-top">
+                                            {site.wss !== null ? (
+                                                <SafetyBadge score={site.wss} className="px-1.5 py-0 text-[11px]" />
+                                            ) : (
+                                                <span className="text-xs text-muted-foreground">{t("Not analyzed")}</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="hidden py-3 align-top md:table-cell">
+                                            <div className="flex max-w-[220px] flex-wrap gap-1">
+                                                {site.dataTypes.length > 0 ? site.dataTypes.map(fieldType => (
+                                                    <Badge key={fieldType} variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
+                                                        {t(fieldType)}
+                                                    </Badge>
+                                                )) : (
+                                                    <span className="text-xs text-muted-foreground">{t("No personal data entered")}</span>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="hidden py-3 pr-6 align-top text-xs text-muted-foreground md:table-cell">
+                                            {formatDate(site.lastSeen)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </CardContent>
+            </Card>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
                 <Card>
@@ -186,7 +253,7 @@ export default function CompanyPage() {
                     <CardHeader>
                         <CardTitle>{t("Your data on these sites")}</CardTitle>
                         <CardDescription>
-                            {t("Kinds of personal data you entered on the sites where this company loaded.")}
+                            {t("Kinds of personal data you entered on these sites (recorded locally on your device, not evidence it was sent to this company).")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -197,76 +264,6 @@ export default function CompanyPage() {
                     </CardContent>
                 </Card>
             </div>
-
-            <Card role="region" aria-label={t("Sites it was seen on")}>
-                <CardHeader>
-                    <CardTitle>{t("Sites it was seen on")}</CardTitle>
-                    <CardDescription>
-                        {t("Open a site to see its full analysis and the data you entered there.")}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="p-0">
-                    <div className="border-t">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="pl-6">{t("Site")}</TableHead>
-                                    <TableHead>{t("Safety")}</TableHead>
-                                    <TableHead className="hidden md:table-cell">{t("Data held")}</TableHead>
-                                    <TableHead className="hidden pr-6 lg:table-cell">{t("Last activity")}</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {profile.sites.map(site => (
-                                    <TableRow key={site.domain}>
-                                        <TableCell className="min-w-[140px] py-3 pl-6 align-top">
-                                            <button
-                                                type="button"
-                                                title={site.domain}
-                                                aria-label={`${t("View details")}: ${site.domain}`}
-                                                onClick={() => openSiteDetails(site.domain)}
-                                                className="block max-w-full break-words rounded-sm text-left text-sm font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                            >
-                                                {site.domain}
-                                            </button>
-                                            <div className="mt-1 flex flex-wrap gap-1 md:hidden">
-                                                {site.dataTypes.length > 0 ? site.dataTypes.map(fieldType => (
-                                                    <Badge key={fieldType} variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
-                                                        {t(fieldType)}
-                                                    </Badge>
-                                                )) : (
-                                                    <span className="text-xs text-muted-foreground">{t("No personal data entered")}</span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="py-3 align-top">
-                                            {site.wss !== null ? (
-                                                <SafetyBadge score={site.wss} className="px-1.5 py-0 text-[11px]" />
-                                            ) : (
-                                                <span className="text-xs text-muted-foreground">{t("Not analyzed")}</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell className="hidden py-3 align-top md:table-cell">
-                                            <div className="flex max-w-[220px] flex-wrap gap-1">
-                                                {site.dataTypes.length > 0 ? site.dataTypes.map(fieldType => (
-                                                    <Badge key={fieldType} variant="secondary" className="px-1.5 py-0 text-[11px] font-normal shadow-none">
-                                                        {t(fieldType)}
-                                                    </Badge>
-                                                )) : (
-                                                    <span className="text-xs text-muted-foreground">{t("No personal data entered")}</span>
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="hidden py-3 pr-6 align-top text-xs text-muted-foreground lg:table-cell">
-                                            {formatDate(site.lastSeen)}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                </CardContent>
-            </Card>
 
             <div className="flex items-start gap-2 rounded-lg border border-border/70 bg-muted/20 p-3 text-xs text-muted-foreground">
                 <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

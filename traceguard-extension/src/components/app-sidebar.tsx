@@ -2,7 +2,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
   LayoutGrid,
-  BarChart2,
+  Globe,
   Footprints,
   ShieldUser,
 } from "lucide-react"
@@ -19,7 +19,6 @@ import {
   SidebarRail,
   SidebarMenu,
   SidebarMenuItem,
-  SidebarMenuButton,
   useSidebar,
 } from "@/components/ui/sidebar"
 
@@ -33,15 +32,15 @@ const data = {
       isActive: false,
     },
     {
-      title: "Your Footprint",
-      url: "#/exposure",
-      icon: Footprints,
+      title: "Sites",
+      url: "#/sites",
+      icon: Globe,
       isActive: false,
     },
     {
-      title: "Rankings & Stats",
-      url: "#/rankings",
-      icon: BarChart2,
+      title: "Your Footprint",
+      url: "#/exposure",
+      icon: Footprints,
       isActive: false,
     },
   ],
