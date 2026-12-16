@@ -4,6 +4,7 @@ import React from "react"
 import {
     Sheet,
     SheetContent,
+    SheetDescription,
     SheetHeader,
     SheetTitle,
 } from "@/components/ui/sheet"
@@ -52,7 +53,7 @@ import { filterPolicyPoints, normalizePolicyPointClassification, type PolicyPoin
 import { readCachedPolicyReport } from "@/lib/ai/policy-report-cache"
 import type { PolicyReportResult } from "@/lib/ai/policy-report"
 import { useTranslation } from "react-i18next";
-import i18n from "@/lib/i18n";
+import "@/lib/i18n";
 import { SectionTitle, SectionDescription, SummaryStat, InsightRow } from "./site-details-helpers";
 
 // =============================================================================
@@ -215,10 +216,13 @@ export function SiteDetailsPanel({
     onOpenChange,
     highlightSection,
 }: SiteDetailsPanelProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const pluralize = (count: number, singularKey: string, pluralKey: string) =>
         count === 1 ? t(singularKey) : t(pluralKey)
     const [policyFilter, setPolicyFilter] = React.useState<PolicyPointFilter>("all")
+    React.useEffect(() => {
+        setPolicyFilter("all")
+    }, [domain, open])
     // The local model's report lives in its own per-site cache, written by the
     // side panel, so the dashboard reads it here instead of from the site record.
     const [localPolicyReport, setLocalPolicyReport] = React.useState<PolicyReportResult | null>(null)
@@ -279,6 +283,21 @@ export function SiteDetailsPanel({
 
     // Only show tracker + third-party in the technical table (same-site requests are noise)
     const networkTableItems = networkItems.filter(r => r.isTracker || r.isThirdParty)
+    const thirdPartyTotal = React.useMemo(
+        () => (enriched?.networkRequests?.items ?? []).filter(r => r.isTracker || r.isThirdParty).length,
+        [enriched]
+    )
+
+    const renderSectionScore = (key: keyof NonNullable<SiteRiskData['breakdown']>) => {
+        const raw = siteData?.breakdown?.[key]
+        if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > 100) return null
+        if (key === 'policy' && raw === 50 && !policyRatedByTosdr) return null
+        return (
+            <Badge variant="outline" className="text-[11px] font-normal tabular-nums text-muted-foreground shadow-none">
+                {t("Score: {{score}}/100", { score: Math.round(raw) })}
+            </Badge>
+        )
+    }
 
     const hasNetwork = enriched?.networkRequests && enriched.networkRequests.summary.total > 0
     const hasFingerprinting = enriched?.fingerprinting && enriched.fingerprinting.summary.totalAttempts > 0
@@ -323,6 +342,11 @@ export function SiteDetailsPanel({
                 {/* ─── Fixed Header ────────────────────────────────── */}
                 <SheetHeader className="px-6 py-4 border-b">
                     <SheetTitle className="break-all">{domain}</SheetTitle>
+                    <SheetDescription className="sr-only">
+                        {hasAnalysis
+                            ? t("Privacy and safety breakdown for {{domain}}", { domain })
+                            : t("No analysis is stored for {{domain}}", { domain })}
+                    </SheetDescription>
                     {hasAnalysis ? (
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                             {wss !== null && safetyLevel !== null && (
@@ -357,14 +381,17 @@ export function SiteDetailsPanel({
                         </p>
                     </div>
                 ) : (
-                <ScrollArea className="flex-1">
+                <ScrollArea key={domain} className="flex-1">
                     <div className="px-6 py-4 flex flex-col gap-6">
 
                         {/* ══════════════════════════════════════════════════════
                             TRACKERS
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-trackers" className={sectionClass('trackers')}>
-                            <SectionTitle icon={Activity}>{t("Trackers")}</SectionTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <SectionTitle icon={Activity}>{t("Trackers")}</SectionTitle>
+                                {renderSectionScore('tracking')}
+                            </div>
                             <SectionDescription>{t("Third-party resources that may collect information about your visit across sites.")}</SectionDescription>
 
                             {enriched?.trackers ? (() => {
@@ -399,7 +426,7 @@ export function SiteDetailsPanel({
                                             {Object.entries(grouped).map(([cat, trackers]) => {
                                                 const cfg = getTrackerCategoryDescriptions(t)[cat] ?? { label: cat, description: t("active on this page"), iconClass: "text-muted-foreground" }
                                                 const orgs = [...new Set(trackers.map(t => t.organization).filter(Boolean))]
-                                                const orgLabel = orgs.length > 0 ? ` (${orgs.slice(0, 2).join(", ")}${orgs.length > 2 ? ` +${orgs.length - 2} more` : ""})` : ""
+                                                const orgLabel = orgs.length > 0 ? ` (${orgs.slice(0, 2).join(", ")}${orgs.length > 2 ? ` ${t("+{{count}} more", { count: orgs.length - 2 })}` : ""})` : ""
                                                 return (
                                                     <InsightRow key={cat} icon={AlertTriangle} iconClass={cfg.iconClass}>
                                                         <strong>{trackers.length} × {cfg.label}</strong>{orgLabel} — {cfg.description}
@@ -481,7 +508,10 @@ export function SiteDetailsPanel({
                             COOKIES
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-cookies" className={sectionClass('cookies')}>
-                            <SectionTitle icon={Cookie}>{t("Cookies")}</SectionTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <SectionTitle icon={Cookie}>{t("Cookies")}</SectionTitle>
+                                {renderSectionScore('cookies')}
+                            </div>
                             <SectionDescription>{t("Small files websites store on your device. Some are necessary, others track you for ads.")}</SectionDescription>
 
                             {enriched?.cookies ? (() => {
@@ -712,9 +742,13 @@ export function SiteDetailsPanel({
                                                         </TableBody>
                                                     </Table>
                                                 </div>
-                                                {enriched!.networkRequests.summary.total > 50 && (
+                                                {thirdPartyTotal > networkTableItems.length && (
                                                     <p className="text-xs text-muted-foreground text-center px-4 py-2 border-t">
-                                                        {t("Showing top 50 of")}{enriched!.networkRequests.summary.total} {t("requests (trackers & third-party first).")}</p>
+                                                        {t("Showing {{shown}} of {{total}} third-party requests.", {
+                                                            shown: networkTableItems.length,
+                                                            total: thirdPartyTotal,
+                                                        })}
+                                                    </p>
                                                 )}
                                             </TechnicalDetails>
                                         )}
@@ -735,7 +769,10 @@ export function SiteDetailsPanel({
                             PERSONAL DATA FIELDS
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-inputs" className={sectionClass('inputs')}>
-                            <SectionTitle icon={Key}>{t("Personal Data Fields")}</SectionTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <SectionTitle icon={Key}>{t("Personal Data Fields")}</SectionTitle>
+                                {renderSectionScore('input')}
+                            </div>
                             <SectionDescription>{t("Forms on this page that ask for sensitive info like passwords, emails, or credit cards.")}</SectionDescription>
 
                             {inputsLegacy ? (() => {
@@ -755,9 +792,12 @@ export function SiteDetailsPanel({
                                                 const typeLabels: Record<string, string> = {
                                                     password: t("password — your login credential"),
                                                     email: t("email address"),
+                                                    phone: t("phone number"),
                                                     tel: t("phone number"),
+                                                    "credit card": t("credit card number"),
                                                     "credit-card": t("credit card number"),
                                                     "card-number": t("credit card number"),
+                                                    "security code": t("security code"),
                                                     ssn: t("social security number"),
                                                     dob: t("date of birth"),
                                                     address: t("physical address"),
@@ -790,7 +830,10 @@ export function SiteDetailsPanel({
                             FINGERPRINTING
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-fingerprinting" className={sectionClass('fingerprinting')}>
-                            <SectionTitle icon={Fingerprint}>{t("Fingerprinting")}</SectionTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <SectionTitle icon={Fingerprint}>{t("Fingerprinting")}</SectionTitle>
+                                {renderSectionScore('fingerprinting')}
+                            </div>
                             <SectionDescription>{t("Techniques that try to identify your device without cookies.")}</SectionDescription>
 
                             {hasFingerprinting ? (() => {
@@ -880,7 +923,10 @@ export function SiteDetailsPanel({
                             REPUTATION
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-reputation" className={sectionClass('reputation')}>
-                            <SectionTitle icon={OctagonAlert}>{t("Reputation")}</SectionTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <SectionTitle icon={OctagonAlert}>{t("Reputation")}</SectionTitle>
+                                {renderSectionScore('reputation')}
+                            </div>
                             <SectionDescription>{t("Whether this site appears in the recorded unsafe-domain lists.")}</SectionDescription>
 
                             {reputationLegacy ? (() => {
@@ -954,7 +1000,10 @@ export function SiteDetailsPanel({
                             PRIVACY POLICY (unchanged, already works well)
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-policy" className={sectionClass('policy')}>
-                            <SectionTitle icon={FileText}>{t("Privacy Policy")}</SectionTitle>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <SectionTitle icon={FileText}>{t("Privacy Policy")}</SectionTitle>
+                                {renderSectionScore('policy')}
+                            </div>
                             <SectionDescription>
                                 {policyLegacy?.source === 'local-model'
                                     ? t("How this site says it handles your data, read on this device.")
@@ -988,18 +1037,18 @@ export function SiteDetailsPanel({
                                                     className="h-6 text-xs px-2 py-0"
                                                     onClick={() => {
                                                         if (Number.isInteger(Number(policyLegacy.serviceId))) {
-                                                            window.open(`https://tosdr.org/en/service/${policyLegacy.serviceId}`, '_blank');
+                                                            window.open(`https://tosdr.org/en/service/${policyLegacy.serviceId}`, '_blank', 'noopener,noreferrer');
                                                         }
                                                     }}
                                                 >
-                                                    <Globe className="h-3 w-3 mr-1" />
+                                                    <Globe className="h-3 w-3 mr-1" aria-hidden="true" />
                                                     {t("ToS;DR")}
                                                 </Button>
                                             ) : null}
                                         </div>
                                         {policyLegacy.points && policyLegacy.points.length > 0 && (
                                             <Select value={policyFilter} onValueChange={(value) => setPolicyFilter(value as PolicyPointFilter)}>
-                                                <SelectTrigger className="h-8 w-[140px] text-xs">
+                                                <SelectTrigger aria-label={t("Filter policy points")} className="h-8 w-[140px] text-xs">
                                                     <SelectValue placeholder={t("Filter points")} />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1019,9 +1068,14 @@ export function SiteDetailsPanel({
                                         </p>
                                     )}
                                     {policyLegacy.source === 'local-model' && localPolicyReport && (
-                                        <p className="text-xs text-muted-foreground">
-                                            {t('No ToS;DR rating. Generated on this device by {{model}}.', { model: localPolicyReport.model })}
-                                        </p>
+                                        <div className="space-y-1 text-xs text-muted-foreground">
+                                            <p>
+                                                {t('No ToS;DR rating. Generated on this device by {{model}}.', { model: localPolicyReport.model })}
+                                            </p>
+                                            <p>
+                                                {t("This report is provisional and does not change the site score.")}
+                                            </p>
+                                        </div>
                                     )}
 
                                     {policyLegacy.points && policyLegacy.points.length > 0 && (() => {

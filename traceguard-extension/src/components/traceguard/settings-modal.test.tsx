@@ -219,4 +219,26 @@ describe('settings modal', () => {
         expect(messages).toEqual(['late failure observed', 'earlier failure'])
         expect(within(reopened).getByText('2 errors')).toBeInTheDocument()
     })
+
+    it('gives Display Mode, Alert Level, and Safety Threshold distinct accessible names and preserves error log until saved', async () => {
+        await recordError('persisted error')
+        await open({ devMode: true })
+        const dialog = await screen.findByRole('dialog')
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Appearance' }))
+        expect(await within(dialog).findByRole('combobox', { name: 'Display Mode' })).toBeInTheDocument()
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Notifications' }))
+        expect(await within(dialog).findByRole('combobox', { name: 'Alert Level' })).toBeInTheDocument()
+        expect(within(dialog).getByRole('combobox', { name: 'Safety Threshold' })).toBeInTheDocument()
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'About' }))
+        const diagSwitch = await within(dialog).findByRole('switch', { name: 'Diagnostics' })
+        fireEvent.click(diagSwitch)
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }))
+
+        const { errorLog } = await chrome.storage.local.get('errorLog')
+        expect((errorLog as unknown[]).length).toBeGreaterThan(0)
+    })
 })
+

@@ -16,6 +16,7 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { HashRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import '@/lib/i18n'
 import { Toaster, toast } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
 import { WeeklyDigestToast } from './weekly-digest-toast'

@@ -53,4 +53,14 @@ describe('Help search', () => {
         expect(screen.getByText(/open Settings → About and turn on Diagnostics to see the recorded error/)).toBeInTheDocument()
         expect(screen.queryByText(/copy diagnostics/i)).not.toBeInTheDocument()
     })
+
+    it('filters permission items rather than rendering unmatched permissions when searching', () => {
+        render(<HelpPage />)
+        searchFor('alarms')
+
+        const section = screen.getByRole('region', { name: 'Permission Transparency' })
+        expect(within(section).getByText('Alarms')).toBeInTheDocument()
+        expect(within(section).queryByText('Website access')).not.toBeInTheDocument()
+    })
 })
+

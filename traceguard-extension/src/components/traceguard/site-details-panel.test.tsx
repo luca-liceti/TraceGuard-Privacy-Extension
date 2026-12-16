@@ -132,4 +132,45 @@ describe('SiteDetailsPanel', () => {
         expect(screen.queryByText('clean reputation')).not.toBeInTheDocument()
         expect(screen.queryByText('suspicious or unsafe')).not.toBeInTheDocument()
     })
+
+    it('renders canonical input labels, detector breakdown score badges, and provisional policy notice', async () => {
+        const policyMod = await import('@/lib/ai/policy-report-cache')
+        vi.mocked(policyMod.readCachedPolicyReport).mockResolvedValueOnce({
+            domain: 'inputs.example',
+            grade: 'C',
+            score: 55,
+            model: 'qwen3.5:9b',
+            generatedAt: 1_700_000_000_000,
+            policyUrl: 'https://inputs.example/privacy',
+            points: [{ title: 'Tracks users across sites', classification: 'bad', caseId: 1, quote: 'We share data.' }],
+        } as never)
+
+        renderPanel({
+            domain: 'inputs.example',
+            wss: 62,
+            safetyLevel: 'good',
+            siteData: {
+                domain: 'inputs.example',
+                wss: 62,
+                breakdown: { reputation: 95, tracking: 60, cookies: 80, input: 45, policy: 50, fingerprinting: 85 },
+                lastAnalyzed: 1_700_000_000_000,
+                detectionDetails: {
+                    tracking: { count: 1, known: 1, suspicious: 0 },
+                    cookies: { total: 1, tracking: 0, thirdParty: 0 },
+                    input: { total: 3, sensitive: 3, types: ['credit card', 'security code', 'phone'] },
+                    reputation: { checks: [], status: 'Clean' },
+                    policy: { source: 'none', grade: '', points: [], documents: [] },
+                },
+            },
+        })
+
+        await screen.findByRole('dialog', { name: 'inputs.example' })
+        expect(await screen.findByText('This report is provisional and does not change the site score.')).toBeInTheDocument()
+        expect(screen.getByText('credit card number')).toBeInTheDocument()
+        expect(screen.getByText('security code')).toBeInTheDocument()
+        expect(screen.getByText('phone number')).toBeInTheDocument()
+        expect(screen.getByText('Score: 95/100')).toBeInTheDocument()
+        expect(screen.getByText('Score: 45/100')).toBeInTheDocument()
+    })
 })
+

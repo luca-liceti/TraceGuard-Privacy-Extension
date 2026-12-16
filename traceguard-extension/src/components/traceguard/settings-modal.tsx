@@ -177,9 +177,9 @@ export function SettingsModal() {
     // Local state for settings
     const [themeLocal, setThemeLocal] = useState(settings?.theme || "system")
     const [notificationLevel, setNotificationLevel] = useState(settings?.notificationLevel || "balanced")
-    const [logRetentionDays, setLogRetentionDays] = useState(settings?.logRetentionDays || 30)
-    const [databaseRefreshDays, setDatabaseRefreshDays] = useState(settings?.databaseRefreshDays ?? 0)
-    const [wssThreshold, setWssThreshold] = useState(settings?.wssThreshold || 60)
+    const [logRetentionDays, setLogRetentionDays] = useState(settings?.logRetentionDays ?? 30)
+    const [databaseRefreshDays, setDatabaseRefreshDays] = useState(settings?.databaseRefreshDays ?? 7)
+    const [wssThreshold, setWssThreshold] = useState(settings?.wssThreshold ?? 60)
     const [enabled, setEnabled] = useState(settings?.enabled ?? true)
     const [enablePIIDetection, setEnablePIIDetection] = useState(settings?.enablePIIDetection ?? true)
     const [weeklyDigest, setWeeklyDigest] = useState(settings?.weeklyDigest ?? true)
@@ -269,9 +269,9 @@ export function SettingsModal() {
     const syncLocalFromSettings = useCallback((s: NonNullable<typeof settings>) => {
         setThemeLocal(s.theme || "system")
         setNotificationLevel(s.notificationLevel || "balanced")
-        setLogRetentionDays(s.logRetentionDays || 30)
-        setDatabaseRefreshDays(s.databaseRefreshDays ?? 0)
-        setWssThreshold(s.wssThreshold || 60)
+        setLogRetentionDays(s.logRetentionDays ?? 30)
+        setDatabaseRefreshDays(s.databaseRefreshDays ?? 7)
+        setWssThreshold(s.wssThreshold ?? 60)
         setEnabled(s.enabled ?? true)
         setEnablePIIDetection(s.enablePIIDetection ?? true)
         setWeeklyDigest(s.weeklyDigest ?? true)
@@ -311,6 +311,7 @@ export function SettingsModal() {
             ...settings,
             theme: themeLocal,
             notificationLevel,
+            notifications: notificationLevel !== 'silent',
             enabled,
             logRetentionDays,
             databaseRefreshDays: databaseRefreshDays as 0 | 1 | 3 | 7 | 14 | 30,
@@ -329,6 +330,10 @@ export function SettingsModal() {
         }
 
         await chrome.storage.local.set({ settings: updatedSettings })
+        if (!devMode) {
+            await clearErrorLog()
+            setErrorLog([])
+        }
         // Turning the feature off should not leave analyzed policies behind.
         if (settings.enableLocalPolicyReports && !enableLocalPolicyReports) {
             void clearCachedPolicyReports()
@@ -352,6 +357,7 @@ export function SettingsModal() {
         const defaultPreferences = {
             theme: "system" as const,
             notificationLevel: "balanced" as const,
+            notifications: true,
             enabled: true,
             logRetentionDays: 30,
             databaseRefreshDays: 7 as const,
@@ -393,6 +399,8 @@ export function SettingsModal() {
         }
 
         await chrome.storage.local.set({ settings: newSettings })
+        await clearErrorLog()
+        setErrorLog([])
         // Reset disables local policy reports, so cached analyses must not
         // outlive the opt-in here either.
         if (settings.enableLocalPolicyReports) void clearCachedPolicyReports()
@@ -426,7 +434,7 @@ export function SettingsModal() {
         toast.add({
             type: 'success',
             title: t('Privacy Score Reset'),
-            description: t('Your UPS has been reset to 100.'),
+            description: t('Your Privacy Score has been reset to 100.'),
         })
     }
 
@@ -577,6 +585,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Theme")}
                             description={t("Choose between light, dark, or system theme")}
+                            controlId="theme-select"
                         >
                             <Select
                                 value={themeLocal}
@@ -585,7 +594,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
+                                <SelectTrigger id="theme-select" aria-label={t("Theme")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -599,6 +608,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Display Mode")}
                             description={t("How TraceGuard opens when you click the extension icon")}
+                            controlId="display-mode-select"
                         >
                             <Select
                                 value={displayMode}
@@ -607,7 +617,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
+                                <SelectTrigger id="display-mode-select" aria-label={t("Display Mode")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -759,6 +769,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Vault Auto-Lock")}
                             description={t("Lock the vault after the selected period without activity")}
+                            controlId="auto-lock-select"
                         >
                             <Select
                                 value={autoLockTimeout.toString()}
@@ -767,7 +778,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectTrigger id="auto-lock-select" aria-label={t("Vault Auto-Lock")} className="w-full sm:w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -803,6 +814,7 @@ export function SettingsModal() {
                                         ? t("Critical and warning alerts. Up to five system alerts per browser session.")
                                         : t("All alert levels. Up to five system alerts per browser session.")
                             }
+                            controlId="alert-level-select"
                         >
                             <Select
                                 value={notificationLevel}
@@ -811,7 +823,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger aria-label={t("Theme")} className="w-full sm:w-[150px]">
+                                <SelectTrigger id="alert-level-select" aria-label={t("Alert Level")} className="w-full sm:w-[150px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -825,6 +837,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Safety Threshold")}
                             description={t("Show a warning below this safety score. Sites at 20 or lower are always classed as critical.")}
+                            controlId="safety-threshold-select"
                         >
                             <Select
                                 value={String(wssThreshold)}
@@ -833,7 +846,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[220px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger id="safety-threshold-select" aria-label={t("Safety Threshold")} className="w-full sm:w-[220px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {!THRESHOLD_OPTIONS.includes(wssThreshold) && (
                                         <SelectItem value={String(wssThreshold)}>{t("Custom")} ({wssThreshold})</SelectItem>
@@ -850,6 +863,7 @@ export function SettingsModal() {
                             label={t("Weekly digest")}
                             description={t("Show a once-a-week summary of personal-info entries, low-scoring sites, and tracker companies. Computed on this device.")}
                             controlId="weekly-digest"
+                            controlOnMobileTop
                         >
                             <Switch
                                 id="weekly-digest"
@@ -882,9 +896,16 @@ export function SettingsModal() {
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') {
                                             const val = e.currentTarget.value.trim().toLowerCase();
-                                            if (val && !isValidDomain(val)) {
+                                            if (!val) return;
+                                            if (!isValidDomain(val)) {
                                                 toast.add({ type: "error", title: t("Invalid domain"), description: t("Please enter a valid domain (e.g., example.com)"), priority: "high" });
-                                            } else if (val && !whitelist.includes(val)) {
+                                                return;
+                                            }
+                                            if (blacklist.includes(val)) {
+                                                toast.add({ type: "error", title: t("Already flagged"), description: t("Remove {{domain}} from Flagged sites first.", { domain: val }), priority: "high" });
+                                                return;
+                                            }
+                                            if (!whitelist.includes(val)) {
                                                 setWhitelist([...whitelist, val]);
                                                 handleChange();
                                             }
@@ -895,9 +916,16 @@ export function SettingsModal() {
                                 <Button variant="outline" size="sm" onClick={() => {
                                     const input = document.getElementById('add-whitelist') as HTMLInputElement;
                                     const val = input.value.trim().toLowerCase();
-                                    if (val && !isValidDomain(val)) {
+                                    if (!val) return;
+                                    if (!isValidDomain(val)) {
                                         toast.add({ type: "error", title: t("Invalid domain"), description: t("Please enter a valid domain (e.g., example.com)"), priority: "high" });
-                                    } else if (val && !whitelist.includes(val)) {
+                                        return;
+                                    }
+                                    if (blacklist.includes(val)) {
+                                        toast.add({ type: "error", title: t("Already flagged"), description: t("Remove {{domain}} from Flagged sites first.", { domain: val }), priority: "high" });
+                                        return;
+                                    }
+                                    if (!whitelist.includes(val)) {
                                         setWhitelist([...whitelist, val]);
                                         handleChange();
                                     }
@@ -916,7 +944,7 @@ export function SettingsModal() {
                                                     setWhitelist(whitelist.filter(d => d !== domain));
                                                     handleChange();
                                                 }}>
-                                                    <Trash2 className="h-3 w-3" />
+                                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
                                                 </Button>
                                             </li>
                                         ))}
@@ -937,9 +965,16 @@ export function SettingsModal() {
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') {
                                             const val = e.currentTarget.value.trim().toLowerCase();
-                                            if (val && !isValidDomain(val)) {
+                                            if (!val) return;
+                                            if (!isValidDomain(val)) {
                                                 toast.add({ type: "error", title: t("Invalid domain"), description: t("Please enter a valid domain (e.g., example.com)"), priority: "high" });
-                                            } else if (val && !blacklist.includes(val)) {
+                                                return;
+                                            }
+                                            if (whitelist.includes(val)) {
+                                                toast.add({ type: "error", title: t("Already allowed"), description: t("Remove {{domain}} from Allowed sites first.", { domain: val }), priority: "high" });
+                                                return;
+                                            }
+                                            if (!blacklist.includes(val)) {
                                                 setBlacklist([...blacklist, val]);
                                                 handleChange();
                                             }
@@ -950,9 +985,16 @@ export function SettingsModal() {
                                 <Button variant="outline" size="sm" onClick={() => {
                                     const input = document.getElementById('add-blacklist') as HTMLInputElement;
                                     const val = input.value.trim().toLowerCase();
-                                    if (val && !isValidDomain(val)) {
+                                    if (!val) return;
+                                    if (!isValidDomain(val)) {
                                         toast.add({ type: "error", title: t("Invalid domain"), description: t("Please enter a valid domain (e.g., example.com)"), priority: "high" });
-                                    } else if (val && !blacklist.includes(val)) {
+                                        return;
+                                    }
+                                    if (whitelist.includes(val)) {
+                                        toast.add({ type: "error", title: t("Already allowed"), description: t("Remove {{domain}} from Allowed sites first.", { domain: val }), priority: "high" });
+                                        return;
+                                    }
+                                    if (!blacklist.includes(val)) {
                                         setBlacklist([...blacklist, val]);
                                         handleChange();
                                     }
@@ -994,6 +1036,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Data Retention")}
                             description={t("Old activity logs will be automatically deleted after this period")}
+                            controlId="data-retention-select"
                         >
                             <Select
                                 value={String(logRetentionDays)}
@@ -1002,7 +1045,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[160px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger id="data-retention-select" aria-label={t("Data Retention")} className="w-full sm:w-[160px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {!RETENTION_OPTIONS.includes(logRetentionDays) && (
                                         <SelectItem value={String(logRetentionDays)}>{t("Custom")} ({logRetentionDays})</SelectItem>
@@ -1020,12 +1063,13 @@ export function SettingsModal() {
                             label={t("Ratings Refresh")}
                             description={t("Refresh the privacy-ratings catalog on this schedule without revealing the sites you visit")}
                             note={databaseRefreshDays === 0 ? t("With this off, ratings only refresh when the extension updates") : undefined}
+                            controlId="ratings-refresh-select"
                         >
                             <Select value={String(databaseRefreshDays)} onValueChange={(value) => {
                                 setDatabaseRefreshDays(Number(value) as 0 | 1 | 3 | 7 | 14 | 30)
                                 handleChange()
                             }}>
-                                <SelectTrigger className="w-full sm:w-[150px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger id="ratings-refresh-select" aria-label={t("Ratings Refresh")} className="w-full sm:w-[150px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="0">{t("Off")}</SelectItem>
                                     <SelectItem value="1">{t("1 day")}</SelectItem>
@@ -1215,16 +1259,11 @@ export function SettingsModal() {
                                 className="mt-0.5"
                                 checked={devMode}
                                 onCheckedChange={(checked) => {
-                                    // Apply immediately so the list starts filling
-                                    // right away; persisted with the other settings.
+                                    // Apply immediately so the user sees the draft state right away;
+                                    // stored error log clearing happens on Save Changes so Discard keeps it.
                                     setDevModeLocal(checked)
                                     setDevMode(checked)
                                     handleChange()
-                                    if (!checked) {
-                                        // Turning diagnostics off discards the
-                                        // errors rather than leaving a hidden log.
-                                        void clearErrorLog().then(() => setErrorLog([]))
-                                    }
                                 }}
                             />
                         </div>

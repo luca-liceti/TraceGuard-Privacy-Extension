@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v2.7.6
+
+**What was fixed**
+
+- Updated Site Details Panel to reset filters and expanded technical tables when switching domains, show each detector's sub-score, match canonical personal-info field labels (`credit card`, `security code`, `phone`), state when third-party request tables are capped, include the provisional notice on device-generated policy reports, and add screen-reader labels and `noopener,noreferrer` links.
+- Fixed accessibility labels on Display Mode and Alert Level selects in Settings, aligned numeric default fallbacks (`??`), kept `notifications` synced with your Alert Level, prevented duplicate or conflicting Allow/Flag domain entries, deferred clearing the Diagnostics error log until Save Changes, and updated the reset Privacy Score message.
+- Fixed Help permission search filtering to display only matching permissions, added Guides and Permission Transparency entries matching all extension permissions, corrected the Privacy Policy page to note bundled tracker/cookie databases and publisher contact email, and fixed vault session-change checks and locked-screen Privacy Policy access.
+
 ## v2.7.5
 
 **What's new**

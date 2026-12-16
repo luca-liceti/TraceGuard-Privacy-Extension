@@ -227,4 +227,21 @@ describe('AuthProvider auto-lock', () => {
 
         expect(await screen.findByText('The visits waiting to be saved could not be read.')).toBeTruthy();
     });
+
+    it('lets the user read the Privacy Policy from the locked vault screen', async () => {
+        await chrome.storage.session.remove('cryptoKeyHex');
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        await screen.findByRole('heading', { level: 1, name: 'Vault Locked' });
+        fireEvent.click(screen.getByRole('button', { name: 'Privacy Policy' }));
+
+        expect(screen.getByRole('heading', { level: 1, name: 'TraceGuard Privacy Policy' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+        expect(await screen.findByRole('heading', { level: 1, name: 'Vault Locked' })).toBeTruthy();
+    });
 });
+

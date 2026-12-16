@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [userName, setUserName] = useState("")
   const [error, setError] = useState("")
+  const [setupErrorField, setSetupErrorField] = useState<"name" | "password" | "passwords" | null>(null)
   const [loading, setLoading] = useState(false)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
   const [backoffSeconds, setBackoffSeconds] = useState(0)
@@ -63,16 +64,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // an empty buffer: both would otherwise hide the pending activity.
   const [bufferedVisits, setBufferedVisits] = useState<number | null>(0)
   const failedAttemptsRef = useRef(0)
+  const mountedRef = useRef(true)
+  const backoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (backoffTimerRef.current) {
+        clearTimeout(backoffTimerRef.current)
+        backoffTimerRef.current = null
+      }
+    }
+  }, [])
 
   const checkAuth = async () => {
     try {
       const local = await chrome.storage.local.get<{ cryptoSalt?: number[]; validator?: string }>(["cryptoSalt", "validator"])
       if (!local.cryptoSalt || !local.validator) {
-        setAuthState("setup")
+        if (mountedRef.current) setAuthState("setup")
         return
       }
 
       const session = await chrome.storage.session.get("cryptoKeyHex")
+      if (!mountedRef.current) return
       if (session.cryptoKeyHex) {
         setAuthState("unlocked")
       } else {
@@ -83,8 +98,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // the account-creation screen over an existing vault, where creating a new
       // one replaces the salt and validator and strands every encrypted entry.
       captureError('ui', error, 'auth_check_failed')
-      setError(t("Could not read your vault settings. Your data is untouched. Reload the extension to try again."))
-      setAuthState("locked")
+      if (mountedRef.current) {
+        setError(t("Could not read your vault settings. Your data is untouched. Reload the extension to try again."))
+        setAuthState("locked")
+      }
     }
   }
 
@@ -92,10 +109,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     checkAuth()
     
     // Listen for alarms or messages that might lock the vault
-    const listener = (changes: any, namespace: string) => {
-      // chrome.storage.onChanged reports each key as { oldValue, newValue },
-      // so a removal has newValue === undefined (never the key === undefined).
-      if (namespace === "session" && changes.cryptoKeyHex?.newValue === undefined) {
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, namespace: string) => {
+      // Only re-check when cryptoKeyHex itself changed and was removed.
+      if (namespace === "session" && "cryptoKeyHex" in changes && changes.cryptoKeyHex?.newValue === undefined) {
         // Key was removed from session (e.g. by auto-lock)
         checkAuth()
       }
@@ -246,18 +262,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const startedAt = Date.now()
       await new Promise<void>((resolve) => {
         const tick = () => {
+          if (!mountedRef.current) {
+            resolve()
+            return
+          }
           const remaining = Math.max(0, Math.ceil((waitMs - (Date.now() - startedAt)) / 1000))
           setBackoffSeconds(remaining)
-          if (remaining <= 0) resolve()
-          else setTimeout(tick, 200)
+          if (remaining <= 0) {
+            backoffTimerRef.current = null
+            resolve()
+          } else {
+            backoffTimerRef.current = setTimeout(tick, 200)
+          }
         }
         tick()
       })
+      if (!mountedRef.current) return false
       setBackoffSeconds(0)
       setError(t("Incorrect Master Password"))
       return false
     } finally {
-      setLoading(false)
+      if (mountedRef.current) setLoading(false)
     }
   }
 
@@ -268,35 +293,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const resetVault = async () => {
-    await storage.clearAll()
-    setPassword('')
-    setError('')
-    setAuthState('setup')
+    try {
+      await storage.clearAll()
+      setPassword('')
+      setError('')
+      setSetupErrorField(null)
+      setAuthState('setup')
+    } catch (resetError) {
+      captureError('ui', resetError, 'vault_reset_failed')
+      setError(t("Could not reset vault. Reload the extension to try again."))
+    }
   }
 
   if (authState === "loading") return <LoadingScreen />
 
-  if (authState === "setup") {
-    if (showPrivacyPolicy) {
-      return (
-        <div className="flex min-h-screen flex-col bg-background">
-          <div className="p-6">
-            <Button variant="outline" onClick={() => setShowPrivacyPolicy(false)}>
-              {t("← Back to Setup")}</Button>
-          </div>
-          <div className="flex-1 overflow-auto p-6 md:p-10">
-            <PrivacyPolicyPage />
-          </div>
+  if (showPrivacyPolicy && (authState === "setup" || authState === "locked")) {
+    return (
+      <div className="flex min-h-screen flex-col bg-background">
+        <div className="p-6">
+          <Button variant="outline" onClick={() => setShowPrivacyPolicy(false)}>
+            {t("← Back")}
+          </Button>
         </div>
-      )
-    }
+        <div className="flex-1 overflow-auto p-6 md:p-10">
+          <PrivacyPolicyPage />
+        </div>
+      </div>
+    )
+  }
 
+  if (authState === "setup") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center p-6 md:p-10">
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <div className="flex aspect-square size-8 items-center justify-center mx-auto mb-2">
-              <ShieldUser className="size-6 text-foreground" />
+              <ShieldUser className="size-6 text-foreground" aria-hidden="true" />
             </div>
             <h1 className="text-xl font-semibold leading-none tracking-tight">{t("Secure Your Vault")}</h1>
             <CardDescription>
@@ -305,30 +337,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           <CardContent>
             <form onSubmit={(e) => {
               e.preventDefault()
-              if (password !== confirmPassword) {
-                setError(t("Passwords do not match"))
+              if (userName.trim().length === 0) {
+                setSetupErrorField("name")
+                setError(t("Name is required"))
                 return
               }
               if (password.length < 10) {
+                setSetupErrorField("password")
                 setError(t("Password must be at least 10 characters"))
                 return
               }
               if (!/[A-Z]/.test(password)) {
+                setSetupErrorField("password")
                 setError(t("Password must contain at least one uppercase letter"))
                 return
               }
               if (!/[0-9]/.test(password)) {
+                setSetupErrorField("password")
                 setError(t("Password must contain at least one number"))
                 return
               }
               if (!/[^A-Za-z0-9]/.test(password)) {
-                setError(t("Password must contain at least one special character (!@#$%...)")) 
+                setSetupErrorField("password")
+                setError(t("Password must contain at least one special character (!@#$%...)"))
                 return
               }
-              if (userName.trim().length === 0) {
-                setError(t("Name is required"))
+              if (password !== confirmPassword) {
+                setSetupErrorField("passwords")
+                setError(t("Passwords do not match"))
                 return
               }
+              setSetupErrorField(null)
               setup(password, userName.trim())
             }}>
               <ul className="mb-5 grid gap-1 text-xs text-muted-foreground">
@@ -344,9 +383,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     type="text"
                     placeholder={t("Your name")}
                     value={userName}
-                    onChange={(e) => setUserName(e.target.value)}
+                    onChange={(e) => {
+                      setUserName(e.target.value)
+                      if (setupErrorField === "name") { setSetupErrorField(null); setError("") }
+                    }}
                     disabled={loading}
-                    aria-invalid={error ? true : undefined}
+                    aria-invalid={setupErrorField === "name" ? true : undefined}
                     aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
@@ -357,9 +399,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     id="setup-password"
                     placeholder={t("Enter password")}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value)
+                      if (setupErrorField === "password" || setupErrorField === "passwords") { setSetupErrorField(null); setError("") }
+                    }}
                     disabled={loading}
-                    aria-invalid={error ? true : undefined}
+                    aria-invalid={setupErrorField === "password" || setupErrorField === "passwords" ? true : undefined}
                     aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
@@ -395,9 +440,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     id="setup-confirm"
                     placeholder={t("Confirm password")}
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value)
+                      if (setupErrorField === "passwords") { setSetupErrorField(null); setError("") }
+                    }}
                     disabled={loading}
-                    aria-invalid={error ? true : undefined}
+                    aria-invalid={setupErrorField === "passwords" ? true : undefined}
                     aria-describedby={error ? SETUP_ERROR_ID : undefined}
                     required
                   />
@@ -431,7 +479,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <div className="flex aspect-square size-8 items-center justify-center mx-auto mb-2">
-              <ShieldUser className="size-6 text-foreground" />
+              <ShieldUser className="size-6 text-foreground" aria-hidden="true" />
             </div>
             <h1 className="text-xl font-semibold leading-none tracking-tight">{t("Vault Locked")}</h1>
             <CardDescription>
@@ -480,7 +528,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     : t("{{count}} visits not saved yet", { count: bufferedVisits })}
               </p>
             )}
-            <div className="mt-4 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">
+            <div className="mt-4 space-y-1.5 text-balance text-center text-xs text-muted-foreground [&_button]:underline [&_button]:underline-offset-4 hover:[&_button]:text-primary">
+              <div>
               {t("Forgot password?")}{" "}
               <AlertDialog>
                 <AlertDialogTrigger asChild>
@@ -509,6 +558,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
+              </div>
+              <div>
+                <button type="button" onClick={() => setShowPrivacyPolicy(true)}>
+                  {t("Privacy Policy")}
+                </button>
+              </div>
             </div>
           </CardContent>
         </Card>
