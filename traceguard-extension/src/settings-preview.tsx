@@ -74,7 +74,7 @@ const chromePreview = {
         },
     },
     runtime: {
-        getManifest: () => ({ version: '1.28.0' }),
+        getManifest: () => ({ version: '1.29.0' }),
         getURL: (path: string) => `chrome-extension://preview/${path}`,
         sendMessage: async () => ({}),
         onMessage: { addListener: () => undefined, removeListener: () => undefined },

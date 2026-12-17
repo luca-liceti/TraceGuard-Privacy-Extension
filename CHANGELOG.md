@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.0
+
+**What's new**
+
+- Add two Your Footprint design prototypes in a developer preview page (`footprint-preview.html`, served by `npm run dev`): a ledger with an insight rail, and a bento overview with a handover chart and site cards. Both read the same footprint report and use the shared shadcn components.
+
 ## v1.28.0
 
 **What's new**
