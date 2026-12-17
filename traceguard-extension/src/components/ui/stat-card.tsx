@@ -50,6 +50,7 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import { TrendingUp, TrendingDown } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
+import { getIndicatorTextColor } from "@/lib/theme-utils"
 import { cn } from "@/lib/utils"
 
 // =============================================================================
@@ -72,7 +73,7 @@ export interface TrendIndicator {
  * Props for the StatCard component
  */
 export interface StatCardProps {
-    /** The metric label (displayed as uppercase heading) */
+    /** The metric label */
     title: string;
     /** The main value to display */
     value: string | number;
@@ -152,20 +153,20 @@ export function StatCard({
                                         // Determine color based on direction and isPositive
                                         trend.isPositive !== undefined
                                             ? trend.isPositive
-                                                ? "text-success"
-                                                : "text-destructive"
+                                                ? getIndicatorTextColor('success')
+                                                : getIndicatorTextColor('error')
                                             : trend.direction === 'up'
-                                                ? "text-destructive" // Default: up is bad (increasing risk)
+                                                ? getIndicatorTextColor('error') // Default: up is bad (increasing risk)
                                                 : trend.direction === 'down'
-                                                    ? "text-success" // Default: down is good
+                                                    ? getIndicatorTextColor('success') // Default: down is good
                                                     : "text-muted-foreground"
                                     )}
                                 >
                                     {trend.direction === 'up' && (
-                                        <TrendingUp className="h-3 w-3 mr-0.5" />
+                                        <TrendingUp className="mr-0.5 h-3 w-3" aria-hidden="true" />
                                     )}
                                     {trend.direction === 'down' && (
-                                        <TrendingDown className="h-3 w-3 mr-0.5" />
+                                        <TrendingDown className="mr-0.5 h-3 w-3" aria-hidden="true" />
                                     )}
                                     {trend.value}
                                 </span>
@@ -191,7 +192,11 @@ export function StatCard({
 
     // Wrap in Link if href is provided
     if (href) {
-        return <Link to={href}>{content}</Link>
+        return (
+            <Link to={href} className="block rounded-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+                {content}
+            </Link>
+        )
     }
 
     return content

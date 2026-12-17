@@ -34,6 +34,7 @@ const PasswordInput = React.forwardRef<
         size="icon"
         tabIndex={-1}
         aria-label={revealLabel}
+        title={revealLabel}
         aria-pressed={visible}
         onClick={() => setVisible((v) => !v)}
         className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2 text-muted-foreground hover:text-foreground"

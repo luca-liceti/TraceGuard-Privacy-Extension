@@ -147,7 +147,7 @@ export function ExportDataDialog({
                         </p>
                     )}
 
-                    {error && <p className="break-words text-sm text-destructive">{error}</p>}
+                    {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
                 </div>
 
                 <DialogFooter>

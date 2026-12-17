@@ -34,6 +34,7 @@
 - Compose pages from the shared primitives in `src/components/traceguard/`: `PageHeader` for the title, description, and meta line, `EmptyStateCard` for empty data, `EmptyFilterState` for filtered-to-zero lists, and `PageSectionHeading` for sub-sections. Keep page roots as fragments so `Layout` owns the `gap-4 md:gap-6` rhythm.
 - Top-level cards use `Card` with `CardHeader`, `CardTitle`, `CardDescription`, and `CardContent`. Inline rows use `rounded-lg border bg-card p-4`, nested boxes use `rounded-md`, and badges and score pills use `rounded-full`. Card titles use `CardTitle` (`text-lg font-semibold leading-none tracking-tight`), card padding is `p-6`, and metric values use `tabular-nums`.
 - Search toolbars use `Input` with `h-9 pl-8` and a `Search` icon at `left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground`. Filters and toolbar buttons use `h-9`. Stack settings rows when the description is long or the control is wide instead of shrinking the text. Put icons on settings tabs only; row delete buttons are the one exception.
+- Use the shadcn controls (`Button`, `Input`, `Toggle`, `Select`, `Badge`, `Switch`) before a raw HTML control. A raw `<button>` is only for inline text triggers and table cell actions, and it must carry `rounded-md`, a `focus-visible` ring, and the shared hover tokens. Every icon-only control needs an accessible label and a title.
 
 ## Branches
 

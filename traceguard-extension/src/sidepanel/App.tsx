@@ -22,14 +22,15 @@ function HeaderAuthStatus({ t }: { t: any }) {
     const { lock } = useAuth();
 
     return (
-        <Button 
-            variant="ghost" 
-            size="icon" 
+        <Button
+            variant="ghost"
+            size="icon"
             className="text-muted-foreground hover:text-foreground"
             onClick={() => lock()}
+            aria-label={t("Lock Vault")}
             title={t("Lock Vault")}
         >
-            <Lock className="h-4 w-4" />
+            <Lock className="h-4 w-4" aria-hidden="true" />
         </Button>
     );
 }

@@ -34,6 +34,7 @@ import { captureError } from "@/lib/diagnostics"
 import { storage } from "@/lib/storage"
 import { downloadJson } from "@/lib/export"
 import { ExportDataDialog } from "@/components/traceguard/export-data-dialog"
+import { EmptyFilterState } from "@/components/traceguard/empty-state"
 
 import {
   DropdownMenu,
@@ -217,7 +218,7 @@ function SectionLink({
       className={
         variant === "pill"
           ? "group inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          : "cursor-pointer text-left hover:underline focus-visible:underline focus-visible:outline-none"
+          : "cursor-pointer rounded-md text-left hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       }
     >
       {children}
@@ -423,6 +424,7 @@ function GroupedTableBody({
                       variant="ghost"
                       className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
                       size="icon"
+                      title={t("Open menu")}
                     >
                       <MoreVerticalIcon className="size-4" />
                       <span className="sr-only">{t("Open menu")}</span>
@@ -461,7 +463,7 @@ function GroupedTableBody({
                       title={t("View details")}
                       aria-label={`${t("View details")}: ${visit.domain}`}
                       onClick={() => onViewDetails(visit)}
-                      className="border-l-2 border-muted-foreground/30 pl-2 text-sm text-muted-foreground text-left hover:underline focus-visible:underline focus-visible:outline-none"
+                      className="rounded-md border-l-2 border-muted-foreground/30 pl-2 text-left text-sm text-muted-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {visit.domain}
                     </button>
@@ -564,6 +566,7 @@ function GroupedTableBody({
                       <Button
                         variant="ghost"
                         className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
+                        title={t("Open menu")}
                         size="icon"
                       >
                         <MoreVerticalIcon className="size-4" />
@@ -747,6 +750,8 @@ export function DataTable({
               size="sm"
               onClick={toggleAll}
               className="h-9 gap-1.5 text-xs text-muted-foreground"
+              aria-label={allExpanded ? t("Collapse All") : t("Expand All")}
+              title={allExpanded ? t("Collapse All") : t("Expand All")}
             >
               {allExpanded
                 ? <><ChevronsDownUpIcon className="size-3.5" /><span className="hidden sm:inline">{t("Collapse All")}</span></>
@@ -756,7 +761,14 @@ export function DataTable({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-9" onClick={() => setExportDataOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9"
+            aria-label={t("Export")}
+            title={t("Export")}
+            onClick={() => setExportDataOpen(true)}
+          >
             <DownloadIcon />
             <span className="hidden lg:inline">{t("Export")}</span>
           </Button>
@@ -766,6 +778,24 @@ export function DataTable({
       </div>
 
       {/* ── Table ────────────────────────────────────────────────────────── */}
+      {filteredGroups.length === 0 ? (
+        <div className="border-t">
+          {domainFilter ? (
+            <EmptyFilterState
+              title={t("No sites match this search")}
+              description={t("Try a different domain name.")}
+              actionLabel={t("Clear search")}
+              onAction={() => setDomainFilter("")}
+            />
+          ) : (
+            <EmptyFilterState
+              title={t("No sites analyzed yet")}
+              description={t("Visit some websites and TraceGuard will score them here.")}
+            />
+          )}
+        </div>
+      ) : (
+        <>
       <div className="border-t">
         <Table>
           <TableHeader>
@@ -866,6 +896,8 @@ export function DataTable({
           </div>
         </div>
       </div>
+        </>
+      )}
       </CardContent>
     </Card>
     </ErrorBoundary>

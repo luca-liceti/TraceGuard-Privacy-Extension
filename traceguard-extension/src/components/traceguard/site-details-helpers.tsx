@@ -14,7 +14,7 @@ type IconComponent = React.ComponentType<{ className?: string }>
 export function SectionTitle({ icon: Icon, children }: { icon?: IconComponent; children: React.ReactNode }) {
     return (
         <div className="flex items-center gap-2">
-            {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+            {Icon && <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
             <h3 className="font-semibold text-base">{children}</h3>
         </div>
     )

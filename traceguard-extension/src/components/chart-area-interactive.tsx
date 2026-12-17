@@ -43,6 +43,7 @@ const chartConfig = {
 import { Activity, AlertCircle } from "lucide-react"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { LoadingSpinner } from "@/components/ui/pending"
+import { EmptyStateBody } from "@/components/traceguard/empty-state"
 
 // Stable reference so chart memos don't recompute while history is loading.
 const EMPTY_HISTORY: ScoreHistoryLike[] = []
@@ -153,15 +154,12 @@ export function ChartAreaInteractive({
             <LoadingSpinner label={t("Loading...")} />
           </div>
         ) : history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 w-full gap-3 text-center pb-6">
-            <div className="p-3 rounded-full bg-muted/50">
-              <Activity className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <div>
-              <p className="text-sm font-medium">{t("No data yet")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{t("Your privacy score history will appear here over time.")}</p>
-            </div>
-          </div>
+          <EmptyStateBody
+            className="h-64 w-full pb-6"
+            icon={Activity}
+            title={t("No data yet")}
+            description={t("Your privacy score history will appear here over time.")}
+          />
         ) : (
           <ChartContainer
             config={chartConfig}

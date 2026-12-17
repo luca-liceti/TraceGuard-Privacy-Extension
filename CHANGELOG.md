@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.27.2
+
+**What's fixed**
+
+- The remaining controls outside the main pages now follow the shared design rules. Overview's activity log uses the shared empty states and labeled toolbar buttons, Settings domain buttons match the height of their inputs, and the site details filter uses the standard select height.
+- Toast status icons use the light and dark tone colors, and icon-only buttons in the theme menu, row menus, password field, notifications, and side panel lock action now have accessible names and titles.
+- Import and export dialogs, Help topic cards, and the site details sheet use shadcn/ui controls and consistent focus styles.
+
 ## v1.27.1
 
 **What's fixed**

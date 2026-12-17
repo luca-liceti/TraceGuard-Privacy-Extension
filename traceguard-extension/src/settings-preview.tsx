@@ -2,9 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/toast'
-import { SettingsProvider } from '@/components/traceguard/settings-context'
+import { SettingsProvider, useSettingsModal } from '@/components/traceguard/settings-context'
 import { SettingsModal } from '@/components/traceguard/settings-modal'
-import { useSettingsModal } from '@/components/traceguard/settings-context'
+import { Button } from '@/components/ui/button'
 import '@/styles/globals.css'
 import '@/lib/i18n'
 
@@ -74,7 +74,7 @@ const chromePreview = {
         },
     },
     runtime: {
-        getManifest: () => ({ version: '1.24.0' }),
+        getManifest: () => ({ version: '1.27.2' }),
         getURL: (path: string) => `chrome-extension://preview/${path}`,
         sendMessage: async () => ({}),
         onMessage: { addListener: () => undefined, removeListener: () => undefined },
@@ -89,7 +89,7 @@ function PreviewRoot() {
         setActiveTab('privacy')
         setSettingsOpen(true)
     }, [setActiveTab, setSettingsOpen])
-    return <><Toaster /><button className="fixed bottom-4 left-4 z-[100] rounded bg-primary px-3 py-2 text-primary-foreground" onClick={() => { setActiveTab('privacy'); setSettingsOpen(true) }}>Open Settings</button><SettingsModal /></>
+    return <><Toaster /><Button className="fixed bottom-4 left-4 z-[100]" onClick={() => { setActiveTab('privacy'); setSettingsOpen(true) }}>Open Settings</Button><SettingsModal /></>
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

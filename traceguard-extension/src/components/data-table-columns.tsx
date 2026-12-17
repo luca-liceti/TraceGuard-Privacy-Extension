@@ -122,6 +122,7 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
               variant="ghost"
               className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
               size="icon"
+              title={t("Open menu")}
             >
               <MoreVerticalIcon className="size-4" />
               <span className="sr-only">{t("Open menu")}</span>

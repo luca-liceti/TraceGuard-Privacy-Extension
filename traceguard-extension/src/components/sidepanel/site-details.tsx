@@ -500,7 +500,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                         {visiblePolicyReportError}{' '}
                                                                         <button
                                                                             type="button"
-                                                                            className="underline"
+                                                                            className="rounded-md underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                                                             onClick={() => {
                                                                                 attemptedDomains.current.delete(currentDomain);
                                                                                 void generatePolicyReport();

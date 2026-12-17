@@ -131,8 +131,8 @@ export function NotificationDropdown() {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative">
-                    <Bell className="h-4 w-4" />
+                <Button variant="ghost" size="icon" className="relative" aria-label={t("Notifications")} title={t("Notifications")}>
+                    <Bell className="h-4 w-4" aria-hidden="true" />
                     {unreadCount > 0 && (
                         <Badge
                             className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-destructive text-destructive-foreground border-0"
@@ -153,7 +153,7 @@ export function NotificationDropdown() {
                                 markAllAsRead()
                             }}
                         >
-                            <Check className="h-3 w-3 mr-1" />
+                            <Check className="mr-1 h-3 w-3" aria-hidden="true" />
                             {t("Mark all read")}</DropdownMenuItem>
                     )}
                 </div>
@@ -198,7 +198,9 @@ export function NotificationDropdown() {
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                                    className="h-6 w-6 shrink-0 p-0 opacity-0 transition-opacity group-hover:opacity-100"
+                                    aria-label={t("Remove notification")}
+                                    title={t("Remove notification")}
                                     onClick={(e) => {
                                         e.preventDefault()
                                         e.stopPropagation()
@@ -207,16 +209,16 @@ export function NotificationDropdown() {
                                     onPointerDown={(e) => e.stopPropagation()}
                                     onPointerUp={(e) => e.stopPropagation()}
                                 >
-                                    <X className="h-3.5 w-3.5" />
+                                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                                 </Button>
                             </DropdownMenuItem>
                         ))}
                     </ScrollArea>
                 ) : (
-                    <div className="py-8 text-center text-muted-foreground">
-                        <Bell className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                        <p className="text-sm">{t("No notifications yet")}</p>
-                        <p className="text-xs mt-1">
+                    <div className="px-4 py-8 text-center">
+                        <Bell className="mx-auto mb-2 h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                        <p className="text-sm font-medium">{t("No notifications yet")}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
                             {t("You'll see alerts for risky sites and PII detection here")}</p>
                     </div>
                 )}

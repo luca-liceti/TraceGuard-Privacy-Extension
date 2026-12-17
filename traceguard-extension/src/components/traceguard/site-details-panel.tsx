@@ -95,12 +95,16 @@ function TechnicalDetails({ children, itemCount }: { children: React.ReactNode; 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
             <CollapsibleTrigger asChild>
-                <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1 select-none">
-                    {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-ml-2 mt-1 gap-1.5 font-normal text-muted-foreground"
+                >
+                    {open ? <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
                     {open ? t("Hide") : t("Show")} {t("technical details")}{!open && itemCount !== undefined && (
                         <span className="ml-1 text-muted-foreground/60">({itemCount})</span>
                     )}
-                </button>
+                </Button>
             </CollapsibleTrigger>
             <CollapsibleContent>
                 <div className="mt-2 rounded-md border overflow-hidden">
@@ -300,8 +304,8 @@ export function SiteDetailsPanel({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="flex items-center gap-1.5">
                             <span className="text-sm text-muted-foreground">{t("Safety score")}</span>
-                            <span className="text-lg font-bold leading-none text-foreground">{wss}</span>
-                            <Badge variant="outline" className={`px-2.5 py-0.5 ${getSafetyBgColor(safetyLevel)} ${getSafetyTextColor(safetyLevel)}`}>
+                            <span className="text-lg font-bold tabular-nums leading-none text-foreground">{wss}</span>
+                            <Badge variant="outline" className={`${getSafetyBgColor(safetyLevel)} ${getSafetyTextColor(safetyLevel)}`}>
                                 {t(getSafetyLabel(safetyLevel))}
                             </Badge>
                         </span>
@@ -937,7 +941,7 @@ export function SiteDetailsPanel({
                                         </div>
                                         {policyLegacy.points && policyLegacy.points.length > 0 && (
                                             <Select value={policyFilter} onValueChange={(value) => setPolicyFilter(value as PolicyPointFilter)}>
-                                                <SelectTrigger className="h-8 w-[140px] text-xs">
+                                                <SelectTrigger className="h-9 w-[140px] text-xs">
                                                     <SelectValue placeholder={t("Filter points")} />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1110,15 +1114,21 @@ export function SiteDetailsPanel({
                                                                         <TableCell>
                                                                             <Tooltip>
                                                                                 <TooltipTrigger asChild>
-                                                                                    <button className="text-muted-foreground hover:text-foreground transition-colors">
-                                                                                        <Info className="h-3.5 w-3.5" />
-                                                                                    </button>
+                                                                                    <Button
+                                                                                        variant="ghost"
+                                                                                        size="icon"
+                                                                                        className="h-6 w-6 text-muted-foreground"
+                                                                                        aria-label={t("More information")}
+                                                                                        title={t("More information")}
+                                                                                    >
+                                                                                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                                    </Button>
                                                                                 </TooltipTrigger>
                                                                                 <TooltipContent side="left" className="max-w-[260px]">
                                                                                     <p className="text-xs">{h.explanation}</p>
                                                                                     {h.recommendation && (
-                                                                                        <p className="text-xs mt-1 text-muted-foreground">
-                                                                                            💡 {h.recommendation}
+                                                                                        <p className="mt-1 text-xs text-muted-foreground">
+                                                                                            {h.recommendation}
                                                                                         </p>
                                                                                     )}
                                                                                 </TooltipContent>

@@ -223,7 +223,7 @@ export function SearchCommand() {
           <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="truncate font-medium">{domain}</span>
         </div>
-        <Badge variant="secondary" className={`shrink-0 px-2.5 py-0.5 ${badgeBackgroundClass} ${colorClass}`}>
+        <Badge variant="secondary" className={`shrink-0 ${badgeBackgroundClass} ${colorClass}`}>
           {t(getSafetyLabel(safetyLevel))}
         </Badge>
       </CommandItem>

@@ -21,6 +21,7 @@ import {
 import { ChartConfig, ChartContainer } from "@/components/ui/chart"
 import { useActivityLogs, useAppState, useScoreHistory } from "@/lib/useStorage"
 import { getScoreColor } from "@/lib/risk-utils"
+import { EmptyStateBody } from "@/components/traceguard/empty-state"
 
 const chartConfig = {
   visitors: {
@@ -88,15 +89,12 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
       </CardHeader>
       <CardContent className="flex-1 pb-0 flex items-center justify-center">
         {history && history.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full w-full gap-3 text-center pb-6">
-            <div className="p-3 rounded-full bg-muted/50">
-              <Activity className="h-6 w-6 text-muted-foreground" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">{t("No data yet")}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{t("Your privacy score will appear here.")}</p>
-            </div>
-          </div>
+          <EmptyStateBody
+            className="h-full w-full pb-6"
+            icon={Activity}
+            title={t("No data yet")}
+            description={t("Your privacy score will appear here.")}
+          />
         ) : (
           <ChartContainer
             config={chartConfig}
@@ -151,7 +149,7 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
                           <tspan
                             x={viewBox.cx}
                             y={viewBox.cy}
-                            className={`fill-current ${getScoreColor(currentScore)} text-4xl font-bold`}
+                            className={`fill-current tabular-nums ${getScoreColor(currentScore)} text-4xl font-bold`}
                           >
                             {Math.ceil(chartData[0].visitors)}
                           </tspan>
@@ -174,7 +172,7 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
       </CardContent>
       {(history && history.length > 0) && (
         <CardFooter className="flex-col gap-2 text-sm">
-          <div className="flex items-center justify-center gap-2 font-medium leading-none text-center">
+          <div className="flex items-center justify-center gap-2 text-center font-medium leading-none tabular-nums">
             {scoreChange === 0 
               ? `${t("Score is stable")} ${timeText}` 
               : `${t("Trending")} ${isUp ? t('up') : t('down')} ${t("by")} ${Math.ceil(Math.abs(scoreChange))} ${t("pts")} ${timeText}`} 

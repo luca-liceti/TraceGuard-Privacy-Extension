@@ -34,6 +34,35 @@ export function EmptyStateCard({
 }
 
 /**
+ * Empty state body for a chart or other nested surface where a full Card would
+ * sit inside another Card. Uses the same icon, title and description as
+ * EmptyStateCard.
+ */
+export function EmptyStateBody({
+  icon: Icon,
+  title,
+  description,
+  className,
+}: {
+  icon: IconComponent
+  title: React.ReactNode
+  description: React.ReactNode
+  className?: string
+}) {
+  return (
+    <div className={`flex flex-col items-center justify-center gap-3 text-center ${className ?? ""}`}>
+      <div className="rounded-full bg-muted/50 p-3">
+        <Icon className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <div>
+        <p className="text-sm font-medium">{title}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Empty state shown when a search or filter matches nothing. The optional
  * action clears the filter.
  */

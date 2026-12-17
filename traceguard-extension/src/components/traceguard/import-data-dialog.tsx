@@ -87,13 +87,14 @@ export function ImportDataDialog({
                 <div className="grid gap-4 py-2">
                     <div className="grid gap-2">
                         <Label htmlFor="import-file">{t("Backup file")}</Label>
-                        <input
+                        <Input
                             ref={fileInputRef}
                             id="import-file"
                             type="file"
                             accept="application/json,.json"
                             onChange={(e) => handleFile(e.target.files?.[0])}
-                            className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-primary file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary-foreground hover:file:opacity-90"
+                            disabled={importing}
+                            className="cursor-pointer text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90"
                         />
                     </div>
 
@@ -110,7 +111,7 @@ export function ImportDataDialog({
                     </div>
 
                     {fileName && <p className="text-sm text-muted-foreground">{t("Selected:")} {fileName}</p>}
-                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 </div>
 
                 <DialogFooter>

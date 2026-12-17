@@ -178,7 +178,7 @@ function AllowControl({
             // the light one. Hovering an allowed site turns the label red, the
             // same cue the settings list uses for a control that removes.
             className={cn(
-                "h-7 min-w-0 px-2 text-xs font-medium shadow-none",
+                "min-w-0",
                 allowed
                     ? "text-foreground data-[state=on]:hover:text-destructive"
                     : "text-muted-foreground"
@@ -257,7 +257,7 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
             <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-start md:justify-between">
                 <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                    <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Last 7 days")}</h2>
+                    <CardTitle>{t("Last 7 days")}</CardTitle>
                     <span className="text-xs text-muted-foreground">{t("from data stored on this device")}</span>
                 </div>
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3 sm:gap-8">
@@ -741,8 +741,11 @@ export default function ExposurePage() {
                                                                     <Button
                                                                         variant="ghost"
                                                                         size="icon"
-                                                                        className="h-7 w-7"
+                                                                        className="h-8 w-8"
                                                                         aria-label={isOpen
+                                                                            ? t("Hide sites for {{company}}", { company: watcher.organization })
+                                                                            : t("Show sites for {{company}}", { company: watcher.organization })}
+                                                                        title={isOpen
                                                                             ? t("Hide sites for {{company}}", { company: watcher.organization })
                                                                             : t("Show sites for {{company}}", { company: watcher.organization })}
                                                                         aria-expanded={isOpen}
