@@ -161,6 +161,30 @@ export interface BuildExposureReportInput {
     now?: number;
 }
 
+/** One site that holds personal data, with everything the ledger knows about it. */
+export interface SiteLedgerEntry {
+    domain: string;
+    /** Site safety score from the cache, or null when the domain is not cached. */
+    wss: number | null;
+    /** Visits recorded in the site cache; 0 when the domain is no longer cached. */
+    visitCount: number;
+    /** Most recent entry of any data type here, or null if unknown. */
+    lastSeen: number | null;
+    /** Every kind of data recorded here, in the report's group order. */
+    fields: string[];
+    /** Every reason that applies to any handover here, de-duplicated. */
+    reasons: SurpriseReason[];
+    /** True when at least one reason applies. */
+    surprising: boolean;
+    /** Distinct tracker organizations seen on this site in the site cache. */
+    trackerCount: number;
+}
+
+export interface BuildSiteLedgerInput {
+    report: ExposureReport;
+    siteCache?: Record<string, SiteRiskData> | null;
+}
+
 // =============================================================================
 // HELPERS
 // =============================================================================
@@ -529,4 +553,85 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
         },
         hasData: handedOver.length > 0 || watchers.length > 0,
     };
+}
+
+// =============================================================================
+// SITE-FIRST LEDGER
+// The report groups handovers by data type, so one site can appear in several
+// groups. The table on Your Footprint needs one row per site: every field type
+// it holds, the union of its flags, and how many distinct tracker companies
+// were seen there.
+// =============================================================================
+
+/** Count distinct tracker organizations seen on one cached site. */
+function countSiteTrackers(site: SiteRiskData | undefined): number {
+    const items = site?.enrichedDetails?.trackers?.items;
+    if (!Array.isArray(items) || items.length === 0) return 0;
+
+    const organizations = new Set<string>();
+    for (const item of items) {
+        const organization = canonicalOrganization(item?.organization);
+        if (organization) organizations.add(organization);
+    }
+    return organizations.size;
+}
+
+/**
+ * Collapse the per-field handover groups into one row per site.
+ *
+ * Tracker counts come from the site cache rather than `report.watchers`,
+ * because the watcher list is capped at MAX_WATCHERS and would silently drop
+ * companies from a site's count. Sites are ordered surprising first, then most
+ * recently seen, then by domain; the page applies its own sort on top.
+ */
+export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): SiteLedgerEntry[] {
+    const byDomain = new Map<string, SiteLedgerEntry>();
+
+    for (const group of report.handedOver) {
+        for (const site of group.sites) {
+            let entry = byDomain.get(site.domain);
+            if (!entry) {
+                entry = {
+                    domain: site.domain,
+                    wss: null,
+                    visitCount: 0,
+                    lastSeen: null,
+                    fields: [],
+                    reasons: [],
+                    surprising: false,
+                    trackerCount: 0,
+                };
+                byDomain.set(site.domain, entry);
+            }
+
+            entry.fields.push(group.fieldType);
+
+            if (entry.wss === null && typeof site.wss === 'number') entry.wss = site.wss;
+            if (typeof site.visitCount === 'number' && Number.isFinite(site.visitCount)) {
+                entry.visitCount = Math.max(entry.visitCount, site.visitCount);
+            }
+            if (typeof site.lastSeen === 'number' && Number.isFinite(site.lastSeen)) {
+                entry.lastSeen = entry.lastSeen === null ? site.lastSeen : Math.max(entry.lastSeen, site.lastSeen);
+            }
+            for (const reason of site.reasons) {
+                if (!entry.reasons.includes(reason)) entry.reasons.push(reason);
+            }
+        }
+    }
+
+    const entries = [...byDomain.values()];
+    for (const entry of entries) {
+        entry.surprising = entry.reasons.length > 0;
+        entry.trackerCount = countSiteTrackers(siteCache?.[entry.domain]);
+    }
+
+    entries.sort((a, b) => {
+        if (a.surprising !== b.surprising) return a.surprising ? -1 : 1;
+        const aLast = a.lastSeen ?? -1;
+        const bLast = b.lastSeen ?? -1;
+        if (aLast !== bLast) return bLast - aLast;
+        return a.domain.localeCompare(b.domain);
+    });
+
+    return entries;
 }

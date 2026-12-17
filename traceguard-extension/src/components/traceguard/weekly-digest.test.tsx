@@ -197,7 +197,7 @@ describe('weekly digest', () => {
         expect(within(section).getByText('email')).toBeInTheDocument()
 
         // The low-scoring site is named and openable; the safe one is not listed.
-        expect(within(section).getByRole('button', { name: 'View details: alpha-site.com' })).toBeInTheDocument()
+        expect(within(section).getByRole('button', { name: 'View details: alpha-site.com (45)' })).toBeInTheDocument()
         expect(within(section).queryByText('beta-site.com')).not.toBeInTheDocument()
 
         // Tracker companies come from the analyzed sites.

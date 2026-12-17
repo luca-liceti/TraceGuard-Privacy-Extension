@@ -1,4 +1,5 @@
 import type { PIIDetectionEvent, SiteRiskData } from './types';
+import { canonicalOrganization } from './exposure';
 
 /** How often the in-app weekly digest may appear. */
 export const WEEKLY_DIGEST_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -76,7 +77,9 @@ export function buildWeeklyDigest({
     const organizations = new Map<string, string>();
     for (const [, site] of recentSites) {
         for (const tracker of site.enrichedDetails?.trackers?.items ?? []) {
-            const name = tracker.organization?.trim();
+            // Same grouping as the tracker list, so Google LLC and Google show
+            // as one company here too.
+            const name = canonicalOrganization(tracker.organization);
             if (!name) continue;
             const key = name.toLowerCase();
             if (!organizations.has(key)) organizations.set(key, name);

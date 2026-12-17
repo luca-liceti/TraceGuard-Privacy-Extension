@@ -78,6 +78,19 @@ describe('buildWeeklyDigest', () => {
         expect(digest.hasActivity).toBe(true);
     });
 
+    it('groups tracker companies the same way as the tracker list', () => {
+        const digest = buildWeeklyDigest({
+            now,
+            piiEvents: [],
+            siteCache: {
+                'alpha-site.com': withTrackers('alpha-site.com', 70, now, ['Google LLC', 'Meta Platforms, Inc.']),
+                'beta-site.com': withTrackers('beta-site.com', 70, now, ['Google', 'Meta']),
+            },
+        });
+
+        expect(digest.trackerOrganizations).toEqual(['Google', 'Meta']);
+    });
+
     it('reports a quiet week without inventing activity', () => {
         const digest = buildWeeklyDigest({ now, piiEvents: [], siteCache: {} });
 

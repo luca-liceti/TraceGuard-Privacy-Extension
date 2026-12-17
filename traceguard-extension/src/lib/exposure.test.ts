@@ -19,6 +19,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     buildExposureReport,
+    buildSiteLedger,
     canonicalOrganization,
     categoryLabelKey,
     SINGLE_VISIT_THRESHOLD,
@@ -419,6 +420,118 @@ describe('categoryLabelKey', () => {
         expect(categoryLabelKey('SomeNewThing')).toBe('Some new thing');
         expect(categoryLabelKey('')).toBe('Unknown');
         expect(categoryLabelKey(null)).toBe('Unknown');
+    });
+});
+
+describe('buildSiteLedger', () => {
+    it('collapses one site that holds several data types into one row', () => {
+        const exposure: CrossSiteExposure = {
+            email: ['shop.com'],
+            password: ['shop.com'],
+        };
+        const siteCache = {
+            'shop.com': withTrackers('shop.com', [
+                makeTracker('Google LLC', 'google-analytics.com'),
+                makeTracker('Google', 'doubleclick.net'),
+                makeTracker('Meta', 'facebook.net', 'social'),
+                makeTracker(null, 'unknown.com'),
+            ], { visitCount: 3, wss: 55 }),
+        };
+        const piiEvents = [
+            makeEvent('shop.com', 'email', NOW - 5 * DAY, 55),
+            makeEvent('shop.com', 'password', NOW - 2 * DAY, 55),
+        ];
+        const report = buildExposureReport({ exposure, piiEvents, siteCache, now: NOW });
+
+        const ledger = buildSiteLedger({ report, siteCache });
+
+        expect(ledger).toHaveLength(1);
+        const shop = ledger[0];
+        expect(shop.domain).toBe('shop.com');
+        expect(shop.fields.sort()).toEqual(['email', 'password']);
+        expect(shop.lastSeen).toBe(NOW - 2 * DAY);
+        expect(shop.visitCount).toBe(3);
+        expect(shop.wss).toBe(55);
+        // Google LLC and Google are one company, Meta is the second, and the
+        // tracker with no organization is ignored.
+        expect(shop.trackerCount).toBe(2);
+    });
+
+    it('unions the reasons from every data type on the site', () => {
+        const siteCache = {
+            'old.com': makeSite('old.com', {
+                visitCount: 20,
+                lastAnalyzed: NOW - (DORMANT_DAYS + 1) * DAY,
+            }),
+        };
+        const report = buildExposureReport({
+            exposure: { email: ['old.com'], password: ['old.com'] },
+            siteCache,
+            piiEvents: [makeEvent('old.com', 'password', NOW - DAY, LOW_TRUST_WSS - 1)],
+            now: NOW,
+        });
+
+        const ledger = buildSiteLedger({ report, siteCache });
+
+        expect(ledger[0].reasons).toHaveLength(2);
+        expect(ledger[0].reasons).toEqual(expect.arrayContaining(['dormant', 'low-trust']));
+        expect(ledger[0].surprising).toBe(true);
+    });
+
+    it('keeps a site with no cache entry as an unscored row', () => {
+        const report = buildExposureReport({
+            exposure: { email: ['gone.com'] },
+            siteCache: {},
+            now: NOW,
+        });
+
+        const ledger = buildSiteLedger({ report, siteCache: {} });
+
+        expect(ledger).toHaveLength(1);
+        expect(ledger[0].wss).toBeNull();
+        expect(ledger[0].visitCount).toBe(0);
+        expect(ledger[0].trackerCount).toBe(0);
+        expect(ledger[0].reasons).toContain('not-recently-visited');
+    });
+
+    it('orders surprising sites first, then most recently seen, then by domain', () => {
+        const report = buildExposureReport({
+            exposure: { email: ['recent.com', 'old.com', 'once.com', 'another.com'] },
+            piiEvents: [
+                makeEvent('recent.com', 'email', NOW - DAY),
+                makeEvent('old.com', 'email', NOW - 10 * DAY),
+                makeEvent('once.com', 'email', NOW - 15 * DAY),
+                makeEvent('another.com', 'email', NOW - 20 * DAY),
+            ],
+            siteCache: {
+                'recent.com': makeSite('recent.com', { visitCount: 50 }),
+                'old.com': makeSite('old.com', { visitCount: 50 }),
+                'once.com': makeSite('once.com', { visitCount: 1 }),
+                'another.com': makeSite('another.com', { visitCount: 1 }),
+            },
+            now: NOW,
+        });
+
+        const ledger = buildSiteLedger({ report, siteCache: {} });
+
+        expect(ledger.map(site => site.domain)).toEqual(['once.com', 'another.com', 'recent.com', 'old.com']);
+    });
+
+    it('counts every tracker company on the site, even past the watcher cap', () => {
+        const items = Array.from({ length: MAX_WATCHERS + 2 }, (_, i) => makeTracker(`Org ${i}`, `t${i}.com`));
+        const siteCache = { 'a.com': withTrackers('a.com', items) };
+        const report = buildExposureReport({ exposure: { email: ['a.com'] }, siteCache, now: NOW });
+
+        expect(report.watchers).toHaveLength(MAX_WATCHERS);
+        expect(buildSiteLedger({ report, siteCache })[0].trackerCount).toBe(MAX_WATCHERS + 2);
+    });
+
+    it('returns no rows when no site holds personal data', () => {
+        const siteCache = { 'a.com': withTrackers('a.com', [makeTracker('Google', 'g.com')]) };
+        const report = buildExposureReport({ siteCache, now: NOW });
+
+        expect(buildSiteLedger({ report, siteCache })).toEqual([]);
+        expect(buildSiteLedger({ report: buildExposureReport({ now: NOW }) })).toEqual([]);
     });
 });
 

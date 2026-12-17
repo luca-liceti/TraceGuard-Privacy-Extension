@@ -2,6 +2,20 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.26.0
+
+**What's new**
+
+- Your Footprint is now site-first. One card holds two tabs: **Sites**, a sortable table with one row per site that holds personal data, and **Tracker companies**, a ranked table with coverage bars and expandable site lists.
+- Each site row shows the data types it holds, the flags with their reasons, the last seen date, the safety score, and the Allow toggle. The toolbar searches by domain, filters by data type, and narrows to sites that might be forgotten or sites you allowed.
+- The weekly digest is a compact strip above the table. It shows the personal information entered in the last seven days, the sites below your threshold, and the tracker companies seen, with a note when no personal information was entered.
+- Clicking a site opens the site details panel from either tab.
+
+**What was fixed**
+
+- The weekly digest now groups tracker companies the same way as the tracker list, so names like Google LLC and Google show as one company.
+- The Allow control stays disabled until the stored allow list has loaded, so a quick click cannot replace an existing list. Removing a site also clears every allow-list entry that covered it, not only the first one.
+
 ## v1.25.7
 
 This release covers everything since v1.25.2. Versions 1.25.3 through 1.25.6 were merged but never tagged, so their notes are included here.
