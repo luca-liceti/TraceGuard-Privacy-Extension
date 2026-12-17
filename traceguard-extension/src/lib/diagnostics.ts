@@ -79,10 +79,10 @@ export interface ErrorLogEntry {
 const ERROR_LOG_KEY = 'errorLog';
 const SESSION_EVENTS_KEY = 'diagnosticEvents'; // chrome.storage.session only
 const ERROR_LOG_LIMIT = 100;
-export const MAX_EVENTS = 500;
+const MAX_EVENTS = 500;
 const PERSIST_DEBOUNCE_MS = 500;
 const MAX_REPORT_CHARS = 180_000;
-export const MAX_FIELD_CHARS = 400;
+const MAX_FIELD_CHARS = 400;
 
 // -----------------------------------------------------------------------------
 // Module state. Deliberately created without touching any chrome API so that

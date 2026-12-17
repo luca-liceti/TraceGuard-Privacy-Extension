@@ -78,46 +78,6 @@ describe('buildWeeklyDigest', () => {
         expect(digest.hasActivity).toBe(true);
     });
 
-    it('groups tracker aliases under the same company name as the tracker list', () => {
-        const digest = buildWeeklyDigest({
-            now,
-            threshold: 60,
-            piiEvents: [],
-            siteCache: {
-                'alpha-site.com': withTrackers('alpha-site.com', 80, now, ['Google LLC']),
-                'beta-site.com': withTrackers('beta-site.com', 80, now, ['Google']),
-                'gamma.example': withTrackers('gamma.example', 80, now, ['Meta Platforms, Inc.']),
-            },
-        });
-
-        expect(digest.trackerOrganizations).toEqual(['Google', 'Meta']);
-    });
-
-    it('excludes tracker companies stopped before they loaded', () => {
-        const blockedSite = site({
-            domain: 'blocked.example',
-            lastAnalyzed: now,
-            enrichedDetails: {
-                trackers: {
-                    items: [
-                        { organization: 'Blocked Co', status: 'blockedByBrowser' },
-                        { organization: 'Legacy Blocked', status: 'blocked' },
-                        { organization: 'Loaded Co', status: 'active' },
-                        { organization: 'Unknown Status Co' },
-                    ],
-                    summary: { total: 4, active: 1, blockedByBrowser: 2, byCategory: {} },
-                },
-            } as SiteRiskData['enrichedDetails'],
-        });
-        const digest = buildWeeklyDigest({
-            now,
-            piiEvents: [],
-            siteCache: { 'blocked.example': blockedSite },
-        });
-
-        expect(digest.trackerOrganizations).toEqual(['Loaded Co', 'Unknown Status Co']);
-    });
-
     it('reports a quiet week without inventing activity', () => {
         const digest = buildWeeklyDigest({ now, piiEvents: [], siteCache: {} });
 

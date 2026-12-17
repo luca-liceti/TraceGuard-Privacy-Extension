@@ -1,4 +1,4 @@
-import { MAX_SUMMARY_CHARS, MAX_SUMMARY_WORDS } from './limits';
+import { MAX_SUMMARY_CHARS } from './limits';
 import type { FactGuardResult, FactViolation, SummaryRequest } from './types';
 
 const DOMAIN_PATTERN = /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}\b/gi;
@@ -8,24 +8,6 @@ const COMMON_SENTENCE_WORDS = new Set([
     'a', 'about', 'after', 'all', 'an', 'and', 'are', 'at', 'but', 'by', 'could', 'has', 'have',
     'in', 'is', 'it', 'may', 'more', 'no', 'not', 'of', 'on', 'or', 'score', 'site', 'the', 'this',
     'to', 'was', 'were', 'with', 'your', 'you', 'user',
-]);
-
-/**
- * Privacy and detector vocabulary a summary may capitalize mid-sentence
- * without naming a new entity. The checks for numbers, domains, and named
- * entities stay strict; this list only stops ordinary words from reading as
- * invented names.
- */
-const COMMON_NOUNS = new Set([
-    'account', 'accounts', 'advertising', 'analysis', 'analytics', 'audit', 'browser', 'browsers',
-    'company', 'companies', 'connection', 'content', 'cookie', 'cookies', 'data', 'device', 'domain',
-    'domains', 'encryption', 'entries', 'entry', 'evidence', 'finding', 'findings', 'fingerprint',
-    'fingerprinting', 'form', 'forms', 'header', 'headers', 'information', 'input', 'local', 'model',
-    'models', 'network', 'overview', 'page', 'pages', 'permission', 'permissions', 'personal', 'policy',
-    'privacy', 'report', 'reports', 'reputation', 'request', 'requests', 'risk', 'risks', 'script',
-    'scripts', 'security', 'service', 'services', 'settings', 'sharing', 'site', 'sites', 'software',
-    'summary', 'summaries', 'third', 'tracker', 'trackers', 'tracking', 'traffic', 'vault', 'visit',
-    'visits', 'website', 'websites',
 ]);
 
 function tokens(pattern: RegExp, text: string): string[] {
@@ -77,8 +59,6 @@ export function validateSummary(text: string, request: SummaryRequest): FactGuar
     const cleaned = text.trim();
     if (!cleaned) return { ok: false, violations: [{ kind: 'empty', token: 'empty summary' }] };
     if (cleaned.length > MAX_SUMMARY_CHARS) return { ok: false, violations: [{ kind: 'too-long', token: `${cleaned.length} characters` }] };
-    const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
-    if (wordCount > MAX_SUMMARY_WORDS) return { ok: false, violations: [{ kind: 'too-long', token: `${wordCount} words` }] };
 
     const source = request.facts.map(item => `${item.label}: ${item.value}`).join('\n');
     const violations: FactViolation[] = [];
@@ -188,8 +168,7 @@ export function validateSummary(text: string, request: SummaryRequest): FactGuar
     for (const name of tokens(CAPITALIZED_WORD_PATTERN, inspected)) {
         const lower = name.toLowerCase();
         // Sentence-initial capitalization and words in the supplied labels are ordinary prose.
-        if (sentenceStarts.has(lower) || allowedWords.has(lower)
-            || COMMON_SENTENCE_WORDS.has(lower) || COMMON_NOUNS.has(lower)) continue;
+        if (sentenceStarts.has(lower) || allowedWords.has(lower) || COMMON_SENTENCE_WORDS.has(lower)) continue;
         violations.push({ kind: 'name', token: name });
     }
 

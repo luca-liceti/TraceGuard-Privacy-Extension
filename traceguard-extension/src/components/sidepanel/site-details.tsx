@@ -20,9 +20,10 @@ import { getGradeTextColor } from "@/lib/theme-utils"
 import { SiteRiskData } from "@/lib/types"
 import { stoppedCount } from "@/lib/tracker-status"
 import { useSettings } from "@/lib/useStorage"
-import { readCachedPolicyReport } from "@/lib/ai/policy-report-cache"
+import { preparePrivacyPolicyText } from "@/lib/ai/policy-text"
+import { readCachedPolicyReport, saveCachedPolicyReport } from "@/lib/ai/policy-report-cache"
 import { SUMMARY_ONLY_MODEL, detectHardware, isPolicyCapableModel } from "@/lib/ai/hardware"
-import type { PolicyReportResult } from "@/lib/ai/policy-report"
+import { ratePrivacyPolicyLocally, type PolicyReportResult } from "@/lib/ai/policy-report"
 import { listRunningOllamaModels } from "@/lib/ai/ollama"
 import { logEvent } from "@/lib/diagnostics"
 
@@ -95,24 +96,28 @@ function policyCaptureErrorMessage(reason: string | undefined, t: (key: string) 
 
 interface SiteDetailsProps {
     currentSite: SiteRiskData | undefined;
-    /** Scheme of the active page when TraceGuard cannot read it, e.g. "file". */
-    restrictedPage?: string;
+    /**
+     * The popup pins the document to a fixed height, so it owns a single scroll
+     * region. A fixed-height nested scroll area inside the policy accordion
+     * would swallow the wheel and leave the rest of the list unreachable, so the
+     * popup renders the points inline instead. The side panel is a real
+     * viewport, where a capped list keeps the card compact.
+     */
+    variant?: 'sidepanel' | 'popup';
 }
 
-export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
+export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsProps) {
     const { t } = useTranslation();
     const settings = useSettings();
     const [policyReport, setPolicyReport] = React.useState<PolicyReportResult | null>(null);
     const [policyReportDomain, setPolicyReportDomain] = React.useState('');
     const [policyReportError, setPolicyReportError] = React.useState<{ domain: string; message: string } | null>(null);
-    const [policyReportOperation, setPolicyReportOperation] = React.useState<{ id: number; domain: string } | null>(null);
+    const [policyReportOperation, setPolicyReportOperation] = React.useState<{ id: number; domain: string; stage: 'reading' | 'analyzing' } | null>(null);
     const policyReportOperationId = React.useRef(0);
     const [recommendedPolicyModel, setRecommendedPolicyModel] = React.useState<string | null>(null);
 
-    // A small summary model may produce a weaker policy report. It is a
-    // warning, not a gate: the user can still run the report and judge it.
-    // Detect the machine only when the warning applies, so a correctly
-    // configured user pays nothing for it.
+    // The summary default cannot hold a policy. Detect the machine only when the
+    // warning applies, so a correctly configured user pays nothing for it.
     const selectedModel = settings?.localSummaryModel ?? SUMMARY_ONLY_MODEL;
     const needsPolicyCapableModel = !isPolicyCapableModel(selectedModel);
     React.useEffect(() => {
@@ -138,40 +143,45 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     // A report belongs to the site it was made for; switching sites must not
     // show the previous site's grade or points.
     const visiblePolicyReport = policyReport && policyReportDomain === currentDomain ? policyReport : null;
-    // The header is the detector grade only. A local report has its own grade
-    // in the report block, so it must not replace this dash or letter.
-    const policyGrade = currentSite?.detectionDetails?.policy?.grade;
+    const policyGrade = currentSite?.detectionDetails?.policy?.grade ?? visiblePolicyReport?.grade;
     const policyReportBusy = policyReportOperation?.domain === currentDomain;
+    const policyReportStage = policyReportBusy ? policyReportOperation?.stage : undefined;
     const visiblePolicyReportError = policyReportError?.domain === currentDomain ? policyReportError.message : '';
-    // The origin detail is a setup instruction, not a failure headline. Keep it
-    // behind Help so the alert stays readable and the next step is clear.
-    const policyErrorNeedsOriginHelp = visiblePolicyReportError.includes('OLLAMA_ORIGINS');
 
     const generatePolicyReport = React.useCallback(async () => {
         if (!currentDomain) return;
         const operationId = ++policyReportOperationId.current;
-        setPolicyReportOperation({ id: operationId, domain: currentDomain });
+        setPolicyReportOperation({ id: operationId, domain: currentDomain, stage: 'reading' });
         setPolicyReportError((previous) => previous?.domain === currentDomain ? null : previous);
         try {
             const model = selectedModel;
+            if (!isPolicyCapableModel(model)) return;
             const runningModels = await listRunningOllamaModels();
             if (!runningModels.includes(model)) {
                 throw new Error(t('The selected local model is not loaded in Ollama. Start it on this device, then try again.'));
             }
-            // The worker captures the active site's policy and hands the model
-            // call to an offscreen document, so closing the panel cannot cancel it.
-            const response = await chrome.runtime.sendMessage({
-                type: 'START_POLICY_REPORT',
-                domain: currentDomain,
-                model,
+            // The background fetches static policy HTML first, then uses one
+            // inactive tab only when a rendered page is needed as a fallback.
+            const page = await chrome.runtime.sendMessage({
+                type: 'CAPTURE_PRIVACY_POLICY',
+                expectedDomain: currentDomain,
                 documents: policyDocuments ?? [],
-            }) as { ok?: boolean; report?: PolicyReportResult; reason?: string; error?: string } | undefined;
-            if (!response?.ok || !response.report) {
-                if (response?.reason) throw new Error(policyCaptureErrorMessage(response.reason, t));
-                throw new Error(response?.error || t('The local policy report could not be created.'));
+            }) as { ok?: boolean; url?: string; title?: string; text?: string; reason?: string };
+            if (!page?.ok || !page.url || !page.title || !page.text) {
+                throw new Error(policyCaptureErrorMessage(page?.reason, t));
             }
-            setPolicyReport(response.report);
+            const pageData = { url: page.url, title: page.title, text: page.text };
+            const prepared = preparePrivacyPolicyText(pageData);
+            if (!prepared.ok) throw new Error(t('The policy page text could not be read safely.'));
+            setPolicyReportOperation((current) => current?.id === operationId
+                ? { ...current, stage: 'analyzing' }
+                : current);
+            const report = await ratePrivacyPolicyLocally({ ...pageData, text: prepared.text, model });
+            setPolicyReport(report);
             setPolicyReportDomain(currentDomain);
+            // A policy rarely changes, so the next visit reads this instead of
+            // asking the model again.
+            void saveCachedPolicyReport(currentDomain, report);
         } catch (error) {
             const message = error instanceof Error ? error.message : t('The local policy report could not be created.');
             setPolicyReportError({ domain: currentDomain, message });
@@ -200,7 +210,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
     const attemptedDomains = React.useRef(new Set<string>());
     React.useEffect(() => {
         if (!currentDomain || !settings?.enableLocalPolicyReports || !settings.localSummaryModel) return;
-        if (policyIsRated) return;
+        if (policyIsRated || needsPolicyCapableModel) return;
         // One analysis at a time; the site that arrives mid-run waits for it.
         if (policyReportOperation) return;
         if (attemptedDomains.current.has(currentDomain)) return;
@@ -232,9 +242,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                     <CardDescription>
-                        {restrictedPage
-                            ? t("TraceGuard cannot analyze this page. It only reads http and https pages.")
-                            : t("Navigate to a website to see its safety score")}
+                        {t("Navigate to a website to see its safety score")}
                     </CardDescription>
                 </CardContent>
             </Card>
@@ -289,7 +297,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                         onClick={() => chrome.tabs.create({
                             url: chrome.runtime.getURL(`src/dashboard/index.html#/overview?viewSite=${encodeURIComponent(currentSite.domain)}`),
                         })}
-                        className="block w-fit max-w-full cursor-pointer break-all rounded-sm text-left hover:underline hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="block w-fit max-w-full cursor-pointer truncate text-left hover:underline hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm"
                     >
                         {currentSite.domain}
                     </button>
@@ -326,7 +334,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                         : policyGrade ?? (score === POLICY_UNRATED_SCORE ? '—' : scoreToGrade(score))}
                                                     {/* A failed analysis leaves no grade, so say so here where the user can see it without opening the section. */}
                                                     {!policyReportBusy && !policyGrade && visiblePolicyReportError && (
-                                                        <AlertTriangle aria-label={t('Policy analysis failed')} className="h-3.5 w-3.5 text-destructive-text" />
+                                                        <AlertTriangle aria-label={t('Policy analysis failed')} className="h-3.5 w-3.5 text-destructive" />
                                                     )}
                                                 </span>
                                             ) : (
@@ -397,7 +405,7 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                         <div className="flex flex-wrap justify-end gap-1">
                                                             {currentSite?.detectionDetails?.input?.types && currentSite.detectionDetails.input.types.length > 0 ? (
                                                                 currentSite.detectionDetails.input.types.map(type => (
-                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[11px] font-medium rounded border border-border/50 capitalize">
+                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[10px] font-medium rounded border border-border/50 capitalize">
                                                                         {t(type)}
                                                                     </span>
                                                                 ))
@@ -459,51 +467,41 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                             <div className="space-y-1">
                                                                 {needsPolicyCapableModel && (
                                                                     <div className="flex items-start gap-1.5 rounded-sm bg-muted/50 px-2 py-1.5">
-                                                                        <AlertTriangle className="h-4 w-4 shrink-0 text-warning-text" />
+                                                                        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
                                                                         <div className="space-y-1">
                                                                             <p className="text-xs leading-tight">
-                                                                                {t('{{model}} is below the size recommended for a policy report. The report may be less reliable.', { model: selectedModel })}
+                                                                                {t('{{model}} writes summaries but cannot hold a whole policy.', { model: selectedModel })}
                                                                                 {' '}
                                                                                 {recommendedPolicyModel && recommendedPolicyModel !== SUMMARY_ONLY_MODEL
                                                                                     ? t('This device can run {{model}}.', { model: recommendedPolicyModel })
-                                                                                    : t('A larger model in Settings may give a better report.')}
+                                                                                    : t('Choose a larger model in Settings.')}
                                                                             </p>
                                                                             <Button
                                                                                 variant="outline"
                                                                                 size="sm"
                                                                                 className="h-6 px-2 text-xs"
-                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/overview?openSettings=privacy') })}
+                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/settings?tab=privacy') })}
                                                                             >
                                                                                 {t('Open model settings')}
                                                                             </Button>
                                                                         </div>
                                                                     </div>
                                                                 )}
-                                                                {policyReportBusy && (
+                                                                {!needsPolicyCapableModel && policyReportBusy && (
                                                                     <p className="text-xs text-muted-foreground">
                                                                         <PendingLabel
-                                                                            label={t('Creating the policy report on this device…')}
+                                                                            label={policyReportStage === 'reading'
+                                                                                ? t('Reading this site\'s privacy policy…')
+                                                                                : t('Analyzing the policy on this device…')}
                                                                         />
                                                                     </p>
                                                                 )}
-                                                                {visiblePolicyReportError && (
-                                                                    <div role="alert" className="text-xs text-destructive-text">
-                                                                        {policyErrorNeedsOriginHelp
-                                                                            ? t('Ollama refused this extension. Allow the extension in OLLAMA_ORIGINS, then try again.')
-                                                                            : visiblePolicyReportError}{' '}
-                                                                        {policyErrorNeedsOriginHelp && (
-                                                                            <details className="inline-block">
-                                                                                <summary className="cursor-pointer underline">
-                                                                                    {t('Help')}
-                                                                                </summary>
-                                                                                <span className="mt-1 block text-muted-foreground">
-                                                                                    {visiblePolicyReportError}
-                                                                                </span>
-                                                                            </details>
-                                                                        )}{' '}
+                                                                {!needsPolicyCapableModel && visiblePolicyReportError && (
+                                                                    <p role="alert" className="text-xs text-destructive">
+                                                                        {visiblePolicyReportError}{' '}
                                                                         <button
                                                                             type="button"
-                                                                            className="rounded-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                                            className="underline"
                                                                             onClick={() => {
                                                                                 attemptedDomains.current.delete(currentDomain);
                                                                                 void generatePolicyReport();
@@ -511,71 +509,36 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                                         >
                                                                             {t('Try again')}
                                                                         </button>
-                                                                    </div>
+                                                                    </p>
                                                                 )}
                                                                 {visiblePolicyReport && (
-                                                                    <div aria-live="polite" className="space-y-1">
-                                                                        <div className="flex items-center justify-between gap-2">
-                                                                            <span className="text-xs font-medium">{t('Policy report grade')}</span>
-                                                                            <span className="text-xs font-semibold">
-                                                                                {visiblePolicyReport.score}/100 · {visiblePolicyReport.grade}
-                                                                            </span>
-                                                                        </div>
-                                                                        <p className="text-[11px] text-muted-foreground">
-                                                                            {t('Computed from the selected cases. Each good case adds 8, each bad case subtracts 10, and a blocker subtracts 20, starting at 50.')}
-                                                                        </p>
-                                                                        <p className="text-[11px] text-muted-foreground">
-                                                                            {t('This report does not change the site score.')}
-                                                                        </p>
-                                                                        <ul className="space-y-1">
-                                                                            {visiblePolicyReport.points.map((point) => {
-                                                                                const Icon = point.classification === 'blocker'
-                                                                                    ? XCircle
-                                                                                    : point.classification === 'bad'
-                                                                                        ? ThumbsDown
-                                                                                        : point.classification === 'good'
-                                                                                            ? CircleCheck
-                                                                                            : Info;
-                                                                                const tone = point.classification === 'blocker'
-                                                                                    ? SAFETY_CONFIGS.critical.color
-                                                                                    : point.classification === 'bad'
-                                                                                        ? SAFETY_CONFIGS.poor.color
-                                                                                        : point.classification === 'good'
-                                                                                            ? SAFETY_CONFIGS.excellent.color
-                                                                                            : 'text-muted-foreground';
-                                                                                return (
-                                                                                    <li key={point.caseId}>
-                                                                                        <details>
-                                                                                            <summary className="flex cursor-pointer list-none items-start gap-2 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                                                                                                <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
-                                                                                                <span className="text-xs underline decoration-dotted">{point.title}</span>
-                                                                                            </summary>
-                                                                                            <blockquote className="ml-6 border-l-2 pl-2 text-[11px] text-muted-foreground">
-                                                                                                “{point.quote}”
-                                                                                            </blockquote>
-                                                                                            <a
-                                                                                                href={visiblePolicyReport.policyUrl}
-                                                                                                target="_blank"
-                                                                                                rel="noopener noreferrer"
-                                                                                                className="ml-6 rounded-sm text-[11px] underline text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                                                            >
-                                                                                                {t('Open the policy')}
-                                                                                            </a>
-                                                                                        </details>
-                                                                                    </li>
-                                                                                );
-                                                                            })}
-                                                                        </ul>
-                                                                        <p className="pt-1 text-[11px] text-muted-foreground break-all">
-                                                                                    {visiblePolicyReport.policyUrl}
-                                                                        </p>
-                                                                        <p className="text-[11px] text-muted-foreground">
-                                                                            {t('Read {{read}} of {{total}} numbered sentences. Generated on this device by {{model}} · {{date}} · {{version}}.', {
-                                                                                read: visiblePolicyReport.sentencesRead,
-                                                                                total: visiblePolicyReport.sentencesTotal,
+                                                                    <div aria-live="polite">
+                                                                        {visiblePolicyReport.points.map((point) => {
+                                                                            const Icon = point.classification === 'blocker'
+                                                                                ? XCircle
+                                                                                : point.classification === 'bad'
+                                                                                    ? ThumbsDown
+                                                                                    : point.classification === 'good'
+                                                                                        ? CircleCheck
+                                                                                        : Info;
+                                                                            const tone = point.classification === 'blocker'
+                                                                                ? SAFETY_CONFIGS.critical.color
+                                                                                : point.classification === 'bad'
+                                                                                    ? SAFETY_CONFIGS.poor.color
+                                                                                    : point.classification === 'good'
+                                                                                        ? SAFETY_CONFIGS.excellent.color
+                                                                                        : 'text-muted-foreground';
+                                                                            return (
+                                                                                <div key={point.caseId} title={point.quote} className="flex gap-2 items-start py-1">
+                                                                                    <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${tone}`} />
+                                                                                    <span className="text-xs">{point.title}</span>
+                                                                                </div>
+                                                                            );
+                                                                        })}
+                                                                        <p className="pt-1 text-[10px] text-muted-foreground">
+                                                                            {t('No ToS;DR rating. Generated on this device by {{model}} · {{date}}.', {
                                                                                 model: visiblePolicyReport.model,
                                                                                 date: new Date(visiblePolicyReport.generatedAt).toLocaleDateString(),
-                                                                                version: visiblePolicyReport.promptVersion,
                                                                             })}
                                                                         </p>
                                                                     </div>
@@ -583,9 +546,15 @@ export function SiteDetails({ currentSite, restrictedPage }: SiteDetailsProps) {
                                                             </div>
                                                         )}
                                                         {policyPoints.length > 0 && (
-                                                            <ScrollArea className="h-52 mt-2 border-t pt-2 border-muted-foreground/20">
-                                                                {policyPointsList}
-                                                            </ScrollArea>
+                                                            variant === 'popup' ? (
+                                                                <div className="mt-2 border-t pt-2 border-muted-foreground/20">
+                                                                    {policyPointsList}
+                                                                </div>
+                                                            ) : (
+                                                                <ScrollArea className="h-52 mt-2 border-t pt-2 border-muted-foreground/20">
+                                                                    {policyPointsList}
+                                                                </ScrollArea>
+                                                            )
                                                         )}
                                                     </>
                                                 )}

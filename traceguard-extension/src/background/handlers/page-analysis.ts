@@ -7,7 +7,7 @@
  * handler testable on its own and stops background/index.ts from growing.
  */
 import { z } from 'zod';
-import { storage, readBuffer, bufferSiteData } from '../../lib/storage';
+import { storage, readBuffer, writeBuffer } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
 import { calculateWSS, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
 import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
@@ -35,56 +35,11 @@ export interface PageAnalysisDeps {
     ) => Promise<{ wss: number; reputation: number | undefined }>;
 }
 
-const boundedCount = z.number().int().min(0).max(1_000_000);
-const boundedText = z.string().max(255);
-const boundedTextList = z.array(boundedText).max(500);
-const detectionDetailsSchema = z.object({
-    tracking: z.object({
-        count: boundedCount,
-        // The content script sends counts. Older stored payloads may send
-        // names, so both are accepted and bounded.
-        known: z.union([boundedCount, boundedTextList]),
-        suspicious: z.union([boundedCount, boundedTextList]),
-    }).strict().optional(),
-    cookies: z.object({
-        total: boundedCount,
-        tracking: boundedCount,
-        thirdParty: boundedCount,
-    }).strict().optional(),
-    input: z.object({
-        total: boundedCount,
-        sensitive: boundedCount,
-        types: boundedTextList,
-    }).strict().optional(),
-    policy: z.object({
-        grade: z.string().max(4).optional(),
-        source: z.string().max(50),
-        score: boundedCount.optional(),
-        serviceId: boundedCount.optional(),
-        // The bundled ToS;DR seed already exceeds the original 100/20 caps
-        // (capcut.com has 117 points, vons.com has 23 documents). A payload for
-        // those sites was rejected whole, so no site appeared at all. Keep a
-        // bound, but leave room for the catalog and its growth.
-        points: z.array(z.object({ title: boundedText, classification: boundedText }).strict()).max(250).optional(),
-        documents: z.array(z.object({ name: boundedText, url: z.string().max(2_048) }).strict()).max(50).optional(),
-        capturedAt: z.number().finite().optional(),
-    }).strict().optional(),
-    reputation: z.object({
-        checks: boundedTextList,
-        status: boundedText,
-    }).strict().optional(),
-}).strict().optional();
-
 const PageAnalysisSchema = z.object({
     url: z.string(),
     isInitialLoad: z.boolean().optional(),
-    // Only the six detector keys are read, and every score is 0 to 100. A
-    // payload cannot add a new score key or send an out-of-range value.
-    scores: z.record(
-        z.enum(['reputation', 'tracking', 'cookies', 'fingerprinting', 'input', 'policy']),
-        z.number().min(0).max(100),
-    ),
-    detectionDetails: detectionDetailsSchema,
+    scores: z.record(z.string(), z.number()),
+    detectionDetails: z.record(z.string(), z.any()).optional(),
     rawForEnrichment: z.object({
         cookies:        z.array(z.any()).max(500).optional(),
         trackers:       z.array(z.any()).max(500).optional(),
@@ -116,25 +71,16 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // history, logs, counters, or notifications.
     const isNewNavigation = message.isInitialLoad !== false;
 
-    // Bind the analysis to the frame that sent it. A page-supplied URL is a
-    // claim, not a fact: only the browser's sender URL names the document that
-    // actually ran the content script.
-    const pageUrl = sender.url ?? sender.tab?.url;
-    if (!pageUrl) {
-        logEvent('background', 'warn', 'page_analysis_sender_url_missing', 'Ignored a page analysis without a sender URL');
-        return;
-    }
-
     // Transport is not a detector score, but a plain-HTTP page cannot read as
     // safe no matter how clean its detectors are (see MAX_WSS_WITHOUT_HTTPS).
-    const scoreContext: WssContext = { secure: new URL(pageUrl).protocol === 'https:' };
+    const scoreContext: WssContext = { secure: new URL(message.url).protocol === 'https:' };
 
     // Honor the master on/off toggle, ignore analysis while paused.
     const preSettings = await storage.getSettings();
     if (!preSettings.enabled) return;
 
     // Step 1: Check the website's reputation (is it on any blacklists?)
-    const reputationResult = await checkReputation(pageUrl);
+    const reputationResult = await checkReputation(message.url);
     const reputationScore = typeof reputationResult === 'number' ? reputationResult : reputationResult.score;
     const reputationChecks = typeof reputationResult === 'number' ? [] : reputationResult.checks;
 
@@ -159,7 +105,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
 
     // Extract just the domain name from the full URL
     // For example: "https://www.example.com/page" becomes "www.example.com"
-    const domain = new URL(pageUrl).hostname;
+    const domain = new URL(message.url).hostname;
     // Retrieve network data for this tab
     const tabId = sender.tab?.id;
     let networkData = null;
@@ -170,8 +116,8 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // Build enriched data if raw data is provided
     let enrichedDetails: EnrichedDetectionDetails | undefined = undefined;
     if (message.rawForEnrichment) {
-        const cookies = await enrichCookies(pageUrl, message.rawForEnrichment.cookies, networkData?.setCookies || []);
-        const trackers = await enrichTrackers(pageUrl, message.rawForEnrichment.trackers, networkData?.requests || {});
+        const cookies = await enrichCookies(message.url, message.rawForEnrichment.cookies, networkData?.setCookies || []);
+        const trackers = await enrichTrackers(message.url, message.rawForEnrichment.trackers, networkData?.requests || {});
         const headers = analyzeHeaders(networkData?.responseHeaders || []);
         
         const fpRaw = message.rawForEnrichment.fingerprinting || [];
@@ -252,11 +198,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // content script's small hardcoded-list score with a score derived from the
     // actual tracked domains, then recompute WSS against that correction.
     if (enrichedDetails) {
-        const uniqueTrackers = new Set(
-            enrichedDetails.trackers.items
-                .filter(t => !isStoppedBeforeLoading(t.status))
-                .map(t => t.domain)
-        );
+        const uniqueTrackers = new Set(enrichedDetails.trackers.items.map(t => t.domain));
         finalScores.tracking = calculateTrackingScore(uniqueTrackers.size);
         wss = calculateWSS(finalScores, scoreContext);
     }
@@ -310,7 +252,9 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
             captureError('storage', new Error('siteCache shard could not be written'), 'site_cache_write_failed');
         }
     } else {
-        await bufferSiteData(siteData);
+        const buffered = (await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache')) || {};
+        buffered[domain] = siteData;
+        await writeBuffer('bufferedSiteCache', buffered);
     }
 
     // Step 5: Update the user's privacy state
@@ -362,11 +306,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // available; otherwise fall back to the content script's hardcoded-list
     // detection details.
     const enrichedTrackerDomains = enrichedDetails
-        ? Array.from(new Set(
-            enrichedDetails.trackers.items
-                .filter(t => !isStoppedBeforeLoading(t.status))
-                .map(t => t.domain)
-        ))
+        ? Array.from(new Set(enrichedDetails.trackers.items.map(t => t.domain)))
         : null;
     const trackingDetails = enrichedTrackerDomains
         ? {
@@ -388,7 +328,6 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     const trackingMessage = trackingDetails.trackerCount === 0
         ? 'No third-party trackers detected'
         : `${trackingDetails.trackerCount} trackers detected (${trackingDetails.knownTrackers.length} known)`;
-    const fpSummary = enrichedDetails?.fingerprinting?.summary;
 
     // Create human-readable messages for each detector
     const detectorMessages = {
@@ -396,10 +335,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         tracking: trackingMessage,
         cookies: finalScores.cookies >= 80 ? 'No tracking cookies detected' : `Tracking cookies detected (safety: ${finalScores.cookies})`,
         inputs: finalScores.input >= 80 ? 'No sensitive input fields' : `Sensitive input fields detected (safety: ${finalScores.input})`,
-        policy: finalScores.policy >= 80 ? 'Good privacy policy' : finalScores.policy <= 25 ? 'No privacy policy found' : `Privacy policy concerns (safety: ${finalScores.policy})`,
-        fingerprinting: (fpSummary?.totalAttempts ?? 0) === 0
-            ? 'No fingerprinting attempts detected'
-            : `${fpSummary!.totalAttempts} fingerprinting attempts detected`,
+        policy: finalScores.policy >= 80 ? 'Good privacy policy' : finalScores.policy <= 25 ? 'No privacy policy found' : `Privacy policy concerns (safety: ${finalScores.policy})`
     };
 
     // Log each detector's findings to storage (6 logs total, one for each detector)
@@ -453,17 +389,6 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         message: detectorMessages.policy
     });
 
-    // FINGERPRINTING: Did scripts probe device APIs?
-    if (fpSummary || finalScores.fingerprinting !== undefined) {
-        detectorLogsToWrite.push({
-            detector: 'fingerprinting',
-            domain,
-            score: finalScores.fingerprinting ?? 100,
-            details: fpSummary ? { totalAttempts: fpSummary.totalAttempts, techniques: fpSummary.techniques } : {},
-            message: detectorMessages.fingerprinting
-        });
-    }
-
     // Single batched write: avoids six read-decrypt-encrypt-write cycles of the
     // full (up to 1,000-entry) detector log array per page visit. Only write
     // once per genuine navigation so SPA re-analyses don't spam the journal.
@@ -479,8 +404,8 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // WSS is a safety score: lower = more dangerous
 
     // Notify on each genuine navigation, SPA re-analyses must not spam alerts.
-    if (isNewNavigation && wss < 20) {
-        // CRITICAL RISK: Score is below 20 (0-19) - this site is very dangerous!
+    if (isNewNavigation && wss <= 20) {
+        // CRITICAL RISK: Score is 20 or below - this site is very dangerous!
         await deps.createNotification({
             type: 'high_risk_site',
             title: 'Critical Risk Site!',

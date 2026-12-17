@@ -27,19 +27,6 @@
 - Steering must be visible and reversible. An assistant that quietly optimises the user's behaviour is a dark pattern aimed at a good end.
 - When proposing or reviewing a feature, state its classification and act on it: strengthen a persuasion, label a context, leave an entitlement alone, cut a decoration. A persuasion that cannot name a behaviour does not go on the roadmap. See `adr/0010-behaviour-change-as-the-goal.md` and `adr/0011-behaviour-test-boundary.md`.
 
-## UI and UX changes
-
-- **Every UI or UX change, on every extension surface, needs two reviews: an automated test and a visual check.** Neither replaces the other. A passing test shows the behaviour works; a visual check shows the user can see and use it. A change with only one review is unfinished.
-- The test covers the changed behaviour or copy and fails if that change is reverted. Drive the control or state and assert what the user sees or gets, including the name a screen reader reads. For a change that only changes the layout or styling, the test proves the controls and content still work, and the visual check proves the arrangement; do not assert CSS class names.
-- Do the visual check on the real surface. Run `npm run build` in `traceguard-extension/`, open `chrome://extensions`, turn on Developer mode, click **Load unpacked**, and select `traceguard-extension/dist`. Check every affected surface, including:
-  - the popup at 360px;
-  - the side panel at 360px;
-  - the dashboard at 360px and 1280px, opened from the side panel's **Open dashboard** button;
-  - the settings modal from the dashboard at 360px and 1280px;
-  - the in-page toast, the small notice on the page (`src/content/toast.ts`), and the personal-data confirmation card (`src/content/pii-confirm.ts`) on a real page at 360px and 1280px. The card is 340px wide.
-- In each case, check light and dark themes, the changed state, and the states next to it: empty, loading, error, long text, and where Tab lands. Look for cut-off text, overlapping controls, text that is hard to read, a missing outline where Tab is, and a control that leaves the screen.
-- Record both reviews in the pull request for every UI change, including a one-line copy edit: the test command and result, the surfaces, widths, themes and states you checked, and a screenshot of the changed UI in each theme. Attach screenshots to the pull request; never commit them. If the environment cannot show the UI, say so. The change stays unfinished until someone can see it.
-
 ## Branches
 
 - `main` stays shippable and is never touched by work in progress. Releases are cut from `main` by tagging, so a tag on a commit that exists only on `dev` is not a release.
@@ -48,10 +35,6 @@
 - Versions on `dev` run ahead of `main`. That is expected rather than drift, because tagging happens on `main`. Never restore the match by tagging `dev`.
 - CI (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main` and `dev`, so a change is tested on either branch. A pull request into `main` still needs a green run before merge.
 - Full reasoning: record [0009](adr/0009-dev-branch-workflow.md).
-
-## Dev server
-
-- `public/theme-boot.js` is referenced only by an HTML `<script src>`. CRXJS dev rewrites every page script into a module import, and Vite refuses to import a public file, so `vite.config.ts` serves that one request from the public folder. Never import the file from source: the production CSP needs a classic external script before the bundle.
 
 ## Commits
 
@@ -92,12 +75,6 @@
 - Keep the precise details. Simple is not vague: name the file, the function, and the exact behaviour, then describe it in words a reader new to the code can follow.
 - When something is only partly done, say which parts are done and which are not, rather than describing it as finished.
 - When presenting options or asking the user to choose, always name the option you recommend and give the reason in one sentence. A list of options with no recommendation leaves the decision unfinished.
-
-## Plans
-
-- A new roadmap item needs a named behaviour, a gate, and a kill criterion before it is added. Work
-  that cannot name all three is not a roadmap item.
-- The task list for current work is `PLAN.md` at the repository root. Read it before starting work, and update the task's line in the same commit as the work. A plan that lives only in the chat is lost when the conversation is shortened, so write it down before starting the first task.
 
 ## Keeping these rules current
 

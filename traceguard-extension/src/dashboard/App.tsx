@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react'
-import { HashRouter as Router, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/toast"
 import { WeeklyDigestToast } from "@/components/traceguard/weekly-digest-toast"
@@ -15,9 +15,8 @@ import { resilientLazy } from "@/lib/resilient-lazy"
 // with "Failed to fetch dynamically imported module".
 const OverviewPage = resilientLazy(() => import("@/components/traceguard/pages/overview"))
 const HelpPage = resilientLazy(() => import("@/components/traceguard/pages/help"))
-const SitesPage = resilientLazy(() => import("@/components/traceguard/pages/sites"))
+const RankingsPage = resilientLazy(() => import("@/components/traceguard/pages/rankings"))
 const ExposurePage = resilientLazy(() => import("@/components/traceguard/pages/exposure"))
-const CompanyPage = resilientLazy(() => import("@/components/traceguard/pages/company"))
 const PrivacyPolicyPage = resilientLazy(() => import("@/components/traceguard/pages/privacy-policy"))
 import { SettingsProvider, useSettingsModal } from "@/components/traceguard/settings-context"
 import { SettingsModal } from "@/components/traceguard/settings-modal"
@@ -40,40 +39,20 @@ import { toast } from "@/components/ui/toast"
 import { useTranslation } from "react-i18next"
 
 // Deep-link: open the settings modal (e.g. from a notification) via ?openSettings=privacy.
-// Must live inside <Router> because it uses useSearchParams().
+// Must live inside <Router> because it uses useLocation().
 function DeepLinkHandler() {
-    const [searchParams, setSearchParams] = useSearchParams()
+    const location = useLocation()
     const { setSettingsOpen, setActiveTab } = useSettingsModal()
 
     useEffect(() => {
-        const requested = searchParams.get('openSettings')
-        if (requested) {
-            setActiveTab(requested || 'privacy')
+        const params = new URLSearchParams(location.search)
+        if (params.get('openSettings')) {
             setSettingsOpen(true)
-            const next = new URLSearchParams(searchParams)
-            next.delete('openSettings')
-            setSearchParams(next, { replace: true })
+            setActiveTab(params.get('openSettings') || 'privacy')
         }
-    }, [searchParams, setSearchParams, setActiveTab, setSettingsOpen])
+    }, [location.search, setActiveTab, setSettingsOpen])
 
     return null
-}
-
-const SETTINGS_TABS = new Set(['appearance', 'privacy', 'notifications', 'domain-lists', 'data', 'about'])
-
-// Old links used #/settings?tab=privacy when Settings was a route. Settings is
-// a modal now, so send those links to the real dashboard route and open the
-// requested tab instead of landing on an empty page.
-function LegacySettingsRedirect() {
-    const location = useLocation()
-    const requested = new URLSearchParams(location.search).get('tab') ?? 'privacy'
-    const tab = SETTINGS_TABS.has(requested) ? requested : 'privacy'
-    return <Navigate to={`/overview?openSettings=${encodeURIComponent(tab)}`} replace />
-}
-
-function LegacyRankingsRedirect() {
-    const location = useLocation()
-    return <Navigate to={`/sites${location.search}`} replace />
 }
 
 function AppContent() {
@@ -118,21 +97,13 @@ function AppContent() {
                         {/* Legacy dashboard route - redirect to overview */}
                         <Route path="/dashboard" element={<Navigate to="/overview" replace />} />
 
-                        {/* Analyzed sites directory and detector health */}
-                        <Route path="/sites" element={<PageWrapper><SitesPage /></PageWrapper>} />
-                        <Route path="/rankings" element={<LegacyRankingsRedirect />} />
-
                         {/* Footprint ledger */}
                         <Route path="/exposure" element={<PageWrapper><ExposurePage /></PageWrapper>} />
-                        <Route path="/company/:organization" element={<PageWrapper><CompanyPage /></PageWrapper>} />
 
                         {/* Management Pages */}
+                        <Route path="/rankings" element={<PageWrapper><RankingsPage /></PageWrapper>} />
                         <Route path="/help" element={<PageWrapper><HelpPage /></PageWrapper>} />
                         <Route path="/privacy-policy" element={<PageWrapper><PrivacyPolicyPage /></PageWrapper>} />
-
-                        {/* Legacy settings links and unknown URLs never render a blank page. */}
-                        <Route path="/settings" element={<LegacySettingsRedirect />} />
-                        <Route path="*" element={<Navigate to="/overview" replace />} />
                     </Routes>
                 </Suspense>
                 </SiteDetailsProvider>

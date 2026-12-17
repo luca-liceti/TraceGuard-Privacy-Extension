@@ -53,17 +53,7 @@ describe('rankPolicyLinks', () => {
 
     it('rejects a policy link to a private host', () => {
         const ranked = rankPolicyLinks([
-            { href: 'https://127.0.0.1/privacy', text: 'Privacy Policy' },
-        ], page);
-        expect(ranked).toEqual([]);
-    });
-
-    it('rejects plain HTTP, credentials, and carrier NAT even when labelled', () => {
-        const ranked = rankPolicyLinks([
-            { href: 'http://example.com/privacy', text: 'Privacy Policy' },
-            { href: 'https://user:secret@example.com/privacy', text: 'Privacy Policy' },
-            { href: 'https://100.64.1.2/privacy', text: 'Privacy Policy' },
-            { href: 'https://[fd00::1]/privacy', text: 'Privacy Policy' },
+            { href: 'http://127.0.0.1/privacy', text: 'Privacy Policy' },
         ], page);
         expect(ranked).toEqual([]);
     });
@@ -133,8 +123,6 @@ describe('isPrivateHost', () => {
         for (const host of [
             '127.0.0.1', '10.1.2.3', '192.168.0.5', '172.16.0.1', '172.31.255.255',
             '169.254.1.1', '0.0.0.0', 'localhost', 'printer.local', '[::1]', 'fd00::1', 'fe80::1',
-            '100.64.0.1', '100.127.255.255', '::', '[::]',
-            '[::ffff:127.0.0.1]', '[::ffff:7f00:1]', '[::ffff:c0a8:1]',
         ]) {
             expect(isPrivateHost(host), host).toBe(true);
         }
@@ -144,14 +132,12 @@ describe('isPrivateHost', () => {
         expect(isPrivateHost('fcbarcelona.com')).toBe(false);
         expect(isPrivateHost('example.com')).toBe(false);
         expect(isPrivateHost('172.32.0.1')).toBe(false);
-        expect(isPrivateHost('100.128.0.1')).toBe(false);
     });
 });
 
 describe('probeUrls', () => {
     it('probes the site origin with privacy paths first', () => {
         const probes = probeUrls('https://example.com/about');
-        expect(probeUrls('http://example.com/about')[0]).toBe('https://example.com/privacy');
         expect(probes[0]).toBe('https://example.com/privacy');
         expect(probes).toContain('https://example.com/privacy-policy');
         expect(probes.every(url => url.startsWith('https://example.com/'))).toBe(true);

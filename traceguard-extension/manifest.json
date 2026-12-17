@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "TraceGuard Privacy Extension",
-    "version": "2.7.7",
+    "version": "1.25.7",
     "description": "Real-time privacy scoring and tracking alerts.",
     "minimum_chrome_version": "114",
     "icons": {
@@ -27,8 +27,7 @@
         "notifications",
         "alarms",
         "downloads",
-        "webRequest",
-        "offscreen"
+        "webRequest"
     ],
     "host_permissions": [
         "*://*/*"
@@ -45,6 +44,6 @@
         }
     ],
     "content_security_policy": {
-        "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' http://localhost:11434 https:;"
+        "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' http://localhost:11434 http: https:;"
     }
 }

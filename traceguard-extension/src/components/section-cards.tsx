@@ -1,61 +1,62 @@
 import { useTranslation } from "react-i18next"
-import { Building2, Globe, ShieldAlert } from "lucide-react"
 
 import { StatCard } from "@/components/ui/stat-card"
-import type { ExposureReport } from "@/lib/exposure"
-import type { SiteRiskData } from "@/lib/types"
+import { useAppState, useSiteCache, useExposureReport } from "@/lib/useStorage"
+import { SiteRiskData } from "@/lib/types"
 
 /**
- * The Overview metric row.
+ * The Overview stat row.
  *
- * Three tiles, each a fact the reader can act on: how many sites have recorded
- * form entries, how many tracker companies were seen, and how many sites score
- * below the threshold. The page passes the data it already decrypted, so the
- * tiles cannot briefly disagree with the charts above them.
+ * Every card here reports a state, never a trend. A percentage against these
+ * numbers implied a decision the reader could make about it, and there is none:
+ * the count of trackers on the pages you happened to open is not something you
+ * choose. The one card that can lead somewhere is the handover card, which names
+ * the kinds of data involved and opens the page where the sites are listed.
  */
-export function SectionCards({
-    report,
-    siteCache,
-    threshold,
-}: {
-    report: ExposureReport
-    siteCache: Record<string, SiteRiskData>
-    threshold: number
-}) {
-    const { t, i18n } = useTranslation()
-    const sitesBelow = Object.values(siteCache).filter(
-        site => typeof site.wss === "number" && site.wss < threshold
-    ).length
-    const fieldTypes = report.handedOver.slice(0, 3).map(group => t(group.fieldType))
-    const extraTypes = Math.max(0, report.handedOver.length - fieldTypes.length)
-    const typedSubtitle = report.handedOver.length === 0
-        ? t("No form entries recorded yet")
-        : `${fieldTypes.join(", ")}${extraTypes > 0 ? ` ${t("+{{count}} more", { count: extraTypes })}` : ""}`
+export function SectionCards() {
+  const { t } = useTranslation()
+  const appState = useAppState()
+  const { siteCache } = useSiteCache()
+  // The footprint report is the mechanism behind the handover card. It names
+  // what was handed over and where, which is actionable, instead of counting
+  // risk events, which is not.
+  const { report } = useExposureReport()
 
-    return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <StatCard
-                title={t("Sites where you typed data")}
-                value={report.totals.domains.toLocaleString(i18n.language)}
-                subtitle={typedSubtitle}
-                icon={Globe}
-                href="/exposure#typed-data"
-            />
-            <StatCard
-                title={t("Tracker companies")}
-                value={report.totals.organizations.toLocaleString(i18n.language)}
-                subtitle={t("Companies whose trackers loaded")}
-                icon={Building2}
-                href="/exposure#tracker-companies"
-            />
-            <StatCard
-                title={t("Sites below {{threshold}}", { threshold })}
-                value={sitesBelow.toLocaleString(i18n.language)}
-                subtitle={t("Current sites below your threshold")}
-                icon={ShieldAlert}
-                iconColor="text-warning-text"
-                href="/sites?below=1"
-            />
-        </div>
-    )
+  const totalTrackers = appState?.trackersDetected || 0
+
+  // Fingerprinting attempts, aggregated from the enriched per-site data.
+  const totalFingerprinting = Object.values(siteCache as Record<string, SiteRiskData>).reduce(
+    (sum, s) => sum + (s.enrichedDetails?.fingerprinting?.summary.totalAttempts ?? 0), 0
+  )
+
+  return (
+    // Use the width the cards actually have, not the viewport. The sidebar can
+    // leave room for three cards below the `lg` breakpoint, so fit as many
+    // 220px cards as the row can hold and wrap only when a card would be
+    // narrower than that.
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 lg:gap-6">
+      <StatCard
+        title={t("Trackers Detected")}
+        value={totalTrackers.toLocaleString()}
+        subtitle={t("Tracking scripts detected")}
+      />
+
+      <StatCard
+        title={t("Sites Holding Your Data")}
+        value={report.totals.domains.toLocaleString()}
+        subtitle={
+          report.handedOver.length === 0
+            ? t("Nothing handed over yet")
+            : report.handedOver.map(group => t(group.fieldType)).join(", ")
+        }
+        href="/exposure"
+      />
+
+      <StatCard
+        title={t("Fingerprinting Attempts")}
+        value={totalFingerprinting.toLocaleString()}
+        subtitle={t("Canvas, WebGL, audio & more")}
+      />
+    </div>
+  )
 }

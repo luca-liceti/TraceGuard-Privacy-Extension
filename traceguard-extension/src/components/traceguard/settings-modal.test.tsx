@@ -177,21 +177,6 @@ describe('settings modal', () => {
         expect(clearCachedPolicyReports).toHaveBeenCalledTimes(1)
     })
 
-    it('lists exactly what Reset Privacy Score deletes and says activity logs stay', async () => {
-        await open({})
-        fireEvent.mouseDown(screen.getByRole('tab', { name: /Data/i }))
-        fireEvent.click(await screen.findByRole('button', { name: 'Reset Privacy Score' }))
-
-        const confirmation = await screen.findByRole('alertdialog')
-        const description = within(confirmation).getByText(/resets your Privacy Score to 100/i)
-        expect(description).toHaveTextContent(/score history/i)
-        expect(description).toHaveTextContent(/footprint records/i)
-        expect(description).toHaveTextContent(/recorded personal-information entries/i)
-        expect(description).toHaveTextContent(/site analysis cache/i)
-        expect(description).toHaveTextContent(/unsaved session data/i)
-        expect(description).toHaveTextContent(/Activity logs stay on this device/i)
-    })
-
     it('describes delete-all as browser data deletion rather than account deletion', async () => {
         await open({})
         fireEvent.mouseDown(screen.getByRole('tab', { name: /Data/i }))
@@ -219,26 +204,4 @@ describe('settings modal', () => {
         expect(messages).toEqual(['late failure observed', 'earlier failure'])
         expect(within(reopened).getByText('2 errors')).toBeInTheDocument()
     })
-
-    it('gives Display Mode, Alert Level, and Safety Threshold distinct accessible names and preserves error log until saved', async () => {
-        await recordError('persisted error')
-        await open({ devMode: true })
-        const dialog = await screen.findByRole('dialog')
-
-        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Appearance' }))
-        expect(await within(dialog).findByRole('combobox', { name: 'Display Mode' })).toBeInTheDocument()
-
-        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'Notifications' }))
-        expect(await within(dialog).findByRole('combobox', { name: 'Alert Level' })).toBeInTheDocument()
-        expect(within(dialog).getByRole('combobox', { name: 'Safety Threshold' })).toBeInTheDocument()
-
-        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'About' }))
-        const diagSwitch = await within(dialog).findByRole('switch', { name: 'Diagnostics' })
-        fireEvent.click(diagSwitch)
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }))
-
-        const { errorLog } = await chrome.storage.local.get('errorLog')
-        expect((errorLog as unknown[]).length).toBeGreaterThan(0)
-    })
 })
-

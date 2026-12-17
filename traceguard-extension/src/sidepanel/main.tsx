@@ -9,15 +9,12 @@ import { useSettings } from '@/lib/useStorage'
 import { redirectToDashboardIfFirstRun } from '@/lib/first-run'
 import '@/styles/globals.css'
 import '@/lib/i18n'
-import { applyInitialTheme } from '@/lib/apply-initial-theme'
 import { captureError, installGlobalErrorHandlers, logEvent, setDiagnosticContext, syncDevModeFromSettings } from '@/lib/diagnostics'
 
 // Capture uncaught errors thrown anywhere in the side panel context.
 installGlobalErrorHandlers()
 setDiagnosticContext('sidepanel')
 void syncDevModeFromSettings()
-
-applyInitialTheme('sidepanel')
 
 /**
  * First-run UX: like the popup, a fresh install opens the full dashboard tab

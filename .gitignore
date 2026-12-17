@@ -13,12 +13,8 @@ out/
 *.tsbuildinfo
 _site/
 
-# Documentation. Store-compliance text is tracked; generated screenshots and media are not.
-docs/*
-!docs/store-listing/
-docs/store-listing/*
-!docs/store-listing/data-usage-questionnaire.md
-!docs/store-listing/listing-description.md
+# Documentation (screenshots/store-listing are regenerated locally)
+docs/
 
 # Extension build artifacts
 traceguard-extension/dist/

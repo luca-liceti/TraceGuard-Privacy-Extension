@@ -2,14 +2,13 @@ import React, { useEffect } from 'react'
 import ReactDOM from 'react-dom/client'
 import type { Root as ReactRoot } from 'react-dom/client'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { PopupApp } from './PopupApp'
+import App from '../sidepanel/App'
 import { AuthProvider } from '@/components/traceguard/auth-provider'
 import { ThemeProvider } from '@/components/theme-provider'
 import { useSettings } from '@/lib/useStorage'
 import { redirectToDashboardIfFirstRun } from '@/lib/first-run'
 import '@/styles/globals.css'
 import '@/lib/i18n'
-import { applyInitialTheme } from '@/lib/apply-initial-theme'
 import { captureError, installGlobalErrorHandlers, logEvent, setDiagnosticContext, syncDevModeFromSettings } from '@/lib/diagnostics'
 
 // Capture uncaught errors thrown anywhere in the popup context.
@@ -18,8 +17,6 @@ setDiagnosticContext('popup')
 // The popup renders no settings UI of its own, so it has to read the developer
 // mode flag itself or every verbose event it records is dropped.
 void syncDevModeFromSettings()
-
-applyInitialTheme('popup')
 
 function Root() {
     const settings = useSettings();
@@ -50,7 +47,7 @@ function Root() {
             disableTransitionOnChange
         >
             <AuthProvider>
-                <PopupApp />
+                <App variant="popup" />
             </AuthProvider>
         </ThemeProvider>
     );

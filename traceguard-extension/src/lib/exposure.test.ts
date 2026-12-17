@@ -25,6 +25,7 @@ import {
     DORMANT_DAYS,
     LOW_TRUST_WSS,
     MAX_EXPOSURE_DOMAINS_PER_TYPE,
+    MAX_WATCHERS,
     trimExposureDomains,
 } from './exposure';
 import type { CrossSiteExposure, PIIDetectionEvent, SiteRiskData, TrackerDetail } from './types';
@@ -63,19 +64,14 @@ function makeSite(domain: string, overrides: Partial<SiteRiskData> = {}): SiteRi
     };
 }
 
-function makeTracker(
-    organization: string | null,
-    domain: string,
-    category: TrackerDetail['category'] = 'advertising',
-    status: TrackerDetail['status'] = 'active',
-): TrackerDetail {
+function makeTracker(organization: string | null, domain: string, category: TrackerDetail['category'] = 'advertising'): TrackerDetail {
     return {
         url: `https://${domain}/t.js`,
         domain,
         organization,
         category,
         type: 'script',
-        status,
+        status: 'active',
         source: 'dom',
         prevalence: null,
         fingerprinting: null,
@@ -207,21 +203,6 @@ describe('buildExposureReport', () => {
         const site = report.handedOver[0].sites[0];
         expect(site.surprising).toBe(true);
         expect(site.reasons).toContain('low-trust');
-    });
-
-    it('flags a handover when the site scores poorly now, even if it scored well at entry', () => {
-        const report = buildExposureReport({
-            exposure: { password: ['worse-now.com'] },
-            siteCache: { 'worse-now.com': makeSite('worse-now.com', { visitCount: 8, wss: LOW_TRUST_WSS - 10 }) },
-            piiEvents: [makeEvent('worse-now.com', 'password', NOW - DAY, 95)],
-            now: NOW,
-        });
-
-        const site = report.handedOver[0].sites[0];
-        expect(site.surprising).toBe(true);
-        // The site was safe at entry; the reason must not say otherwise.
-        expect(site.reasons).toContain('scores-low-now');
-        expect(site.reasons).not.toContain('low-trust');
     });
 
     it('flags a domain with no site-cache entry as no longer visited', () => {
@@ -361,48 +342,17 @@ describe('watchers', () => {
         expect(report.hasData).toBe(false);
     });
 
-    it('returns every watcher and keeps the total in step with the list', () => {
+    it('caps the list so the long tail does not drown the finding', () => {
         const siteCache: Record<string, SiteRiskData> = {};
-        for (let i = 0; i < 30; i++) {
+        for (let i = 0; i < MAX_WATCHERS + 5; i++) {
             siteCache[`s${i}.com`] = withTrackers(`s${i}.com`, [makeTracker(`Org ${i}`, `t${i}.com`)]);
         }
 
         const report = buildExposureReport({ siteCache, now: NOW });
 
-        expect(report.watchers).toHaveLength(30);
-        expect(report.totals.organizations).toBe(30);
-        expect(report.watchers[report.watchers.length - 1]?.organization).toBe('Org 9');
-    });
-
-    it('does not count a tracker that the browser stopped before it loaded', () => {
-        const report = buildExposureReport({
-            siteCache: {
-                'a.com': withTrackers('a.com', [
-                    makeTracker('Google LLC', 'google-analytics.com'),
-                    makeTracker('Stopped Co', 'stopped.example', 'advertising', 'blockedByBrowser'),
-                ]),
-            },
-            now: NOW,
-        });
-
-        expect(report.watchers.map(w => w.organization)).toEqual(['Google']);
-        expect(report.watchers[0].trackerCount).toBe(1);
-        expect(report.totals.organizations).toBe(1);
-    });
-
-    it('reports no watchers when every tracker was stopped before loading', () => {
-        const report = buildExposureReport({
-            siteCache: {
-                'a.com': withTrackers('a.com', [
-                    makeTracker('Google LLC', 'google-analytics.com', 'advertising', 'blockedByBrowser'),
-                ]),
-            },
-            now: NOW,
-        });
-
-        expect(report.watchers).toEqual([]);
-        expect(report.totals.organizations).toBe(0);
-        expect(report.hasData).toBe(false);
+        expect(report.watchers).toHaveLength(MAX_WATCHERS);
+        // The total still reports everything we saw.
+        expect(report.totals.organizations).toBe(MAX_WATCHERS + 5);
     });
 });
 
@@ -492,34 +442,5 @@ describe('watchers merged from split organization names', () => {
         const meta = report.watchers.find(w => w.organization === 'Meta')!;
         expect(meta.siteCount).toBe(2);
         expect(report.totals.organizations).toBe(2);
-    });
-});
-
-describe('threshold and www normalization', () => {
-    it('flags sites below the supplied lowTrustThreshold', () => {
-        const report = buildExposureReport({
-            exposure: { email: ['borderline.com'] },
-            piiEvents: [makeEvent('borderline.com', 'email', NOW - DAY, 55)],
-            siteCache: { 'borderline.com': makeSite('borderline.com', { visitCount: 5, wss: 55 }) },
-            now: NOW,
-            lowTrustThreshold: 60,
-        });
-
-        const site = report.handedOver[0].sites[0];
-        expect(site.surprising).toBe(true);
-        expect(site.reasons).toContain('low-trust');
-    });
-
-    it('matches siteCache and piiEvents across www and bare hostnames', () => {
-        const report = buildExposureReport({
-            exposure: { email: ['www.example.com', 'example.com'] },
-            piiEvents: [makeEvent('example.com', 'email', NOW - DAY, 85)],
-            siteCache: { 'example.com': makeSite('example.com', { visitCount: 4, wss: 85 }) },
-            now: NOW,
-        });
-
-        expect(report.handedOver[0].sites).toHaveLength(1);
-        expect(report.handedOver[0].sites[0].wss).toBe(85);
-        expect(report.handedOver[0].sites[0].lastSeen).toBe(NOW - DAY);
     });
 });

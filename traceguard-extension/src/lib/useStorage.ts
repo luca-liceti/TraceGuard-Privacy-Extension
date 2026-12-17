@@ -51,7 +51,7 @@
  * =============================================================================
  */
 
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { storage } from './storage';
 import { AppState, UserSettings, SiteRiskData, CrossSiteExposure, PIIDetectionEvent } from './types';
 import { buildExposureReport, ExposureReport } from './exposure';
@@ -67,18 +67,7 @@ import {
     siteCacheShardKey,
 } from './site-cache';
 import { logEvent } from './diagnostics';
-import { resolveCurrentSiteView, CurrentSiteView } from './site-sync';
 import { POLICY_REPORT_CACHE_KEY, readCachedPolicyReports } from './ai/policy-report-cache';
-
-export interface StorageResourceStatus {
-    isLoading: boolean;
-    error: string | null;
-    reload: () => void;
-}
-
-function errorText(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-}
 
 async function getSessionKey(): Promise<CryptoKey | null> {
     try {
@@ -110,60 +99,33 @@ async function decryptIfNeeded(data: any): Promise<any> {
 // =============================================================================
 
 /**
- * App state with its load status. The plain `useAppState` wrapper keeps the
- * old return shape for callers that only need the value.
- */
-export function useAppStateState(): { state: AppState | null } & StorageResourceStatus {
-    const [state, setState] = useState<AppState | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
-
-    useEffect(() => {
-        let isMounted = true;
-        setIsLoading(true);
-        setError(null);
-
-        storage.getState()
-            .then((next) => {
-                if (!isMounted) return;
-                setState(next);
-                setIsLoading(false);
-            })
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'app_state_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
-            });
-
-        const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
-            if (areaName === 'local' && changes.state) {
-                setState(changes.state.newValue as AppState);
-                setError(null);
-                setIsLoading(false);
-            }
-        };
-
-        chrome.storage.onChanged.addListener(listener);
-        return () => {
-            isMounted = false;
-            chrome.storage.onChanged.removeListener(listener);
-        };
-    }, [version]);
-
-    return { state, isLoading, error, reload };
-}
-
-/**
  * Hook to access the extension's current state.
  * Automatically updates when state changes anywhere in the extension.
  * 
  * @returns AppState object or null while loading
  */
 export function useAppState() {
-    return useAppStateState().state;
+    const [state, setState] = useState<AppState | null>(null);
+
+    useEffect(() => {
+        // Initial fetch - get current state from storage
+        storage.getState().then(setState);
+
+        // Listen for changes - update state when storage changes
+        const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
+            if (areaName === 'local' && changes.state) {
+                setState(changes.state.newValue as AppState);
+            }
+        };
+
+        // Subscribe to storage changes
+        chrome.storage.onChanged.addListener(listener);
+
+        // Cleanup: unsubscribe when component unmounts
+        return () => chrome.storage.onChanged.removeListener(listener);
+    }, []);
+
+    return state;
 }
 
 // =============================================================================
@@ -172,60 +134,28 @@ export function useAppState() {
 // =============================================================================
 
 /**
- * User settings with load status. The plain `useSettings` wrapper keeps the
- * old return shape for callers that only need the value.
- */
-export function useSettingsState(): { settings: UserSettings | null } & StorageResourceStatus {
-    const [settings, setSettings] = useState<UserSettings | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
-
-    useEffect(() => {
-        let isMounted = true;
-        setIsLoading(true);
-        setError(null);
-
-        storage.getSettings()
-            .then((next) => {
-                if (!isMounted) return;
-                setSettings(next);
-                setIsLoading(false);
-            })
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'settings_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
-            });
-
-        const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
-            if (areaName === 'local' && changes.settings) {
-                setSettings(changes.settings.newValue as UserSettings);
-                setError(null);
-                setIsLoading(false);
-            }
-        };
-
-        chrome.storage.onChanged.addListener(listener);
-        return () => {
-            isMounted = false;
-            chrome.storage.onChanged.removeListener(listener);
-        };
-    }, [version]);
-
-    return { settings, isLoading, error, reload };
-}
-
-/**
  * Hook to access user settings/preferences.
  * Automatically updates when settings change.
  * 
  * @returns UserSettings object or null while loading
  */
 export function useSettings() {
-    return useSettingsState().settings;
+    const [settings, setSettings] = useState<UserSettings | null>(null);
+
+    useEffect(() => {
+        storage.getSettings().then(setSettings);
+
+        const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
+            if (areaName === 'local' && changes.settings) {
+                setSettings(changes.settings.newValue as UserSettings);
+            }
+        };
+
+        chrome.storage.onChanged.addListener(listener);
+        return () => chrome.storage.onChanged.removeListener(listener);
+    }, []);
+
+    return settings;
 }
 
 export function useUserName() {
@@ -248,37 +178,21 @@ export function useUserName() {
     return userName;
 }
 
-export function useScoreHistoryState(): {
-    history: import('./types').ScoreHistoryEntry[] | null;
-} & StorageResourceStatus {
+export function useScoreHistory() {
     const [history, setHistory] = useState<import('./types').ScoreHistoryEntry[] | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
     const lastUpdateRef = useRef<number>(0);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
 
     useEffect(() => {
         let isMounted = true;
-        setIsLoading(true);
-        setError(null);
         // Capture timestamp BEFORE fetch to correctly guard against stale data
         const fetchTimestamp = Date.now();
-        chrome.storage.local.get('scoreHistory')
-            .then(async res => {
-                const decrypted = await decryptIfNeeded(res.scoreHistory);
-                if (isMounted && fetchTimestamp >= lastUpdateRef.current) {
-                    lastUpdateRef.current = fetchTimestamp;
-                    setHistory((decrypted || []) as import('./types').ScoreHistoryEntry[]);
-                    setIsLoading(false);
-                }
-            })
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'score_history_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
-            });
+        chrome.storage.local.get('scoreHistory').then(async res => {
+            const decrypted = await decryptIfNeeded(res.scoreHistory);
+            if (isMounted && fetchTimestamp >= lastUpdateRef.current) {
+                lastUpdateRef.current = fetchTimestamp;
+                setHistory((decrypted || []) as import('./types').ScoreHistoryEntry[]);
+            }
+        });
 
         const listener = async (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
             if (areaName === 'local' && changes.scoreHistory) {
@@ -287,8 +201,6 @@ export function useScoreHistoryState(): {
                 if (isMounted && timestamp >= lastUpdateRef.current) {
                     lastUpdateRef.current = timestamp;
                     setHistory((decrypted || []) as import('./types').ScoreHistoryEntry[]);
-                    setError(null);
-                    setIsLoading(false);
                 }
             }
         };
@@ -297,46 +209,26 @@ export function useScoreHistoryState(): {
             isMounted = false;
             chrome.storage.onChanged.removeListener(listener);
         };
-    }, [version]);
+    }, []);
 
-    return { history, isLoading, error, reload };
+    return history;
 }
 
-export function useScoreHistory() {
-    return useScoreHistoryState().history;
-}
-
-export function useActivityLogsState(): {
-    logs: import('./types').PIIDetectionEvent[];
-} & StorageResourceStatus {
+export function useActivityLogs() {
     const [logs, setLogs] = useState<import('./types').PIIDetectionEvent[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
     const lastUpdateRef = useRef<number>(0);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
 
     useEffect(() => {
         let isMounted = true;
-        setIsLoading(true);
-        setError(null);
         // Capture timestamp BEFORE fetch to correctly guard against stale data
         const fetchTimestamp = Date.now();
-        chrome.storage.local.get('piiDetections')
-            .then(async res => {
-                const decrypted = await decryptIfNeeded(res.piiDetections);
-                if (isMounted && fetchTimestamp >= lastUpdateRef.current) {
-                    lastUpdateRef.current = fetchTimestamp;
-                    setLogs((decrypted || []) as import('./types').PIIDetectionEvent[]);
-                    setIsLoading(false);
-                }
-            })
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'pii_events_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
-            });
+        chrome.storage.local.get('piiDetections').then(async res => {
+            const decrypted = await decryptIfNeeded(res.piiDetections);
+            if (isMounted && fetchTimestamp >= lastUpdateRef.current) {
+                lastUpdateRef.current = fetchTimestamp;
+                setLogs((decrypted || []) as import('./types').PIIDetectionEvent[]);
+            }
+        });
 
         const listener = async (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
             if (areaName === 'local' && changes.piiDetections) {
@@ -345,8 +237,6 @@ export function useActivityLogsState(): {
                 if (isMounted && timestamp >= lastUpdateRef.current) {
                     lastUpdateRef.current = timestamp;
                     setLogs((decrypted || []) as import('./types').PIIDetectionEvent[]);
-                    setError(null);
-                    setIsLoading(false);
                 }
             }
         };
@@ -355,13 +245,9 @@ export function useActivityLogsState(): {
             isMounted = false;
             chrome.storage.onChanged.removeListener(listener);
         };
-    }, [version]);
+    }, []);
 
-    return { logs, isLoading, error, reload };
-}
-
-export function useActivityLogs() {
-    return useActivityLogsState().logs;
+    return logs;
 }
 
 // =============================================================================
@@ -392,32 +278,21 @@ function asArray<T>(value: any): T[] {
  *
  * @returns { report, siteCache, piiEvents, isLoading }
  */
-export function useExposureReport(lowTrustThreshold?: number): {
+export function useExposureReport(): {
     report: ExposureReport;
     siteCache: Record<string, SiteRiskData>;
     piiEvents: PIIDetectionEvent[];
     isLoading: boolean;
-    error: string | null;
-    reload: () => void;
 } {
     const [exposure, setExposure] = useState<CrossSiteExposure>({});
     const [piiEvents, setPiiEvents] = useState<PIIDetectionEvent[]>([]);
     // The site cache has its own subscription; reuse it instead of decrypting
     // every shard a second time here.
-    const {
-        siteCache,
-        isLoading: isSiteCacheLoading,
-        error: siteCacheError,
-        reload: reloadSiteCache,
-    } = useSiteCache();
+    const { siteCache, isLoading: isSiteCacheLoading } = useSiteCache();
     const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
 
     useEffect(() => {
         let isMounted = true;
-        setIsLoading(true);
-        setError(null);
 
         const load = async (raw: Record<string, any>) => {
             const [decryptedExposure, decryptedPii] = await Promise.all([
@@ -427,18 +302,18 @@ export function useExposureReport(lowTrustThreshold?: number): {
             if (!isMounted) return;
             setExposure(asObject<CrossSiteExposure>(decryptedExposure));
             setPiiEvents(asArray<PIIDetectionEvent>(decryptedPii));
-            setError(null);
             setIsLoading(false);
         };
 
         chrome.storage.local
             .get(['crossSiteExposure', 'piiDetections'])
             .then(load)
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'exposure_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
+            .catch((error) => {
+                // A read failure must not leave the page spinning forever; show an
+                // empty ledger instead. The deterministic view is the product, and
+                // it is honest about there being nothing to show.
+                logEvent('storage', 'warn', 'exposure_read_failed', error instanceof Error ? error.message : String(error));
+                if (isMounted) setIsLoading(false);
             });
 
         const listener = async (
@@ -456,28 +331,16 @@ export function useExposureReport(lowTrustThreshold?: number): {
             isMounted = false;
             chrome.storage.onChanged.removeListener(listener);
         };
-    }, [version]);
-
-    const reload = useCallback(() => {
-        setVersion(v => v + 1);
-        reloadSiteCache();
-    }, [reloadSiteCache]);
+    }, []);
 
     // Aggregating on every render of a large site cache would be wasteful; the
     // inputs only change when the storage listener above fires.
     const report = useMemo(
-        () => buildExposureReport({ exposure, piiEvents, siteCache, lowTrustThreshold }),
-        [exposure, piiEvents, siteCache, lowTrustThreshold]
+        () => buildExposureReport({ exposure, piiEvents, siteCache }),
+        [exposure, piiEvents, siteCache]
     );
 
-    return {
-        report,
-        siteCache,
-        piiEvents,
-        isLoading: isLoading || isSiteCacheLoading,
-        error: error ?? siteCacheError,
-        reload,
-    };
+    return { report, siteCache, piiEvents, isLoading: isLoading || isSiteCacheLoading };
 }
 
 /**
@@ -485,39 +348,26 @@ export function useExposureReport(lowTrustThreshold?: number): {
  * footprint report. The weekly digest needs only this list and the site cache;
  * keeping it separate avoids aggregating every exposure on each dashboard load.
  */
-export function usePiiEvents(): {
-    piiEvents: PIIDetectionEvent[];
-    isLoading: boolean;
-    error: string | null;
-    reload: () => void;
-} {
+export function usePiiEvents(): { piiEvents: PIIDetectionEvent[]; isLoading: boolean } {
     const [piiEvents, setPiiEvents] = useState<PIIDetectionEvent[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
 
     useEffect(() => {
         let isMounted = true;
-        setIsLoading(true);
-        setError(null);
 
         const load = async (raw: Record<string, any>) => {
             const decrypted = await decryptIfNeeded(raw.piiDetections);
             if (!isMounted) return;
             setPiiEvents(asArray<PIIDetectionEvent>(decrypted));
-            setError(null);
             setIsLoading(false);
         };
 
         chrome.storage.local
             .get('piiDetections')
             .then(load)
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'pii_events_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
+            .catch((error) => {
+                logEvent('storage', 'warn', 'pii_events_read_failed', error instanceof Error ? error.message : String(error));
+                if (isMounted) setIsLoading(false);
             });
 
         const listener = async (
@@ -533,47 +383,29 @@ export function usePiiEvents(): {
             isMounted = false;
             chrome.storage.onChanged.removeListener(listener);
         };
-    }, [version]);
+    }, []);
 
-    return { piiEvents, isLoading, error, reload };
+    return { piiEvents, isLoading };
 }
 
-export function useDetectorLogsState(): {
-    logs: import('./types').DetectorLogEntry[];
-} & StorageResourceStatus {
+export function useDetectorLogs() {
     const [logs, setLogs] = useState<import('./types').DetectorLogEntry[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
 
     useEffect(() => {
         let isMounted = true;
-        setIsLoading(true);
-        setError(null);
-
-        chrome.storage.local.get('detectorLogs')
-            .then(async res => {
-                // detectorLogs may be encrypted; decrypt if needed
-                const decrypted = await decryptIfNeeded(res.detectorLogs);
-                if (!isMounted) return;
+        chrome.storage.local.get('detectorLogs').then(async res => {
+            // detectorLogs may be encrypted; decrypt if needed
+            const decrypted = await decryptIfNeeded(res.detectorLogs);
+            if (isMounted) {
                 setLogs((decrypted || []) as import('./types').DetectorLogEntry[]);
-                setIsLoading(false);
-            })
-            .catch((readError) => {
-                logEvent('storage', 'warn', 'detector_logs_read_failed', errorText(readError));
-                if (!isMounted) return;
-                setError(errorText(readError));
-                setIsLoading(false);
-            });
+            }
+        });
 
         const listener = async (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
             if (areaName === 'local' && changes.detectorLogs) {
                 const decrypted = await decryptIfNeeded(changes.detectorLogs.newValue);
                 if (isMounted) {
                     setLogs((decrypted || []) as import('./types').DetectorLogEntry[]);
-                    setError(null);
-                    setIsLoading(false);
                 }
             }
         };
@@ -582,13 +414,9 @@ export function useDetectorLogsState(): {
             isMounted = false;
             chrome.storage.onChanged.removeListener(listener);
         };
-    }, [version]);
+    }, []);
 
-    return { logs, isLoading, error, reload };
-}
-
-export function useDetectorLogs() {
-    return useDetectorLogsState().logs;
+    return logs;
 }
 
 export function useNotifications() {
@@ -669,24 +497,13 @@ export function useNotifications() {
  *   - sites: Array of [domain, data] entries for easy iteration
  *   - isLoading: Whether the initial load is still in progress
  */
-export function useSiteCache(): {
-    siteCache: Record<string, SiteRiskData>;
-    sites: Array<[string, SiteRiskData]>;
-    isLoading: boolean;
-    error: string | null;
-    reload: () => void;
-} {
+export function useSiteCache() {
     const [shards, setShards] = useState<Record<number, Record<string, SiteRiskData>>>({});
     const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [version, setVersion] = useState(0);
     const shardsRef = useRef(shards);
-    const reload = useCallback(() => setVersion(v => v + 1), []);
 
     useEffect(() => {
         let isMounted = true;
-        setIsLoading(true);
-        setError(null);
 
         const loadAll = async () => {
             const key = await getSessionKey();
@@ -694,15 +511,12 @@ export function useSiteCache(): {
             if (!isMounted) return;
             shardsRef.current = next;
             setShards(next);
-            setError(null);
             setIsLoading(false);
         };
 
-        loadAll().catch((readError) => {
-            logEvent('storage', 'warn', 'site_cache_read_failed', errorText(readError));
-            if (!isMounted) return;
-            setError(errorText(readError));
-            setIsLoading(false);
+        loadAll().catch((error) => {
+            logEvent('storage', 'warn', 'site_cache_read_failed', error instanceof Error ? error.message : String(error));
+            if (isMounted) setIsLoading(false);
         });
 
         // A shard change decrypts only that shard. A legacy `siteCache` change
@@ -712,32 +526,26 @@ export function useSiteCache(): {
             areaName: string
         ) => {
             if (areaName !== 'local') return;
-            try {
-                if (changes.siteCache) {
-                    await loadAll();
-                    return;
-                }
-                const touched = Object.keys(changes).filter(key => key.startsWith(SITE_CACHE_PREFIX));
-                if (touched.length === 0) return;
-
-                const key = await getSessionKey();
-                const next = { ...shardsRef.current };
-                for (const storageKey of touched) {
-                    const shard = parseSiteCacheShardKey(storageKey);
-                    if (shard === null) continue;
-                    const raw = changes[storageKey].newValue;
-                    next[shard] = raw === undefined
-                        ? {}
-                        : await decryptSiteCacheShard(raw, key, shard);
-                }
-                if (!isMounted) return;
-                shardsRef.current = next;
-                setShards(next);
-                setError(null);
-            } catch (updateError) {
-                logEvent('storage', 'warn', 'site_cache_update_failed', errorText(updateError));
-                if (isMounted) setError(errorText(updateError));
+            if (changes.siteCache) {
+                await loadAll();
+                return;
             }
+            const touched = Object.keys(changes).filter(key => key.startsWith(SITE_CACHE_PREFIX));
+            if (touched.length === 0) return;
+
+            const key = await getSessionKey();
+            const next = { ...shardsRef.current };
+            for (const storageKey of touched) {
+                const shard = parseSiteCacheShardKey(storageKey);
+                if (shard === null) continue;
+                const raw = changes[storageKey].newValue;
+                next[shard] = raw === undefined
+                    ? {}
+                    : await decryptSiteCacheShard(raw, key, shard);
+            }
+            if (!isMounted) return;
+            shardsRef.current = next;
+            setShards(next);
         };
 
         chrome.storage.onChanged.addListener(listener);
@@ -745,18 +553,16 @@ export function useSiteCache(): {
             isMounted = false;
             chrome.storage.onChanged.removeListener(listener);
         };
-    }, [version]);
+    }, []);
 
     // Flattening is cheap and only runs when a shard changed.
     const siteCache = useMemo(() => flattenSiteCacheShards(shards), [shards]);
-    const sites = useMemo(() => Object.entries(siteCache), [siteCache]);
+    const sites = Object.entries(siteCache);
 
     return {
         siteCache,
         sites,
-        isLoading,
-        error,
-        reload,
+        isLoading
     };
 }
 
@@ -776,18 +582,14 @@ export function useLocalPolicyGrades(): Record<string, string> {
         let isMounted = true;
 
         const load = () => {
-            readCachedPolicyReports()
-                .then((reports) => {
-                    if (!isMounted) return;
-                    const next: Record<string, string> = {};
-                    for (const [domain, report] of Object.entries(reports)) {
-                        if (report?.grade) next[domain] = report.grade;
-                    }
-                    setGrades(next);
-                })
-                .catch((readError) => {
-                    logEvent('storage', 'warn', 'local_policy_grades_read_failed', errorText(readError));
-                });
+            readCachedPolicyReports().then((reports) => {
+                if (!isMounted) return;
+                const next: Record<string, string> = {};
+                for (const [domain, report] of Object.entries(reports)) {
+                    if (report?.grade) next[domain] = report.grade;
+                }
+                setGrades(next);
+            });
         };
 
         load();
@@ -811,31 +613,28 @@ export function useLocalPolicyGrades(): Record<string, string> {
  * read from the encrypted siteCache rather than the plaintext `state`.
  * `state.currentSite` is intentionally slimmed to non-sensitive fields, so
  * detailed breakdowns (detectionDetails/enrichedDetails) must come from here.
- *
- * The entry is stored together with the domain it was read for. While the new
- * domain's entry is still loading, `site` stays undefined instead of showing
- * the previous site under the new tab's score.
  */
-export function useCurrentSite(): CurrentSiteView {
+export function useCurrentSite(): SiteRiskData | undefined {
     const state = useAppState();
-    const [loaded, setLoaded] = useState<{ domain: string; site: SiteRiskData | undefined } | null>(null);
+    const [site, setSite] = useState<SiteRiskData | undefined>(undefined);
     const domain = state?.currentSite?.domain;
     const shardKey = domain ? siteCacheShardKey(siteCacheShard(domain)) : null;
 
     useEffect(() => {
-        if (!domain) return;
+        if (!domain) {
+            setSite(undefined);
+            return;
+        }
         let isMounted = true;
 
         const load = async () => {
             const key = await getSessionKey();
             const entry = await readSiteEntry(domain, key);
-            if (isMounted) setLoaded({ domain, site: entry });
+            if (isMounted) setSite(entry);
         };
 
         load().catch((error) => {
             logEvent('storage', 'warn', 'current_site_read_failed', error instanceof Error ? error.message : String(error));
-            // An unreadable entry must not leave the panel loading forever.
-            if (isMounted) setLoaded({ domain, site: undefined });
         });
 
         const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
@@ -850,5 +649,5 @@ export function useCurrentSite(): CurrentSiteView {
         };
     }, [domain, shardKey]);
 
-    return resolveCurrentSiteView(domain, loaded?.domain ?? null, loaded?.site);
+    return site;
 }

@@ -1,44 +1,38 @@
 "use client"
 
 import * as React from "react"
-import { ColumnDef } from "@tanstack/react-table"
 import {
-  Activity,
+  ColumnDef,
+} from "@tanstack/react-table"
+import {
   AlertCircle,
+  ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  MoreVerticalIcon,
+  DownloadIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
-  DownloadIcon,
-  MoreVerticalIcon,
-  SearchIcon,
-  XIcon,
 } from "lucide-react"
 import { z } from "zod"
+import { format } from "date-fns"
+import { toast } from "@/components/ui/toast"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { SafetyBadge } from "@/components/traceguard/safety-badge"
-import { EmptyState } from "@/components/traceguard/empty-state"
-import { DEFAULT_PAGE_SIZE, TablePagination } from "@/components/traceguard/table-pagination"
+import { Label } from "@/components/ui/label"
+import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor } from "@/lib/theme-utils"
+import { getSafetyLabel } from "@/lib/risk-utils"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { captureError } from "@/lib/diagnostics"
 import { storage } from "@/lib/storage"
 import { downloadJson } from "@/lib/export"
 import { ExportDataDialog } from "@/components/traceguard/export-data-dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +40,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Table,
   TableBody,
@@ -58,7 +59,6 @@ import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { getColumns } from "./data-table-columns"
 import { SiteRiskData } from "@/lib/types"
 import { DomainGroup } from "@/lib/types"
-import { toast } from "@/components/ui/toast"
 
 export const schema = z.object({
   id: z.string().optional(),
@@ -66,7 +66,6 @@ export const schema = z.object({
   timestamp: z.number(),
   wss: z.number(),
   safetyLevel: z.string(),
-  safetyWss: z.number().optional(),
   trackers: z.number(),
   cookies: z.number(),
   inputs: z.string(),
@@ -95,18 +94,6 @@ const REPUTATION_ORDER: Record<string, number> = {
   Unknown: 3,
 }
 
-function formatVisitTime(timestamp: number, language: string): string {
-  const date = new Date(timestamp)
-  if (!Number.isFinite(date.getTime())) return "—"
-  return date.toLocaleString(language, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  })
-}
-
 /**
  * Converts an array of SiteVisit rows for the same domain into a single
  * aggregated DomainGroup using the agreed-upon worst-case / avg / recency rules.
@@ -129,32 +116,38 @@ export function buildDomainGroups(visits: SiteVisit[]): DomainGroup[] {
     // WSS: average
     const avgWss = Math.round(sorted.reduce((s, v) => s + v.wss, 0) / sorted.length)
 
-    // Safety Level: worst-case, and the score that goes with it. The badge
-    // shows the worst band, so its tooltip names the worst visit's score, not
-    // the average, or the word and the number would contradict each other.
-    const worstVisit = sorted.reduce((worst, v) => {
-      const vOrder = SAFETY_ORDER[v.safetyLevel] ?? 99
-      const worstOrder = SAFETY_ORDER[worst.safetyLevel] ?? 99
-      if (vOrder !== worstOrder) return vOrder < worstOrder ? v : worst
-      return v.wss < worst.wss ? v : worst
-    }, sorted[0])
-    const worstSafety = worstVisit.safetyLevel
+    // Safety Level: worst-case
+    const worstSafety = sorted.reduce((worst, v) => {
+      return (SAFETY_ORDER[v.safetyLevel] ?? 99) < (SAFETY_ORDER[worst] ?? 99)
+        ? v.safetyLevel
+        : worst
+    }, sorted[0].safetyLevel)
 
+    // Trackers: max
     const maxTrackers = Math.max(...sorted.map(v => v.trackers))
+
+    // Cookies: max
     const maxCookies = Math.max(...sorted.map(v => v.cookies))
 
+    // PII: "Yes" if any visit had Yes
     const anyPii = sorted.some(v => v.inputs === "Yes" || v.inputs === "Sì" || v.inputs?.toLowerCase() === "yes")
       ? sorted.find(v => v.inputs === "Yes" || v.inputs === "Sì" || v.inputs?.toLowerCase() === "yes")!.inputs
       : sorted[0].inputs
 
+    // Reputation: worst-case
     const worstReputation = sorted.reduce((worst, v) => {
       return (REPUTATION_ORDER[v.reputation] ?? 99) < (REPUTATION_ORDER[worst] ?? 99)
         ? v.reputation
         : worst
     }, sorted[0].reputation)
 
+    // Policy: most recent
     const latestPolicy = newest.policy
+
+    // Headers: most recent
     const latestHeaders = newest.headersGrade
+
+    // Fingerprinting: max
     const maxFp = sorted.reduce((m, v) => Math.max(m, v.fingerprintingAttempts ?? 0), 0)
 
     const summary: SiteVisit = {
@@ -163,7 +156,6 @@ export function buildDomainGroups(visits: SiteVisit[]): DomainGroup[] {
       timestamp: newest.timestamp,
       wss: avgWss,
       safetyLevel: worstSafety,
-      safetyWss: worstVisit.wss,
       trackers: maxTrackers,
       cookies: maxCookies,
       inputs: anyPii,
@@ -182,36 +174,49 @@ export function buildDomainGroups(visits: SiteVisit[]): DomainGroup[] {
   return groups
 }
 
+// ── Column definitions live in ./data-table-columns ─────────────────────
+
+// ── Grouped row renderer ─────────────────────────────────────────────────────
+
+// ── Clickable log value ──────────────────────────────────────────────────────
+
 /**
  * A log value that opens the site details panel at the section it summarizes.
- * The accessible name includes the domain so a screen reader moving through
- * the links can tell which site each one belongs to.
+ * The summary row toggles the visit list on a row click, so the button stops
+ * the click, and its activating key press, from reaching the row.
  */
 function SectionLink({
   section,
   label,
   visit,
   onViewDetails,
+  variant = "text",
   children,
 }: {
   section: string
   label: string
   visit: SiteVisit
   onViewDetails: (visit: SiteVisit, section?: string) => void
+  /** "text" underlines on hover; "pill" shifts the badge background instead. */
+  variant?: "text" | "pill"
   children: React.ReactNode
 }) {
   const { t } = useTranslation()
   return (
     <button
       type="button"
-      title={`${t("View details")}: ${visit.domain}`}
-      aria-label={`${t("View details")}: ${visit.domain}, ${t(label)}`}
+      title={t("View details")}
+      aria-label={`${t("View details")}: ${t(label)}`}
       onClick={(e) => {
         e.stopPropagation()
         onViewDetails(visit, section)
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      className="cursor-pointer rounded-sm text-left hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={
+        variant === "pill"
+          ? "group inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          : "cursor-pointer text-left hover:underline focus-visible:underline focus-visible:outline-none"
+      }
     >
       {children}
     </button>
@@ -225,9 +230,8 @@ interface GroupedTableBodyProps {
   onToggle: (domain: string) => void
   onViewDetails: (visit: SiteVisit, section?: string) => void
   onExportLog: (visit: SiteVisit) => void
-  onDeleteLog: (target: { visit: SiteVisit; deleteDomain: boolean; visitCount: number }) => void
+  onDeleteLog: (visit: SiteVisit) => void
   t: (key: string, opts?: any) => string
-  language: string
 }
 
 function GroupedTableBody({
@@ -239,7 +243,6 @@ function GroupedTableBody({
   onExportLog,
   onDeleteLog,
   t,
-  language,
 }: GroupedTableBodyProps) {
   const colCount = columns.length
 
@@ -259,132 +262,183 @@ function GroupedTableBody({
         const isExpanded = expandedDomains.has(group.domain)
         const isMulti = group.visitCount > 1
         const s = group.summary
-        const listId = `visit-list-${encodeURIComponent(group.domain)}`
 
         return (
           <React.Fragment key={group.domain}>
             {/* ── Parent / Summary Row ─────────────────────────────────── */}
-            <TableRow className={`transition-colors ${isMulti ? "hover:bg-muted/60" : ""}`}>
-              <TableCell className="pl-6">
-                <div className="flex items-start gap-2">
+            <TableRow
+              className={`transition-colors ${isMulti ? "cursor-pointer hover:bg-muted/60" : ""}`}
+              onClick={() => isMulti && onToggle(group.domain)}
+              onKeyDown={(e) => {
+                if (isMulti && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault()
+                  onToggle(group.domain)
+                }
+              }}
+              tabIndex={isMulti ? 0 : undefined}
+              role={isMulti ? "button" : undefined}
+              aria-expanded={isMulti ? isExpanded : undefined}
+            >
+              {/* Domain cell with expand toggle */}
+              <TableCell>
+                <div className="flex items-center gap-2">
                   {isMulti ? (
-                    <button
-                      type="button"
-                      aria-label={`${isExpanded ? t("Collapse visits for") : t("Expand visits for")} ${s.domain}`}
-                      aria-expanded={isExpanded}
-                      aria-controls={listId}
-                      onClick={() => onToggle(group.domain)}
-                      className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    <span
+                      className="flex-shrink-0 text-muted-foreground transition-transform duration-200"
+                      style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)", display: "inline-block" }}
                     >
-                      <ChevronRightIcon
-                        className="size-4 transition-transform duration-200"
-                        style={{ transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}
-                        aria-hidden="true"
-                      />
-                    </button>
+                      <ChevronRightIcon className="size-3.5" />
+                    </span>
                   ) : (
-                    <span className="w-7 shrink-0" aria-hidden="true" />
+                    <span className="flex-shrink-0 w-3.5" />
                   )}
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        title={t("View details")}
-                        aria-label={`${t("View details")}: ${s.domain}`}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onViewDetails(s)
-                        }}
-                        onKeyDown={(e) => e.stopPropagation()}
-                        className="break-words rounded-sm text-left font-medium hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {s.domain}
-                      </button>
-                      {isMulti && (
-                        <Badge
-                          variant="secondary"
-                          className="h-4 bg-muted px-1.5 py-0 font-mono text-[11px] tabular-nums text-muted-foreground"
-                          aria-label={t("{{count}} visits", { count: group.visitCount })}
-                        >
-                          ×{group.visitCount}
-                        </Badge>
-                      )}
-                    </div>
-                    <span className="mt-0.5 block whitespace-nowrap text-xs text-muted-foreground md:hidden">
-                      {formatVisitTime(s.timestamp, language)}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground xl:hidden">
-                      <span className="lg:hidden">{t("Trackers")}: {s.trackers} · </span>
-                      {t("Cookies")}: {s.cookies}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    title={t("View details")}
+                    aria-label={`${t("View details")}: ${s.domain}`}
+                    onClick={(e) => {
+                      // The row itself toggles the visit list; the domain label
+                      // opens the details panel instead, so keep the click (and
+                      // the key press that fires it) away from the row.
+                      e.stopPropagation()
+                      onViewDetails(s)
+                    }}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className="font-medium text-left hover:underline focus-visible:underline focus-visible:outline-none"
+                  >
+                    {s.domain}
+                  </button>
+                  {isMulti && (
+                    <Badge
+                      variant="secondary"
+                      className="ml-1 text-[10px] px-1.5 py-0 h-4 font-mono tabular-nums bg-muted text-muted-foreground"
+                    >
+                      ×{group.visitCount}
+                    </Badge>
+                  )}
                 </div>
               </TableCell>
 
-              <TableCell className="hidden whitespace-nowrap md:table-cell">
-                <span className="text-xs leading-snug text-muted-foreground">
-                  {formatVisitTime(s.timestamp, language)}
-                </span>
-              </TableCell>
-
+              {/* Visit Time: most recent */}
               <TableCell>
-                <SafetyBadge score={s.safetyWss ?? s.wss} />
+                <div className="text-muted-foreground text-xs">
+                  {format(new Date(s.timestamp), "MMM d, yyyy HH:mm:ss")}
+                </div>
               </TableCell>
 
-              <TableCell className="hidden lg:table-cell">
+              {/* Safety Level: worst-case */}
+              <TableCell>
+                <Badge
+                  variant="secondary"
+                  className={`px-2.5 py-0.5 ${getSafetyBgColor(s.safetyLevel)} ${getSafetyTextColor(s.safetyLevel)}`}
+                >
+                  {t(getSafetyLabel(s.safetyLevel))}
+                </Badge>
+              </TableCell>
+
+              {/* Trackers: max */}
+              <TableCell>
                 <SectionLink section="trackers" label="Trackers" visit={s} onViewDetails={onViewDetails}>
-                  <span className="inline-flex items-center gap-1">
+                  <div className="flex items-center gap-1">
                     <span>{s.trackers}</span>
                     {isMulti && s.trackers > 0 && (
-                      <span className="text-[11px] text-muted-foreground">{t("max")}</span>
+                      <span className="text-[10px] text-muted-foreground">{t("max")}</span>
                     )}
-                  </span>
+                  </div>
                 </SectionLink>
               </TableCell>
 
-              <TableCell className="hidden xl:table-cell">
+              {/* Cookies: max */}
+              <TableCell>
                 <SectionLink section="cookies" label="Cookies" visit={s} onViewDetails={onViewDetails}>
-                  <span className="inline-flex items-center gap-1">
+                  <div className="flex items-center gap-1">
                     <span>{s.cookies}</span>
                     {isMulti && s.cookies > 0 && (
-                      <span className="text-[11px] text-muted-foreground">{t("max")}</span>
+                      <span className="text-[10px] text-muted-foreground">{t("max")}</span>
                     )}
-                  </span>
+                  </div>
                 </SectionLink>
               </TableCell>
 
-              <TableCell className="hidden sm:table-cell">
-                <SectionLink section="inputs" label="Sensitive fields" visit={s} onViewDetails={onViewDetails}>
-                  <span>{t(s.inputs)}</span>
+              {/* PII Risk: any Yes wins */}
+              <TableCell>
+                <SectionLink section="inputs" label="PII Risk" visit={s} onViewDetails={onViewDetails}>
+                  <div>{t(s.inputs)}</div>
                 </SectionLink>
               </TableCell>
 
-              <TableCell className="w-[1%] pr-6 text-right" onClick={(e) => e.stopPropagation()}>
+              {/* Reputation: worst-case */}
+              <TableCell>
+                <SectionLink section="reputation" label="Reputation" visit={s} onViewDetails={onViewDetails}>
+                  <div>{t(s.reputation)}</div>
+                </SectionLink>
+              </TableCell>
+
+              {/* Policy: most recent */}
+              <TableCell>
+                <SectionLink section="policy" label="Policy" visit={s} onViewDetails={onViewDetails}>
+                  <div className={`font-semibold ${getGradeTextColor(s.policy)}`}>{t(s.policy)}</div>
+                </SectionLink>
+              </TableCell>
+
+              {/* Headers: most recent */}
+              <TableCell>
+                {s.headersGrade
+                  ? (
+                    <SectionLink section="headers" label="Headers" visit={s} onViewDetails={onViewDetails}>
+                      <div className={`font-semibold ${getGradeTextColor(s.headersGrade)}`}>{s.headersGrade}</div>
+                    </SectionLink>
+                  )
+                  : <div className="text-muted-foreground text-xs">—</div>
+                }
+              </TableCell>
+
+              {/* Fingerprinting: max */}
+              <TableCell>
+                {s.fingerprintingAttempts === undefined || s.fingerprintingAttempts === null
+                  ? <div className="text-muted-foreground text-xs">—</div>
+                  : s.fingerprintingAttempts === 0
+                    ? (
+                      <SectionLink section="fingerprinting" label="Fingerprinting" visit={s} onViewDetails={onViewDetails}>
+                        <div>0</div>
+                      </SectionLink>
+                    )
+                    : (
+                      <SectionLink section="fingerprinting" label="Fingerprinting" visit={s} onViewDetails={onViewDetails} variant="pill">
+                        <Badge variant="secondary" className="text-xs bg-warning/20 text-warning border-transparent group-hover:bg-warning/30">
+                          {s.fingerprintingAttempts}
+                        </Badge>
+                      </SectionLink>
+                    )
+                }
+              </TableCell>
+
+              {/* Actions */}
+              <TableCell onClick={(e) => e.stopPropagation()}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
                       className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
                       size="icon"
-                      aria-label={`${t("Open menu")}: ${s.domain}`}
-                      title={`${t("Open menu")}: ${s.domain}`}
                     >
-                      <MoreVerticalIcon className="size-4" aria-hidden="true" />
+                      <MoreVerticalIcon className="size-4" />
+                      <span className="sr-only">{t("Open menu")}</span>
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuContent align="end" className="w-32">
                     <DropdownMenuItem onClick={() => onViewDetails(s)}>
                       {t("View details")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onExportLog(s)}>
-                      {t("Export log")}
+                      {t("Export")}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="text-destructive-text focus:text-destructive-text"
-                      onClick={() => onDeleteLog({ visit: s, deleteDomain: isMulti, visitCount: group.visitCount })}
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => onDeleteLog(s)}
                     >
-                      {isMulti ? t("Delete all logs") : t("Delete log")}
+                      {t("Delete log")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -395,87 +449,136 @@ function GroupedTableBody({
             {isMulti && isExpanded && group.visits.map((visit, idx) => (
               <TableRow
                 key={visit.id ?? `${visit.domain}-${visit.timestamp}`}
-                id={idx === 0 ? listId : undefined}
-                className="bg-muted/20 transition-colors hover:bg-muted/40"
+                className="bg-muted/20 hover:bg-muted/40 transition-colors"
               >
-                <TableCell className="pl-6">
-                  <div className="flex items-start gap-2 pl-7">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          title={t("View details")}
-                          aria-label={`${t("View details")}: ${visit.domain}`}
-                          onClick={() => onViewDetails(visit)}
-                          className="border-l-2 border-muted-foreground/30 pl-2 text-left text-sm text-muted-foreground hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {visit.domain}
-                        </button>
-                        {idx === 0 && (
-                          <Badge className="h-4 border-primary/30 bg-primary/15 px-1.5 py-0 text-[11px] font-medium text-primary hover:bg-primary/15">
-                            {t("Latest")}
-                          </Badge>
-                        )}
-                      </div>
-                      <span className="mt-0.5 block pl-2 text-xs text-muted-foreground md:hidden">
-                        {formatVisitTime(visit.timestamp, language)}
-                      </span>
-                    </div>
+                {/* Domain cell with indent + left border accent */}
+                <TableCell>
+                  <div className="flex items-center gap-2 pl-7">
+                    <button
+                      type="button"
+                      title={t("View details")}
+                      aria-label={`${t("View details")}: ${visit.domain}`}
+                      onClick={() => onViewDetails(visit)}
+                      className="border-l-2 border-muted-foreground/30 pl-2 text-sm text-muted-foreground text-left hover:underline focus-visible:underline focus-visible:outline-none"
+                    >
+                      {visit.domain}
+                    </button>
+                    {idx === 0 && (
+                      <Badge className="text-[10px] px-1.5 py-0 h-4 font-medium bg-primary/15 text-primary border-primary/30 hover:bg-primary/15">
+                        {t("Latest")}
+                      </Badge>
+                    )}
                   </div>
                 </TableCell>
 
-                <TableCell className="hidden whitespace-nowrap md:table-cell">
-                  <span className="text-xs leading-snug text-muted-foreground">
-                    {formatVisitTime(visit.timestamp, language)}
-                  </span>
-                </TableCell>
-
+                {/* Visit time */}
                 <TableCell>
-                  <SafetyBadge score={visit.wss} />
+                  <div className="text-muted-foreground text-xs">
+                    {format(new Date(visit.timestamp), "MMM d, yyyy HH:mm:ss")}
+                  </div>
                 </TableCell>
 
-                <TableCell className="hidden lg:table-cell">
+                {/* Safety Level */}
+                <TableCell>
+                  <Badge
+                    variant="secondary"
+                    className={`px-2 py-0 text-xs ${getSafetyBgColor(visit.safetyLevel)} ${getSafetyTextColor(visit.safetyLevel)}`}
+                  >
+                    {t(visit.safetyLevel)}
+                  </Badge>
+                </TableCell>
+
+                {/* Trackers */}
+                <TableCell>
                   <SectionLink section="trackers" label="Trackers" visit={visit} onViewDetails={onViewDetails}>
-                    <span className="text-sm">{visit.trackers}</span>
+                    <div className="text-sm">{visit.trackers}</div>
                   </SectionLink>
                 </TableCell>
 
-                <TableCell className="hidden xl:table-cell">
+                {/* Cookies */}
+                <TableCell>
                   <SectionLink section="cookies" label="Cookies" visit={visit} onViewDetails={onViewDetails}>
-                    <span className="text-sm">{visit.cookies}</span>
+                    <div className="text-sm">{visit.cookies}</div>
                   </SectionLink>
                 </TableCell>
 
-                <TableCell className="hidden sm:table-cell">
-                  <SectionLink section="inputs" label="Sensitive fields" visit={visit} onViewDetails={onViewDetails}>
-                    <span className="text-sm">{t(visit.inputs)}</span>
+                {/* PII */}
+                <TableCell>
+                  <SectionLink section="inputs" label="PII Risk" visit={visit} onViewDetails={onViewDetails}>
+                    <div className="text-sm">{t(visit.inputs)}</div>
                   </SectionLink>
                 </TableCell>
 
-                <TableCell className="w-[1%] pr-6 text-right">
+                {/* Reputation */}
+                <TableCell>
+                  <SectionLink section="reputation" label="Reputation" visit={visit} onViewDetails={onViewDetails}>
+                    <div className="text-sm">{t(visit.reputation)}</div>
+                  </SectionLink>
+                </TableCell>
+
+                {/* Policy */}
+                <TableCell>
+                  <SectionLink section="policy" label="Policy" visit={visit} onViewDetails={onViewDetails}>
+                    <div className={`font-semibold text-sm ${getGradeTextColor(visit.policy)}`}>{t(visit.policy)}</div>
+                  </SectionLink>
+                </TableCell>
+
+                {/* Headers */}
+                <TableCell>
+                  {visit.headersGrade
+                    ? (
+                      <SectionLink section="headers" label="Headers" visit={visit} onViewDetails={onViewDetails}>
+                        <div className={`font-semibold text-sm ${getGradeTextColor(visit.headersGrade)}`}>{visit.headersGrade}</div>
+                      </SectionLink>
+                    )
+                    : <div className="text-muted-foreground text-xs">—</div>
+                  }
+                </TableCell>
+
+                {/* Fingerprinting */}
+                <TableCell>
+                  {visit.fingerprintingAttempts === undefined || visit.fingerprintingAttempts === null
+                    ? <div className="text-muted-foreground text-xs">—</div>
+                    : visit.fingerprintingAttempts === 0
+                      ? (
+                        <SectionLink section="fingerprinting" label="Fingerprinting" visit={visit} onViewDetails={onViewDetails}>
+                          <div className="text-sm">0</div>
+                        </SectionLink>
+                      )
+                      : (
+                        <SectionLink section="fingerprinting" label="Fingerprinting" visit={visit} onViewDetails={onViewDetails} variant="pill">
+                          <Badge variant="secondary" className="text-xs bg-warning/20 text-warning border-transparent group-hover:bg-warning/30">
+                            {visit.fingerprintingAttempts}
+                          </Badge>
+                        </SectionLink>
+                      )
+                  }
+                </TableCell>
+
+                {/* Actions */}
+                <TableCell>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
                         className="flex size-8 text-muted-foreground data-[state=open]:bg-muted"
                         size="icon"
-                        aria-label={`${t("Open menu")}: ${visit.domain}`}
-                        title={`${t("Open menu")}: ${visit.domain}`}
                       >
-                        <MoreVerticalIcon className="size-4" aria-hidden="true" />
+                        <MoreVerticalIcon className="size-4" />
+                        <span className="sr-only">{t("Open menu")}</span>
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-36">
+                    <DropdownMenuContent align="end" className="w-32">
                       <DropdownMenuItem onClick={() => onViewDetails(visit)}>
                         {t("View details")}
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onExportLog(visit)}>
-                        {t("Export log")}
+                        {t("Export")}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        className="text-destructive-text focus:text-destructive-text"
-                        onClick={() => onDeleteLog({ visit, deleteDomain: false, visitCount: 1 })}
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => onDeleteLog(visit)}
                       >
                         {t("Delete log")}
                       </DropdownMenuItem>
@@ -503,29 +606,32 @@ export function DataTable({
   /** Pre-built domain groups. If omitted, groups are built from `data`. */
   domainGroups?: DomainGroup[]
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const columns = React.useMemo(() => getColumns(t), [t])
 
+  // Build groups if not provided
   const groups = React.useMemo<DomainGroup[]>(() => {
     return domainGroups ?? buildDomainGroups(data)
   }, [domainGroups, data])
 
+  // Filter state, we filter groups by domain name
   const [domainFilter, setDomainFilter] = React.useState("")
   const filteredGroups = React.useMemo(() => {
-    const query = domainFilter.trim().toLowerCase()
-    if (!query) return groups
-    return groups.filter(group => group.domain.toLowerCase().includes(query))
+    if (!domainFilter) return groups
+    const q = domainFilter.toLowerCase()
+    return groups.filter(g => g.domain.toLowerCase().includes(q))
   }, [groups, domainFilter])
 
+  // Pagination (operates on filteredGroups)
   const [pageIndex, setPageIndex] = React.useState(0)
-  const [pageSize, setPageSize] = React.useState(DEFAULT_PAGE_SIZE)
+  const [pageSize, setPageSize] = React.useState(10)
   const pageCount = Math.max(1, Math.ceil(filteredGroups.length / pageSize))
-  const safePage = Math.min(pageIndex, pageCount - 1)
-  const pagedGroups = filteredGroups.slice(safePage * pageSize, (safePage + 1) * pageSize)
+  const pagedGroups = filteredGroups.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize)
 
+  // Accordion expand state
   const [expandedDomains, setExpandedDomains] = React.useState<Set<string>>(new Set())
-  const allExpandable = pagedGroups.filter(group => group.visitCount > 1).map(group => group.domain)
-  const allExpanded = allExpandable.length > 0 && allExpandable.every(domain => expandedDomains.has(domain))
+  const allExpandable = pagedGroups.filter(g => g.visitCount > 1).map(g => g.domain)
+  const allExpanded = allExpandable.length > 0 && allExpandable.every(d => expandedDomains.has(d))
 
   const toggleDomain = (domain: string) => {
     setExpandedDomains(prev => {
@@ -537,28 +643,27 @@ export function DataTable({
   }
 
   const toggleAll = () => {
-    if (allExpanded) setExpandedDomains(new Set())
-    else setExpandedDomains(new Set(allExpandable))
+    if (allExpanded) {
+      setExpandedDomains(new Set())
+    } else {
+      setExpandedDomains(new Set(allExpandable))
+    }
   }
 
   const [exportDataOpen, setExportDataOpen] = React.useState(false)
-  const [pendingDelete, setPendingDelete] = React.useState<{
-    visit: SiteVisit
-    deleteDomain: boolean
-    visitCount: number
-  } | null>(null)
   const { openSiteDetails } = useSiteDetails()
   const [searchParams, setSearchParams] = useSearchParams()
 
   React.useEffect(() => {
     const domainToView = searchParams.get('viewSite')
+    // Optional deep-link target, e.g. `section=inputs` from a PII notification
     const sectionToView = searchParams.get('section') ?? undefined
     if (!domainToView) return
 
     // Prefer the journal row, then fall back to the site cache (detector logs
-    // are capped, so a notification for an older site would otherwise do
-    // nothing). A domain with neither still does nothing: an empty panel would
-    // read as "this site is clean".
+    // are capped at ~200 visits, so a notification for an older site would
+    // otherwise silently do nothing). A domain with neither still does nothing,
+    // as before: an empty panel would read as "this site is clean".
     const visit = data.find(v => v.domain === domainToView)
     if (visit) {
       openSiteDetails(domainToView, { visit, highlightSection: sectionToView })
@@ -572,8 +677,8 @@ export function DataTable({
     setSearchParams(searchParams, { replace: true })
   }, [searchParams, data, siteCache, openSiteDetails, setSearchParams])
 
+  // Reset to first page when filter or page size changes
   React.useEffect(() => { setPageIndex(0) }, [domainFilter, pageSize])
-  React.useEffect(() => { setPageIndex(index => Math.min(index, pageCount - 1)) }, [pageCount])
 
   const handleViewDetails = (visit: SiteVisit, section?: string) => {
     openSiteDetails(visit.domain, { visit, highlightSection: section })
@@ -592,20 +697,13 @@ export function DataTable({
     }
   }
 
-  const handleDeleteLog = async (target: { visit: SiteVisit; deleteDomain: boolean }) => {
+  const handleDeleteLog = async (visit: SiteVisit) => {
     try {
       const key = await storage.getVaultKey()
-      const { visit, deleteDomain } = target
-      if (deleteDomain) {
-        await storage.removeDetectorLogs((log: any) => log.domain === visit.domain, key)
-        toast.add({ type: "success", title: t("Logs deleted successfully") })
-        return
-      }
       const timeWindow = Math.floor(visit.timestamp / 5000) * 5000
       await storage.removeDetectorLogs((log: any) => {
-        if (log.domain !== visit.domain) return false
         const logTimeWindow = Math.floor(log.timestamp / 5000) * 5000
-        return logTimeWindow === timeWindow || Math.abs(log.timestamp - visit.timestamp) <= 2500
+        return log.domain === visit.domain && logTimeWindow === timeWindow
       }, key)
       toast.add({ type: "success", title: t("Log deleted successfully") })
     } catch (e) {
@@ -614,186 +712,150 @@ export function DataTable({
     }
   }
 
-  const query = domainFilter.trim()
-
   return (
     <ErrorBoundary fallback={
-      <div className="flex h-64 w-full items-center justify-center gap-2 rounded-lg border text-muted-foreground">
-        <AlertCircle className="h-6 w-6" aria-hidden="true" />
+      <div className="flex w-full h-64 border rounded-md items-center justify-center text-muted-foreground gap-2">
+        <AlertCircle className="h-6 w-6" />
         <p>{t("Failed to load activity logs table")}</p>
       </div>
     }>
-      <Card role="region" aria-label={t("Recent site activity")}>
-        <CardHeader>
-          <CardTitle>{t("Recent site activity")}</CardTitle>
-          <CardDescription>
-            {t("Sites from your activity log, grouped by domain and visit. Open a site for details.")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="flex flex-col gap-2 border-t px-6 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-[240px]">
-              <SearchIcon
-                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                placeholder={t("Search domain...")}
-                aria-label={t("Search domains")}
-                value={domainFilter}
-                onChange={(e) => setDomainFilter(e.target.value)}
-                className="h-8 pl-8 pr-8 text-sm"
-              />
-              {domainFilter && (
-                <button
-                  type="button"
-                  onClick={() => setDomainFilter("")}
-                  aria-label={t("Clear search field")}
-                  title={t("Clear search field")}
-                  className="absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <XIcon className="size-3.5" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {allExpandable.length > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={toggleAll}
-                  aria-label={allExpanded ? t("Collapse All") : t("Expand All")}
-                  title={allExpanded ? t("Collapse All") : t("Expand All")}
-                  className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground"
-                >
-                  {allExpanded
-                    ? <><ChevronsDownUpIcon className="size-3.5" aria-hidden="true" /><span>{t("Collapse All")}</span></>
-                    : <><ChevronsUpDownIcon className="size-3.5" aria-hidden="true" /><span>{t("Expand All")}</span></>
-                  }
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setExportDataOpen(true)}
-                aria-label={t("Export Data")}
-                title={t("Export Data")}
-                className="h-8 gap-1.5 px-2.5 text-xs"
-              >
-                <DownloadIcon className="size-3.5" aria-hidden="true" />
-                <span>{t("Export Data")}</span>
-              </Button>
-              <ExportDataDialog open={exportDataOpen} onOpenChange={setExportDataOpen} />
-            </div>
-          </div>
-
-          {filteredGroups.length === 0 ? (
-            <div className="border-t">
-              <EmptyState
-                icon={query ? SearchIcon : Activity}
-                title={query ? t("No matching sites") : t("No activity yet")}
-                description={query
-                  ? t("Try another search term or clear the search.")
-                  : t("Sites you visit and their safety checks will appear here.")}
-                action={query
-                  ? (
-                    <Button variant="outline" size="sm" onClick={() => setDomainFilter("")}>
-                      {t("Clear search")}
-                    </Button>
-                  )
-                  : undefined}
-              />
-            </div>
-          ) : (
-            <>
-              <div className="border-t">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      {columns.map((col) => {
-                        const id = (col as any).accessorKey ?? (col as any).id
-                        const header = typeof col.header === "string" ? col.header : String(id)
-                        const headClass =
-                          id === "actions" ? "w-[1%] whitespace-nowrap pr-6 text-right"
-                            : `whitespace-nowrap ${id === "domain" ? "pl-6"
-                              : id === "timestamp" ? "hidden md:table-cell"
-                                : id === "trackers" ? "hidden lg:table-cell"
-                                  : id === "cookies" ? "hidden xl:table-cell"
-                                    : id === "inputs" ? "hidden sm:table-cell"
-                                      : ""}`
-                        return (
-                          <TableHead key={String(id)} className={headClass}>
-                            {id === "actions" ? <span className="sr-only">{header}</span> : header}
-                          </TableHead>
-                        )
-                      })}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <GroupedTableBody
-                      groups={pagedGroups}
-                      columns={columns}
-                      expandedDomains={expandedDomains}
-                      onToggle={toggleDomain}
-                      onViewDetails={handleViewDetails}
-                      onExportLog={handleExportSingleLog}
-                      onDeleteLog={setPendingDelete}
-                      t={t}
-                      language={i18n.language}
-                    />
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div className="border-t px-6 py-3">
-                <TablePagination
-                  page={safePage}
-                  pageSize={pageSize}
-                  total={filteredGroups.length}
-                  onPageChange={setPageIndex}
-                  onPageSizeChange={(size) => { setPageSize(size); setPageIndex(0) }}
-                  itemLabel="sites"
-                />
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <AlertDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => { if (!open) setPendingDelete(null) }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {pendingDelete?.deleteDomain
-                ? t("Delete all {{count}} logs for {{domain}}?", {
-                    count: pendingDelete.visitCount,
-                    domain: pendingDelete.visit.domain,
-                  })
-                : t("Delete this log?")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDelete?.deleteDomain
-                ? t("This removes every visit recorded for this domain from this device. It cannot be undone.")
-                : t("This removes the visit from this device. It cannot be undone.")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const target = pendingDelete
-                setPendingDelete(null)
-                if (target) void handleDeleteLog(target)
-              }}
+    <div className="flex w-full flex-col gap-4">
+      {/* ── Toolbar ──────────────────────────────────────────────────────── */}
+      <div className="flex items-center justify-between">
+        <div className="flex flex-1 items-center space-x-2">
+          <Input
+            placeholder={t("Search domain...")}
+            value={domainFilter}
+            onChange={(e) => setDomainFilter(e.target.value)}
+            className="h-8 w-[150px] lg:w-[250px]"
+          />
+          {/* Expand / Collapse All, only shown when there are multi-visit groups */}
+          {allExpandable.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleAll}
+              className="h-8 gap-1.5 text-xs text-muted-foreground"
             >
-              {pendingDelete?.deleteDomain ? t("Delete all logs") : t("Delete log")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+              {allExpanded
+                ? <><ChevronsDownUpIcon className="size-3.5" /><span className="hidden sm:inline">{t("Collapse All")}</span></>
+                : <><ChevronsUpDownIcon className="size-3.5" /><span className="hidden sm:inline">{t("Expand All")}</span></>
+              }
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center space-x-2">
+          <Button variant="outline" size="sm" onClick={() => setExportDataOpen(true)}>
+            <DownloadIcon />
+            <span className="hidden lg:inline">{t("Export")}</span>
+          </Button>
+          {/* ── Export (shared dialog: full backup, optional encryption) ── */}
+          <ExportDataDialog open={exportDataOpen} onOpenChange={setExportDataOpen} />
+        </div>
+      </div>
+
+      {/* ── Table ────────────────────────────────────────────────────────── */}
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {columns.map((col) => {
+                const id = (col as any).accessorKey ?? (col as any).id
+                const header = typeof col.header === "string" ? col.header : id
+                return (
+                  <TableHead key={id}>
+                    {header}
+                  </TableHead>
+                )
+              })}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <GroupedTableBody
+              groups={pagedGroups}
+              columns={columns}
+              expandedDomains={expandedDomains}
+              onToggle={toggleDomain}
+              onViewDetails={handleViewDetails}
+              onExportLog={handleExportSingleLog}
+              onDeleteLog={handleDeleteLog}
+              t={t}
+            />
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* ── Pagination ───────────────────────────────────────────────────── */}
+      <div className="flex items-center justify-between">
+        <div className="hidden flex-1 text-sm text-muted-foreground lg:flex">
+          {t("Showing {{length}} of {{total}} sites", {
+            length: pagedGroups.length,
+            total: filteredGroups.length,
+          })}
+        </div>
+        <div className="flex w-full items-center gap-8 lg:w-fit">
+          <div className="hidden items-center gap-2 lg:flex">
+            <Label htmlFor="rows-per-page" className="text-sm font-medium">
+              {t("Rows per page")}
+            </Label>
+            <Select
+              value={`${pageSize}`}
+              onValueChange={(value) => setPageSize(Number(value))}
+            >
+              <SelectTrigger className="w-20 h-8" id="rows-per-page">
+                <SelectValue placeholder={pageSize} />
+              </SelectTrigger>
+              <SelectContent side="top">
+                {[10, 20, 30, 40, 50].map((ps) => (
+                  <SelectItem key={ps} value={`${ps}`}>{ps}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex w-fit items-center justify-center text-sm font-medium">
+            {t("Page {{index}} of {{count}}", { index: pageIndex + 1, count: pageCount })}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="hidden h-8 w-8 p-0 lg:flex"
+              onClick={() => setPageIndex(0)}
+              disabled={pageIndex === 0}
+            >
+              <span className="sr-only">{t("Go to first page")}</span>
+              <ChevronsLeftIcon className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              className="h-8 w-8 p-0"
+              onClick={() => setPageIndex(i => Math.max(0, i - 1))}
+              disabled={pageIndex === 0}
+            >
+              <span className="sr-only">{t("Go to previous page")}</span>
+              <ChevronLeftIcon className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              className="h-8 w-8 p-0"
+              onClick={() => setPageIndex(i => Math.min(pageCount - 1, i + 1))}
+              disabled={pageIndex >= pageCount - 1}
+            >
+              <span className="sr-only">{t("Go to next page")}</span>
+              <ChevronRightIcon className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              className="hidden h-8 w-8 p-0 lg:flex"
+              onClick={() => setPageIndex(pageCount - 1)}
+              disabled={pageIndex >= pageCount - 1}
+            >
+              <span className="sr-only">{t("Go to last page")}</span>
+              <ChevronsRightIcon className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
     </ErrorBoundary>
   )
 }

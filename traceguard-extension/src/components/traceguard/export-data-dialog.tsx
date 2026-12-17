@@ -142,12 +142,12 @@ export function ExportDataDialog({
                     </div>
 
                     {!encrypt && (
-                        <p className="break-words rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive-text">
+                        <p className="break-words rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
                             {t("Without encryption, this file contains your browsing analysis in plaintext. Anyone who opens it can read it.")}
                         </p>
                     )}
 
-                    {error && <p className="break-words text-sm text-destructive-text">{error}</p>}
+                    {error && <p className="break-words text-sm text-destructive">{error}</p>}
                 </div>
 
                 <DialogFooter>

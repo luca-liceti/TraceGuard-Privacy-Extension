@@ -42,18 +42,6 @@ interface SiteDetailsContextValue {
 
 const SiteDetailsContext = React.createContext<SiteDetailsContextValue | null>(null)
 
-/** Turn a cache timestamp, which may be a number or an ISO string, into epoch ms. */
-function toTimestamp(value: number | string | undefined | null): number | null {
-    if (typeof value === "number") {
-        return Number.isFinite(value) && value > 0 ? value : null
-    }
-    if (typeof value === "string") {
-        const parsed = Date.parse(value)
-        return Number.isFinite(parsed) ? parsed : null
-    }
-    return null
-}
-
 export function SiteDetailsProvider({ children }: { children: React.ReactNode }) {
     const { siteCache } = useSiteCache()
     const [target, setTarget] = React.useState<{ domain: string } & SiteDetailsOptions | null>(null)
@@ -74,18 +62,13 @@ export function SiteDetailsProvider({ children }: { children: React.ReactNode })
     const cached: SiteRiskData | undefined = target ? siteCache[target.domain] : undefined
     const visit = target?.visit ?? null
 
-    // The journal row is a snapshot from when the table loaded. Prefer the live
-    // cache score so a deep-linked sheet updates when the canonical score
-    // changes, and always matches the popup and the side panel. Fall back to the
-    // row for sites the cache no longer holds.
-    const cachedWss = typeof cached?.wss === "number" ? cached.wss : null
-    const visitWss = typeof visit?.wss === "number" ? visit.wss : null
-    const wss = cachedWss ?? visitWss
-    const safetyLevel = cached && cachedWss !== null
-        ? getSafetyLevel(cachedWss)
-        : visit?.safetyLevel ?? (wss !== null ? getSafetyLevel(wss) : null)
-    const timestamp = toTimestamp(cached?.lastAnalyzed)
-        ?? toTimestamp(visit?.timestamp)
+    // Prefer the exact journal row when the caller opened one; otherwise derive
+    // the score and level from the cached analysis so a bare domain still opens
+    // a populated panel.
+    const timestamp = visit?.timestamp
+        ?? (cached && typeof cached.lastAnalyzed === "number" ? cached.lastAnalyzed : 0)
+    const wss = visit?.wss ?? cached?.wss ?? 0
+    const safetyLevel = visit?.safetyLevel ?? getSafetyLevel(cached?.wss ?? 0)
 
     return (
         <SiteDetailsContext.Provider value={value}>

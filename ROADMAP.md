@@ -1,14 +1,8 @@
 # TraceGuard Roadmap
 
-**Updated:** December 14, 2026
+**Updated:** November 17, 2026
 **Branch:** `dev`, the integration branch. Releases are cut from `main` by tagging, so `dev` runs
 ahead of `main` between releases.
-
-**Release cadence:** one patch release per month when a fix exists, and the automated
-data-refresh workflows run every week. No release is cut for an empty changelog.
-
-**Admission rule:** new roadmap work needs a named behaviour, a gate, and a kill criterion before it
-is added. Work that cannot name all three is not a roadmap item.
 
 This file says what is being built next, in what order, and what would make us stop. It is not the
 description of the system: that is [ARCHITECTURE.md](ARCHITECTURE.md), and the reasoning
@@ -31,30 +25,83 @@ ledger.
 
 # Prerequisites before any on-device AI
 
-**Freeze:** no new detector, page, language, or model until v2.0.0 is tagged. Fixes and the weekly
-data refresh are allowed.
+Both A3 and B1 stay blocked until the items below are done. They are shared plumbing and shared
+disclosure rather than feature work, and none of them assumes a model is present.
 
-Both tracks use the user's own Ollama server. No model is bundled or downloaded by the extension.
+- **Two providers, selected for Chromium-wide coverage.** Record
+  [0016](adr/0016-bundled-summarization-model.md) originally included Chrome's built-in Gemini Nano.
+  The user has clarified that a Chrome-only provider is out of scope: the feature is meant to work
+  across Chromium browsers. This is a requested experiment despite the earlier product-gate result.
+  The provider plan is now:
+  - **The bundled model, for summaries only.** `Qwen/Qwen3.5-0.8B`, Apache 2.0, runs with WebLLM
+    over WebGPU in an offscreen document as `Qwen3.5-0.8B-q4f16_1-MLC`: about 437 MB to download and
+    about 1.6 GB of GPU memory at run time. WebGPU exists in Chromium browsers from about version
+    113. Gemma 3 and 3n are ruled out by their terms of use, and Gemma 4 by its 3.4 GB q4f16
+    footprint; Gemma 4 is Apache 2.0, so the objection to it is size, not license. That license
+    objection covers Gemma 3 and 3n only, and only the bundled model: the policy report runs on a
+    model the user installs, which they may choose from any permissively licensed family. The
+    policy report never uses this model.
+  - **The user's own model over localhost.** Ollama is the first implementation checkpoint because
+    the user already has it. It is optional and sends only the summary facts listed in the privacy
+    policy. The same local model is the only provider for the policy report.
+  - **Recommended local models, in two groups.** Every tag below has a verified size, and each
+    memory figure already includes the 16,384-token context a policy report needs, plus about 1 GB
+    for the browser and OS. The choice is by memory, not by brand: the bundled-slot objection to
+    Gemma does not apply to a model the user installs.
+    - **Underpowered laptops: `qwen3.5:0.8b`, 1.3 GB.** Summaries only, exactly the sidebar and
+      Overview behavior that already works. It cannot hold a 30,000-character policy and copy a
+      verbatim quote, so the policy-report setting should stay off on these machines instead of
+      failing on every attempt.
+    - **Capable machines, Apple Silicon or a discrete GPU: three models, each doing all three
+      jobs.** The rungs change quality and memory together, so a user picks the highest one their
+      machine can hold.
+      - **Functional: `qwen3.5:9b`, 6.6 GB, about 10 GB of memory.** The floor for a working
+        policy report, and the same family and request shape already verified end to end here.
+      - **Better: `gemma4:12b`, 8.0 GB, about 12 GB of memory.** Apache 2.0 with a 256K context
+        and more headroom for a long policy. Ollama publishes no 12B benchmark, only 26B and 31B,
+        so this rung rests on the family and the context window, not a measured score.
+      - **Outstanding: `gemma4:26b`, 18.7 GB, about 24 GB of memory.** A mixture of experts with
+        4B active parameters, so it reads a full policy at closer to 4B speed. `qwen3.5:27b`,
+        17.5 GB, is the dense alternative where speed matters less.
+    - **Unified memory.** A Mac uses total memory in place of VRAM, minus what the OS and browser
+      hold, about 4 to 6 GB on a 16 GB machine.
 
-- **One provider: local Ollama at `http://localhost:11434`.** It is optional and off by default.
-  The policy report runs only on a policy-capable model the user installs. The extension sends only
-  the facts listed in `PRIVACY.md`, never page text outside an enabled policy report.
-- **No bundled WebGPU model.** Record [0019](adr/0019-no-bundled-model.md) supersedes
-  [0016](adr/0016-bundled-summarization-model.md). The proposed 437 MB `Qwen3.5-0.8B` download was
-  never built, a 0.8B model is weaker than the Ollama model that already works, and the download
-  would add a large artifact and a second runtime for no measured gain.
-- **No Chrome-only built-in provider.** Chrome's model is not a Chromium-wide feature, so it cannot
-  meet the cross-Chromium requirement.
-- **Manifest and CSP.** The manifest allows HTTPS for policy pages and HTTP only for
-  `localhost:11434`. No `wasm-unsafe-eval` or model-weight host is needed.
-- **Server-side setup belongs to the user.** Ollama must allow the installed extension origin in
-  `OLLAMA_ORIGINS`.
-- **Disclosure moves with the provider.** `PRIVACY.md` and
-  `traceguard-extension/PRIVACY_AND_PERMISSIONS.md` describe the Ollama request and its data.
-- **Classification.** Summaries and the policy report are Context. They restate facts or estimate a
-  policy; they do not change a score. A future score-affecting rating must pass Gate B first.
-- **Query box is cut.** The two user questions are answered by filters over `visitCount` and
-  `crossSiteExposure`, so no model-backed query box is planned.
+    `qwen3.5:0.8b` stays the summary-only default for low-end devices, which is why the policy
+    report screen names the larger model instead of changing that default. Policy reports request a
+    16,384-token context because 30,000 characters is roughly 8,000 tokens.
+  - **No Chrome-only built-in provider.** It would make this feature behave differently by browser,
+    which conflicts with the user's cross-Chromium requirement.
+- **Why there is no browser built-in provider.** Chrome's model is not a Chromium-wide feature: it
+  is a separate Google component and depends on Google-internal services. This project deliberately
+  does not target that Chrome-only path; summaries use a user-provided local model as the first
+  checkpoint and a bundled WebGPU model as the cross-Chromium provider.
+- **The governing record is [0016](adr/0016-bundled-summarization-model.md), amended by the user's
+  cross-Chromium requirement.** It supersedes [0015](adr/0015-ai-ships-no-model.md), which supersedes
+  [0008](adr/0008-gemini-nano-query-box-only.md). The bundled provider is the planned cross-browser
+  default; local Ollama is an opt-in provider tested first by user request. Chrome's built-in model
+  is out of scope.
+- **Manifest and CSP.** The manifest already grants broad website host access for site analysis,
+  which also permits the user's localhost Ollama endpoint without a new permission prompt.
+  `content_security_policy.extension_pages` in `manifest.json` must allow `http://localhost:11434`.
+  The bundled model also needs `wasm-unsafe-eval` in `script-src` for WebLLM and its pinned weight
+  host in `connect-src` for the first download.
+- **Server-side setup belongs to the user.** Ollama must allow the installed browser extension's
+  origin in `OLLAMA_ORIGINS`. Chromium local-network restrictions still need a real test against
+  the exact extension origin in each target browser.
+- **Disclosure moves with each provider.** Update `PRIVACY.md` and
+  `traceguard-extension/PRIVACY_AND_PERMISSIONS.md` for each provider. The store questionnaire is
+  ignored by Git in this checkout, so its tracked counterpart must be added to the repository if it
+  is to be maintained. The Ollama summary provider sends only the facts listed in `PRIVACY.md`. The
+  bundled provider adds a first-use weight download from the pinned WebLLM artifact host; its WASM
+  runtime and remote weight data must be disclosed.
+- **Classify each output against the behaviour rules.** Both summaries are Context: they restate
+  true facts and make no claim on behaviour. The browsing brief must not become a Persuasion without
+  naming the behaviour it exists to change. If a generated policy rating feeds the score, record
+  [0006](adr/0006-asymmetric-policy-ratings.md) binds it: it may lower a score or stay neutral, and
+  it may never raise one or mark a site safe for the PII gate.
+- **Gate B calibration is still unanswered.** The user has explicitly requested feature 3 despite
+  the earlier evidence gate. Build the calibration harness and run it on known ToS;DR grades before
+  any generated rating can affect scores; no policy rating ships before that test passes.
 
 ---
 
@@ -165,8 +212,6 @@ decidable:
    cleanup alarm).
 3. **Criterion 1 is re-measured** from a fresh export at the next release, with the same command, and
    the result written here. If a month of real use names nothing new, the kill criterion stands.
-   **Pending user data as of December 14, 2026.** The re-measure needs a fresh export from the
-   user's browser; no number is recorded here until that export exists.
 
 The return-visit requirement is dropped rather than instrumented. It measured the user's curiosity,
 and counting a dashboard being opened is a metric with no action behind it.
@@ -206,13 +251,18 @@ so it needs to be visible, listable, and one-click reversible. The shipped contr
 in one line on the page rather than leaving it implicit, and it deletes nothing: an allowed site
 stays on the list of holders.
 
-### Gate A2 to A3: the query box, cut
+### Gate A2 to A3: the query box
 
-**Closed October 14, 2026. The query box is cut.** The two recurring questions are "how can I
-improve my browsing?" and "am I too dependent on certain websites?". Both are answerable from the
-deterministic record: visit concentration from `visitCount` in `siteCache`, and who holds what from
-`crossSiteExposure`. A model-backed query box would add a runtime and a failure mode without
-answering a question the arithmetic cannot. No query box is planned.
+Proceed only if the user hits a question the fixed lists **cannot** answer, and hits it repeatedly,
+roughly weekly. "Which sites have my card?" when no card filter exists is a real gap. "A summary
+card would look nice" is not. This gate opens the query box and nothing else.
+
+**Status, October 14, 2026: the recurring questions are real, but they do not need a model.** The
+two the user reports are "how can I improve my browsing?" and "am I too dependent on certain
+websites?". Both are answerable from the deterministic record that already exists: visit
+concentration from `visitCount` in `siteCache`, and who holds what from `crossSiteExposure`. A
+question the arithmetic can answer does not clear a gate that exists to justify a model, so the gap
+is in the ledger and not in the AI. Build the arithmetic first and re-ask afterwards.
 
 ### Gate A2 to summarization
 
@@ -226,23 +276,29 @@ weekly. Two conditions, both met:
   [0001](adr/0001-local-first.md)), so this comes from the user, exactly as it does for the query
   gate. "It would look nice" is not evidence.
 
-**Status: closed by explicit user request.** The original evidence gate failed, then the user asked
-to build summaries anyway on October 14, 2026. Keep them opt-in, fact-checked, and independent of
-scoring. This is a deliberate experiment, not a claim that the old evidence changed.
+**Status, October 14, 2026: the original evidence gate failed, then the user explicitly asked to
+build summaries anyway.** This is a deliberate user-requested experiment, not a claim that the old
+evidence changed. Keep it opt-in, fact-checked, and independent of scoring. The user asked to test
+providers one at a time and confirm each before the next provider starts.
 
-## A3. Optional local AI, Ollama only
+## A3. Optional local AI
 
-Off by default, never a dependency of the core. The only provider is the user's Ollama server; no
-model is bundled. Policy ratings remain blocked from changing a score until Gate B calibration
-passes.
+Off by default, never a dependency of the core. The user explicitly requested the summary and policy
+calibration experiments on October 14, 2026. Summaries target Chromium browsers: the bundled model
+is the cross-browser provider, and Ollama is the first provider checkpoint. Do not add Chrome's
+built-in model. The user will confirm each summary provider before the next one is built. Policy
+ratings remain blocked from shipping until the calibration against known ToS;DR grades passes.
 
-- **Context summarization. Shipped.** One setting uses the local Ollama model to summarize the
-  current site's analysis in the popup and side panel, and writes a short brief of the browsing
-  record into Overview. It reads a bounded list of deterministic facts; no page text is scraped.
-  Classification is Context. Unsupported numbers, domains, or names discard the whole output. The
-  prompt asks for under 45 words, and a summary over 60 words is rejected and retried once.
+- **Query box.** Sits on Overview beside the score ring and the activity chart. Note that grid is
+  currently two columns, so this needs a third column or its own row. The model routes the question
+  to the deterministic data and the answer comes from storage, so it cannot invent facts.
+- **Context summarization.** One setting, using the bundled WebGPU model for cross-Chromium coverage
+  and the user's local Ollama model as an opt-in alternative. It summarizes the current site's
+  analysis in the popup and side panel, and writes a short brief of the user's browsing record into
+  Overview. Both read a bounded list of deterministic facts; no page text is scraped. Classification
+  is Context: it restates facts and makes no claim on behaviour. Unsupported numbers, domains, or
+  names cause the whole output to be discarded.
 - **Policy report** is Track B, not here.
-- **Query box is cut.** See the closed gate above.
 
 ---
 
@@ -288,9 +344,7 @@ Nothing here starts until all three are answered from real data.
    ToS;DR grades and measure agreement. If it disagrees with human raters where the truth is known,
    it must not ship, whatever Track A does.
 
-**Status: items 1 and 2 are answered from a real export; item 3 is not. Gate B is closed for the
-shipped provisional report because that report never changes a score or the PII gate. A future
-score-affecting rating still needs item 3 before it ships.**
+**Status, October 14, 2026: items 1 and 2 are answered from a real export; item 3 is not.**
 
 - **Coverage.** 52 sites and 372 visits. 61.5 percent of sites and 69.1 percent of visits carry a
   real grade. 13.5 percent of sites (3.2 percent of visits) are catalogued without a grade, and 25
@@ -317,9 +371,9 @@ when the feature is enabled. The scrape happens in the content script while the 
 page, so the page never talks to the local server. The inference call itself is made from an
 extension context (the service worker, or a dedicated offscreen document), which does need the
 optional host permission and the matching `connect-src` entry named in the prerequisites. Only the
-policy text is sent, never the footprint ledger or logs. Provider rules are in record
-[0019](adr/0019-no-bundled-model.md): the user's local model only, never a bundled model. The
-provisional report does not change a score and does not clear Gate B for a score-affecting rating.
+policy text is sent, never the footprint ledger or logs. Providers are set by record
+[0016](adr/0016-bundled-summarization-model.md): the user's local model only, never the bundled
+summary model, and it stays blocked on Gate B.
 
 - Cache by a **normalised content hash** (strip dates, whitespace, navigation), not by domain, so
   one analysis covers every site sharing a policy. Re-analyse on change using a similarity
@@ -331,9 +385,9 @@ provisional report does not change a score and does not clear Gate B for a score
 - **Asymmetric by design:** may lower a score or stay neutral, never raise one, and never mark a
   site safe for the PII gate.
 
-**Estimate:** B1 several weeks, between chunking long policies, hash and diff logic, output
-validation, and two failure modes per provider. The shipped report already covers the local only
-path; a score-affecting release still needs Gate B calibration.
+**Estimate:** A3 two to three weeks, most of it the bundled runtime, the download flow and the
+offscreen document. B1 several weeks, between chunking long policies, hash and diff logic, output
+validation, and two failure modes per provider.
 
 ---
 
@@ -347,11 +401,10 @@ path; a score-affecting release still needs Gate B calibration.
   reward: record [0013](adr/0013-no-forget-action.md) rules out deleting records, and rewarding visit
   outcomes is farmable, which record [0010](adr/0010-behaviour-change-as-the-goal.md) already says.
   The behaviour lever is the PII gate, in A2.
-- **Promote `/exposure` to the landing page.** Cut on December 14, 2026. The page is reachable from
-  the sidebar and the weekly digest; moving it would bury the current-site score with no measured
-  gain.
-- **Sharing analyses.** Cut on December 14, 2026. Export already lets a user share a file manually.
-  There is no contribution flow and none is planned.
+- **Promote `/exposure` to the landing page**, once it has proven useful, with the current-site
+  summary on top.
+- **Sharing analyses**, if ever wanted: contribute to ToS;DR through its reviewed process, or export
+  a file the user shares manually. Not P2P.
 
 ---
 

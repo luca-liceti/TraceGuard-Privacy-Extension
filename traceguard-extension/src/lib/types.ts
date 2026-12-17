@@ -244,7 +244,7 @@ export interface SiteRiskData {
 // 'permissions' is retained for backward compatibility: pre-fix builds wrote
 // UPS bookkeeping entries under that label, and stored logs may still contain
 // them (the UI filters them out). New code never writes it.
-export type DetectorType = 'reputation' | 'tracking' | 'cookies' | 'inputs' | 'policy' | 'fingerprinting' | 'permissions';
+export type DetectorType = 'reputation' | 'tracking' | 'cookies' | 'inputs' | 'policy' | 'permissions';
 
 /**
  * A single log entry from a detector.
@@ -274,8 +274,7 @@ export interface UserSettings {
     notifications: boolean;              // Should we show alerts?
     theme: 'light' | 'dark' | 'system';  // Color theme preference
     whitelist: string[];                 // Domains the user trusts (always safe)
-    blacklist: string[];                 // Sites the user marked as high risk
-    reviewedDomains?: string[];          // Footprint domains dismissed from Needs review
+    blacklist: string[];                 // Domains the user blocked (always danger)
     notificationLevel?: 'silent' | 'balanced' | 'aggressive';  // How often to alert
     wssThreshold?: number;               // Safety threshold for warnings
     logRetentionDays?: number;           // How long to keep logs
@@ -347,8 +346,6 @@ export interface AppState {
     trackersDetected: number;    // Total trackers found across all sites
     piiEventsCount: number;      // How many times you've entered personal info
     currentSite?: SiteRiskData;  // The site you're currently on (if analyzed)
-    /** Scheme of the active page when TraceGuard cannot read it, e.g. "file". */
-    restrictedPage?: string;
 }
 
 // =============================================================================
@@ -440,8 +437,6 @@ export interface DomainGroup {
         timestamp: number;
         wss: number;
         safetyLevel: string;
-        /** The WSS of the worst visit, so the badge tooltip matches its band. */
-        safetyWss?: number;
         trackers: number;
         cookies: number;
         inputs: string;

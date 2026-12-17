@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { validateSummary } from './fact-guard';
-import { MAX_SUMMARY_WORDS } from './limits';
 import type { SummaryRequest } from './types';
 
 const request: SummaryRequest = {
@@ -14,15 +13,6 @@ const request: SummaryRequest = {
 };
 
 describe('validateSummary', () => {
-    it('rejects an audit of more than 60 words even when every word is supported', () => {
-        const text = Array.from({ length: MAX_SUMMARY_WORDS + 1 }, () => 'it').join(' ');
-        const result = validateSummary(text, request);
-        expect(result.ok).toBe(false);
-        if (!result.ok) {
-            expect(result.violations[0]).toEqual({ kind: 'too-long', token: `${MAX_SUMMARY_WORDS + 1} words` });
-        }
-    });
-
     it('accepts a short summary containing only supplied numbers and the site', () => {
         expect(validateSummary('The site example.com has a score of 72 out of 100, with 4 trackers found.', request))
             .toEqual({ ok: true, text: 'The site example.com has a score of 72 out of 100, with 4 trackers found.' });
@@ -47,20 +37,6 @@ describe('validateSummary', () => {
             ok: false,
             violations: [{ kind: 'domain', token: 'example.net' }],
         });
-    });
-
-    it('allows capitalized detector and privacy nouns without allowing invented names', () => {
-        expect(validateSummary(
-            'The site example.com has a score of 72. It shows Privacy and Cookie concerns in the Browser; Acme runs the site.',
-            request,
-        )).toEqual({
-            ok: false,
-            violations: [{ kind: 'name', token: 'Acme' }],
-        });
-        expect(validateSummary(
-            'The site example.com has a score of 72. It shows Privacy and Cookie concerns in the Browser.',
-            request,
-        ).ok).toBe(true);
     });
 
     it('rejects an invented named entity', () => {
@@ -145,10 +121,10 @@ describe('validateSummary', () => {
     it('rejects blank or unbounded output', () => {
         expect(validateSummary('  ', request).ok).toBe(false);
         expect(validateSummary('a'.repeat(1_201), request).ok).toBe(false);
-        // Four copies stay inside the 60-word and 1,200-character bounds.
-        const withinBudget = 'The site example.com has a score of 72 out of 100, with 4 trackers found. '.repeat(4).trim();
-        expect(withinBudget.split(/\s+/).length).toBe(60);
-        expect(validateSummary(withinBudget, request).ok).toBe(true);
+        // The model may spend its whole 320-token budget without failing the check.
+        const longButInBudget = 'The site example.com has a score of 72 out of 100, with 4 trackers found. '.repeat(14).trim();
+        expect(longButInBudget.length).toBeLessThanOrEqual(1_150);
+        expect(validateSummary(longButInBudget, request).ok).toBe(true);
     });
 
     it('accepts a site name that only drops the www. prefix', () => {

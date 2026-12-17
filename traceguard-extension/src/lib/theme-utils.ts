@@ -49,10 +49,10 @@ export function getSafetyBgColor(level: string | undefined | null): string {
  */
 export function getRiskLevelBadge(riskLevel: string | undefined | null): { variant: "outline" | "secondary", extra: string } {
     switch (riskLevel?.toLowerCase()) {
-        case "high":   return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive-text" }
-        case "medium": return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning-text" }
-        case "low":    return { variant: "outline", extra: "border-success/40 bg-success/10 text-success-text" }
-        default:       return { variant: "outline", extra: "border-success/40 bg-success/10 text-success-text" }
+        case "high":   return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
+        case "medium": return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning" }
+        case "low":    return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
+        default:       return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
     }
 }
 
@@ -61,9 +61,9 @@ export function getRiskLevelBadge(riskLevel: string | undefined | null): { varia
  */
 export function getIndicatorTextColor(type: 'success' | 'warning' | 'error'): string {
     switch (type) {
-        case 'success': return "text-success-text"
-        case 'warning': return "text-warning-text"
-        case 'error': return "text-destructive-text"
+        case 'success': return "text-success"
+        case 'warning': return "text-warning"
+        case 'error': return "text-destructive"
         default: return "text-muted-foreground"
     }
 }
@@ -75,19 +75,20 @@ export function getCategoryBadge(category: string | undefined | null): { variant
     switch (category?.toLowerCase()) {
         case "marketing":
         case "advertising":
-            return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive-text" }
+            return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
         case "analytics":
-            return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning-text" }
+            return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning" }
         case "social":
-            return { variant: "outline", extra: "border-success/40 bg-success/10 text-success-text" }
+            return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
         case "functional":
         case "necessary":
         case "content":
         case "cdn":
-            return { variant: "outline", extra: "border-success/40 bg-success/10 text-success-text" }
+            return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
         case "fingerprinting":
         case "cryptomining":
-            return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive-text" }
+            // Replacing purple with destructive since it's highly malicious
+            return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
         default:
             return { variant: "secondary", extra: "" }
     }
@@ -98,10 +99,10 @@ export function getCategoryBadge(category: string | undefined | null): { variant
  */
 export function getHeaderRatingBadge(rating: string | undefined | null): { variant: "outline" | "secondary", extra: string } {
     switch (rating?.toLowerCase()) {
-        case "good":    return { variant: "outline", extra: "border-success/40 bg-success/10 text-success-text" }
-        case "fair":    return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning-text" }
-        case "poor":    return { variant: "outline", extra: "border-alert/40 bg-alert/10 text-alert-text" }
-        case "missing": return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive-text" }
+        case "good":    return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
+        case "fair":    return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning" }
+        case "poor":    return { variant: "outline", extra: "border-alert/40 bg-alert/10 text-alert" }
+        case "missing": return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
         default:        return { variant: "secondary", extra: "" }
     }
 }

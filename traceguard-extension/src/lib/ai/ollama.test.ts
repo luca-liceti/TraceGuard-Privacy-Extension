@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildSummaryPrompt, listOllamaModels, listRunningOllamaModels, summarizeWithOllama } from './ollama';
-import { MAX_SUMMARY_WORDS, SUMMARY_WORD_TARGET } from './limits';
+import { listOllamaModels, listRunningOllamaModels, summarizeWithOllama } from './ollama';
 import type { SummaryRequest } from './types';
 
 const request: SummaryRequest = {
@@ -95,26 +94,6 @@ describe('Ollama loaded model discovery', () => {
     });
 });
 
-describe('Ollama summary prompt', () => {
-    it('asks for the headline, the evidence, and one check in three sentences', () => {
-        const prompt = buildSummaryPrompt(request);
-
-        expect(prompt).toContain('exactly three sentences');
-        expect(prompt).toContain('the headline finding');
-        expect(prompt).toContain('the evidence');
-        expect(prompt).toContain('one thing the reader can check');
-        // The ask is stricter than the guard, so a small model has room to
-        // overshoot and still pass the hard word check.
-        expect(prompt).toContain(`under ${SUMMARY_WORD_TARGET} words`);
-        expect(SUMMARY_WORD_TARGET).toBeLessThan(MAX_SUMMARY_WORDS);
-        expect(prompt).not.toContain('four short sentences');
-        expect(prompt).not.toContain('five short sentences');
-        // The generic implication sentence added length without evidence.
-        expect(prompt.toLowerCase()).not.toContain('generic implication');
-        expect(prompt).not.toContain('potential implications');
-    });
-});
-
 describe('Ollama summaries', () => {
     it('sends only supplied deterministic facts and accepts a checked response', async () => {
         const fetchMock = vi.fn().mockResolvedValue(ollamaResponse('The site example.com has a score of 72 out of 100, with 4 trackers found.'));
@@ -169,18 +148,6 @@ describe('Ollama summaries', () => {
         expect(fetchMock).toHaveBeenCalledTimes(2);
         const retryBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
         expect(retryBody.messages.at(-1).content).toContain('valid JSON object');
-    });
-
-    it('discards an audit over 60 words even when the retry is also too long', async () => {
-        const tooLong = Array.from({ length: 61 }, () => 'it').join(' ');
-        const fetchMock = vi.fn()
-            .mockResolvedValueOnce(ollamaResponse(tooLong))
-            .mockResolvedValueOnce(ollamaResponse(tooLong));
-        vi.stubGlobal('fetch', fetchMock);
-
-        await expect(summarizeWithOllama(request, 'qwen3.5:0.8b'))
-            .rejects.toThrow('summary length limit');
-        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('discards the result after a single retry also returns malformed JSON', async () => {
@@ -263,49 +230,7 @@ describe('Ollama summaries', () => {
         });
         const retryBody = JSON.parse(String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body));
         expect(retryBody.messages.at(-1).content).toContain('too long');
-        expect(retryBody.messages.at(-1).content).toContain(`${SUMMARY_WORD_TARGET} words`);
-    });
-
-    it('uses a fresh abort controller for each retry attempt', async () => {
-        const realAbortController = globalThis.AbortController;
-        let created = 0;
-        class CountingAbortController extends realAbortController {
-            constructor() {
-                super();
-                created += 1;
-            }
-        }
-        vi.stubGlobal('AbortController', CountingAbortController);
-        try {
-            const fetchMock = vi.fn()
-                .mockResolvedValueOnce(ollamaResponse('The score is 99.'))
-                .mockResolvedValueOnce(ollamaResponse('The site example.com has a score of 72 out of 100, with 4 trackers found.'));
-            vi.stubGlobal('fetch', fetchMock);
-
-            await expect(summarizeWithOllama(request, 'qwen3.5:0.8b')).resolves.toMatchObject({ model: 'qwen3.5:0.8b' });
-            expect(fetchMock).toHaveBeenCalledTimes(2);
-            // One controller per try: a first timeout must not abort the retry.
-            expect(created).toBe(2);
-            const firstSignal = (fetchMock.mock.calls[0] as [string, RequestInit])[1].signal;
-            const secondSignal = (fetchMock.mock.calls[1] as [string, RequestInit])[1].signal;
-            expect(firstSignal).not.toBe(secondSignal);
-        } finally {
-            vi.stubGlobal('AbortController', realAbortController);
-        }
-    });
-
-    it('allows the worker origin when window is not defined', async () => {
-        vi.stubGlobal('window', undefined);
-        vi.stubGlobal('self', {
-            location: { origin: 'moz-extension://test-id', protocol: 'moz-extension:', hostname: 'test-id' },
-        });
-        const fetchMock = vi.fn().mockResolvedValue(ollamaResponse('The site example.com has a score of 72 out of 100, with 4 trackers found.'));
-        vi.stubGlobal('fetch', fetchMock);
-
-        await expect(summarizeWithOllama(request, 'qwen3.5:0.8b')).resolves.toMatchObject({
-            model: 'qwen3.5:0.8b',
-        });
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(retryBody.messages.at(-1).content).toContain('1000 characters');
     });
 
 });

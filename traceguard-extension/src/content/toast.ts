@@ -13,8 +13,6 @@
  * =============================================================================
  */
 
-import { createProtectedHost, openPopover } from './protected-host';
-
 export type ToastVariant = 'info' | 'warning' | 'error';
 
 export interface ToastData {
@@ -73,17 +71,13 @@ function accentFor(variant: ToastVariant | undefined, p: { accent: string; fg: s
     }
 }
 
-function buildToast(data: ToastData, theme: ThemeName): { host: HTMLElement; destroy: () => void } {
+function buildToast(data: ToastData, theme: ThemeName): HTMLElement {
     const p = PALETTES[theme];
     const accent = accentFor(data.variant, p);
 
-    // Same guard as the card: protected styles, re-attach on a move, and a
-    // closed shadow so the page cannot restyle or fake the contents. The toast
-    // is not a decision, so a deleted host needs no fail-safe answer.
-    const { host, shadow, destroy } = createProtectedHost({
-        id: HOST_ID,
-        pointerEvents: 'none',
-    });
+    const host = document.createElement('div');
+    host.id = HOST_ID;
+    const shadow = host.attachShadow({ mode: 'closed' });
 
     const style = document.createElement('style');
     style.textContent = `
@@ -93,7 +87,7 @@ function buildToast(data: ToastData, theme: ThemeName): { host: HTMLElement; des
             bottom: 20px;
             right: 20px;
             z-index: 2147483647;
-            max-width: min(360px, calc(100vw - 40px));
+            max-width: 360px;
             box-sizing: border-box;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: ${p.bg};
@@ -138,28 +132,21 @@ function buildToast(data: ToastData, theme: ThemeName): { host: HTMLElement; des
 
     toast.append(title, message);
     shadow.append(style, toast);
-    return { host, destroy };
+    return host;
 }
-
-let activeToastCleanup: (() => void) | null = null;
 
 /** Shows a toast, replacing any existing one and auto-dismissing after 6s. */
 export async function showToast(data: ToastData): Promise<void> {
     hideToast();
     const theme = await resolveTheme();
-    const { host, destroy } = buildToast(data, theme);
-    activeToastCleanup = destroy;
-    // The popover API puts the host in the top layer without blocking the page.
-    // Where it is missing, the protected styles and the host guard still apply.
-    openPopover(host);
+    const host = buildToast(data, theme);
+    document.body.appendChild(host);
     setTimeout(() => {
-        if (activeToastCleanup === destroy) hideToast();
+        host.remove();
     }, 6000);
 }
 
 /** Removes the toast if it is visible. */
 export function hideToast(): void {
-    activeToastCleanup?.();
-    activeToastCleanup = null;
     document.getElementById(HOST_ID)?.remove();
 }

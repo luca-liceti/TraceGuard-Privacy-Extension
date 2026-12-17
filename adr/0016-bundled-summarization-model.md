@@ -1,7 +1,7 @@
 # 0016. Summarization ships a bundled small model
 
-**Status:** Superseded by [0019](0019-no-bundled-model.md) on December 14, 2026. Kept for history;
-the bundled model was never built.
+**Status:** Accepted, amended October 14, 2026 by the user's cross-Chromium requirement and
+October 21, 2026 to scope the Gemma licensing objection to Gemma 3 and 3n
 **Date:** 2026-10-14
 
 ## Context

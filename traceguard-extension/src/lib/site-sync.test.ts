@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveCurrentSiteView, resolveSyncCurrentSite, restrictedSchemeOf, slimSiteData } from './site-sync';
+import { resolveSyncCurrentSite, slimSiteData } from './site-sync';
 import type { SiteRiskData } from './types';
 
 function makeSite(domain: string, lastAnalyzed: number, extra: Partial<SiteRiskData> = {}): SiteRiskData {
@@ -72,60 +72,6 @@ describe('resolveSyncCurrentSite', () => {
         expect(resolveSyncCurrentSite('b.com', cached, current)).toEqual({
             changed: false,
             next: undefined,
-        });
-    });
-});
-
-describe('restrictedSchemeOf', () => {
-    it('passes http and https pages through', () => {
-        expect(restrictedSchemeOf('https://example.com/page')).toBeUndefined();
-        expect(restrictedSchemeOf('http://example.com/page')).toBeUndefined();
-    });
-
-    it('names every scheme the content script cannot read', () => {
-        expect(restrictedSchemeOf('file:///home/user/page.html')).toBe('file');
-        expect(restrictedSchemeOf('view-source:https://example.com')).toBe('view-source');
-        expect(restrictedSchemeOf('chrome-search://local-ntp/local-ntp.html')).toBe('chrome-search');
-        expect(restrictedSchemeOf('devtools://devtools/bundled/inspector.html')).toBe('devtools');
-        expect(restrictedSchemeOf('chrome://settings')).toBe('chrome');
-        expect(restrictedSchemeOf('edge://settings')).toBe('edge');
-        expect(restrictedSchemeOf('about:blank')).toBe('about');
-        expect(restrictedSchemeOf('data:text/html,hello')).toBe('data');
-    });
-
-    it('treats a missing or unparseable URL as no page', () => {
-        expect(restrictedSchemeOf(undefined)).toBeUndefined();
-        expect(restrictedSchemeOf('not a url')).toBe('invalid');
-    });
-});
-
-describe('resolveCurrentSiteView', () => {
-    it('shows nothing and is not loading when no site is active', () => {
-        expect(resolveCurrentSiteView(undefined, 'a.com', makeSite('a.com', 1000))).toEqual({
-            site: undefined,
-            isLoading: false,
-        });
-    });
-
-    it('shows a loading state, not the previous site, while the new entry is read', () => {
-        expect(resolveCurrentSiteView('b.com', 'a.com', makeSite('a.com', 1000))).toEqual({
-            site: undefined,
-            isLoading: true,
-        });
-    });
-
-    it('finishes loading with nothing when the active site has no cached entry', () => {
-        expect(resolveCurrentSiteView('b.com', 'b.com', undefined)).toEqual({
-            site: undefined,
-            isLoading: false,
-        });
-    });
-
-    it('shows the loaded entry for the active domain', () => {
-        const site = makeSite('b.com', 2000);
-        expect(resolveCurrentSiteView('b.com', 'b.com', site)).toEqual({
-            site,
-            isLoading: false,
         });
     });
 });

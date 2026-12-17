@@ -117,12 +117,11 @@ class PIIDetector {
         // Skip if already monitoring
         if (this.monitoredFields.has(fieldId)) return;
 
-        const handler = () => {
-            // The first input event proves typing began. Do not read the field's
-            // value, not even its length: the promise is that TraceGuard never
-            // reads what is typed, and value.length reads the field's contents.
+        const handler = (event: Event) => {
+            const target = event.target as HTMLInputElement | HTMLTextAreaElement;
+            // Only trigger on actual input (not just focus)
             const fieldData = this.monitoredFields.get(fieldId);
-            if (fieldData && !fieldData.triggered) {
+            if (target.value.length > 0 && fieldData && !fieldData.triggered) {
                 this.onPIIDetected(element, sensitivity, semanticType);
                 fieldData.triggered = true;
             }

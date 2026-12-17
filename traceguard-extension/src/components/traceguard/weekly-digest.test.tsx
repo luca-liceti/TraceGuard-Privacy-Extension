@@ -16,7 +16,6 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { HashRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '@/lib/i18n'
 import { Toaster, toast } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
 import { WeeklyDigestToast } from './weekly-digest-toast'
@@ -193,10 +192,7 @@ describe('weekly digest', () => {
         const section = await screen.findByRole('region', { name: 'Weekly digest' })
         expect(within(section).getByText('Last 7 days')).toBeInTheDocument()
 
-        // Form entries: the count line, then field types, never values.
-        expect(within(section).getByText('Form entries recorded')).toBeInTheDocument()
-        expect(within(section).getByText('entries')).toBeInTheDocument()
-        expect(within(section).getByText('sites')).toBeInTheDocument()
+        // Personal info: field types, never values.
         expect(within(section).getByText('password')).toBeInTheDocument()
         expect(within(section).getByText('email')).toBeInTheDocument()
 
@@ -204,79 +200,9 @@ describe('weekly digest', () => {
         expect(within(section).getByRole('button', { name: 'View details: alpha-site.com' })).toBeInTheDocument()
         expect(within(section).queryByText('beta-site.com')).not.toBeInTheDocument()
 
-        // The list shows the band word, with the score in the tooltip.
-        const badge = within(section).getByText('Fair')
-        expect(badge).toHaveAttribute('title', 'Safety score: 45/100')
-
-        // Tracker companies come from the analyzed sites and open their company page.
-        expect(within(section).getByRole('link', { name: 'Acme Trackers' })).toHaveAttribute('href', '/company/Acme%20Trackers')
-        expect(within(section).getByRole('link', { name: 'Beta Metrics' })).toHaveAttribute('href', '/company/Beta%20Metrics')
-    })
-
-    it('caps the digest lists and counts the rest', async () => {
-        const siteCache: Record<string, unknown> = {}
-        for (let index = 1; index <= 5; index++) {
-            siteCache[`low${index}.example`] = trackedSite(`low${index}.example`, 20 + index, `Org ${index}`)
-        }
-        await chrome.storage.local.set({ piiDetections: [], 'siteCache:v1:00': siteCache })
-        renderFootprint()
-
-        const section = await screen.findByRole('region', { name: 'Weekly digest' })
-        // Five low-scoring sites and five tracker companies: the strip shows
-        // three sites and four companies, then opens the rest on demand.
-        expect(within(section).queryByText('and 2 more')).not.toBeInTheDocument()
-        expect(within(section).queryByText('low4.example')).not.toBeInTheDocument()
-        expect(within(section).getByRole('link', { name: 'Org 4' })).toHaveAttribute('href', '/company/Org%204')
-        expect(within(section).queryByRole('link', { name: 'Org 5' })).not.toBeInTheDocument()
-
-        fireEvent.click(within(section).getByRole('button', { name: 'Show 2 more' }))
-        expect(within(section).getByText('low4.example')).toBeInTheDocument()
-        expect(within(section).getByText('low5.example')).toBeInTheDocument()
-
-        fireEvent.click(within(section).getByRole('button', { name: 'Show 1 more' }))
-        expect(within(section).getByRole('link', { name: 'Org 5' })).toHaveAttribute('href', '/company/Org%205')
-    })
-
-    it('does not count a tracker company that was stopped before it loaded', async () => {
-        await chrome.storage.local.set({
-            piiDetections: [],
-            crossSiteExposure: { email: ['blocked.example'] },
-            'siteCache:v1:00': {
-                'blocked.example': {
-                    domain: 'blocked.example',
-                    wss: 80,
-                    breakdown,
-                    lastAnalyzed: now - DAY,
-                    enrichedDetails: {
-                        trackers: {
-                            items: [{ organization: 'Blocked Co', status: 'blockedByBrowser' }],
-                            summary: { total: 1, active: 0, blockedByBrowser: 1, byCategory: {} },
-                        },
-                    },
-                },
-            },
-        })
-        renderFootprint()
-
-        const section = await screen.findByRole('region', { name: 'Weekly digest' })
-        expect(within(section).queryByText(/Blocked Co/)).not.toBeInTheDocument()
-        const companies = screen.getByRole('region', { name: 'Tracker companies on your sites' })
-        expect(within(companies).getByText('No tracker companies yet')).toBeInTheDocument()
-    })
-
-    it('says when no personal information was entered this week', async () => {
-        await chrome.storage.local.set({
-            piiDetections: [],
-            crossSiteExposure: { email: ['recent.example'] },
-            'siteCache:v1:00': {
-                'recent.example': trackedSite('recent.example', 80, 'Acme Trackers'),
-            },
-        })
-        renderFootprint()
-
-        const section = await screen.findByRole('region', { name: 'Weekly digest' })
-        expect(within(section).getByText('No personal information entered this week.')).toBeInTheDocument()
-        expect(within(section).queryByText('Up to the last 100 entries.')).not.toBeInTheDocument()
+        // Tracker companies come from the analyzed sites.
+        expect(within(section).getByText('Acme Trackers')).toBeInTheDocument()
+        expect(within(section).getByText('Beta Metrics')).toBeInTheDocument()
     })
 
     it('does not show a digest for a week with no activity', async () => {

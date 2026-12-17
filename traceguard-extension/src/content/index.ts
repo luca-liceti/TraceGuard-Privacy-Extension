@@ -49,6 +49,14 @@ import { captureError, installGlobalErrorHandlers, logEvent, setDevMode, setDiag
  * It runs the page analysis as soon as this script loads.
  * The 'async' keyword lets us use 'await' for operations that take time.
  */
+/**
+ * The background marks a rendered policy fallback tab with this fragment.
+ * Analysis is skipped there so reading a policy does not record its domain as a
+ * visited site. Most policy captures now use tab-free static HTML fetching.
+ */
+const POLICY_CAPTURE_HASH = '#tg-policy-capture';
+const isPolicyCaptureTab = window.location.hash === POLICY_CAPTURE_HASH;
+
 // Utility: Debounce function to prevent running analysis too often
 function debounce(func: (...args: any[]) => void, wait: number) {
     let timeout: ReturnType<typeof setTimeout>;
@@ -64,6 +72,11 @@ function debounce(func: (...args: any[]) => void, wait: number) {
 
 // Function to perform analysis and notify background
 async function runAnalysis(isInitialLoad: boolean) {
+    // A capture tab exists only to be read, never to be scored or journalled.
+    if (isPolicyCaptureTab) {
+        return;
+    }
+
     // Skip analysis on local addresses
     if (isLocalUrl(window.location.href)) {
         return;

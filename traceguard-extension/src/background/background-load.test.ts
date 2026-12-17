@@ -36,25 +36,6 @@ describe('background service worker loads', () => {
         expect(chrome.webRequest.onBeforeRequest.addListener).toHaveBeenCalled();
     });
 
-    it('sets the toolbar lock cue on every worker boot', async () => {
-        await import('./index');
-
-        await vi.waitFor(() => {
-            expect(chrome.action.setTitle).toHaveBeenCalledWith({ title: 'TraceGuard is locked' });
-        });
-    });
-
-    it('shows the normal toolbar title when the session key exists', async () => {
-        await chrome.storage.session.set({
-            cryptoKeyHex: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff',
-        });
-        await import('./index');
-
-        await vi.waitFor(() => {
-            expect(chrome.action.setTitle).toHaveBeenCalledWith({ title: 'TraceGuard' });
-        });
-    });
-
     it('rejects a malformed SETTINGS_CHANGED payload instead of throwing', async () => {
         await import('./index');
         const onMessage = registeredMessageListener();

@@ -43,15 +43,12 @@ import {
 import { useSettingsModal } from "@/components/traceguard/settings-context"
 import { useAuth } from "@/components/traceguard/auth-provider"
 
-export function NavFooter({ user }: { user: { name: string; email?: string } }) {
-  const { isMobile, setOpenMobile } = useSidebar()
+export function NavFooter({ user }: { user: { name: string, email: string } }) {
+  const { isMobile } = useSidebar()
   const { t, i18n } = useTranslation()
   const { setSettingsOpen } = useSettingsModal()
   const { lock } = useAuth()
   const navigate = useNavigate()
-  const closeMobileNav = () => {
-    if (isMobile) setOpenMobile(false)
-  }
 
   const languages = [
     { code: "en", name: "English (United States)" },
@@ -77,9 +74,7 @@ export function NavFooter({ user }: { user: { name: string; email?: string } }) 
               </Avatar>
               <div className="grid flex-1 text-left text-sm leading-tight ml-2">
                 <span className="truncate font-semibold">{user.name}</span>
-                {user.email && (
-                  <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                )}
+                <span className="truncate text-xs text-muted-foreground">{user.email}</span>
               </div>
               <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
@@ -91,7 +86,7 @@ export function NavFooter({ user }: { user: { name: string; email?: string } }) 
             sideOffset={4}
           >
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => { closeMobileNav(); setSettingsOpen(true) }}>
+              <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
                 <Settings className="mr-2 size-4" />
                 {t("Settings")}
               </DropdownMenuItem>
@@ -102,54 +97,51 @@ export function NavFooter({ user }: { user: { name: string; email?: string } }) 
                 </DropdownMenuSubTrigger>
                 <DropdownMenuPortal>
                   <DropdownMenuSubContent>
-                    {languages.map((lang) => {
-                      const active = i18n.language === lang.code || i18n.language.startsWith(`${lang.code}-`)
-                      return (
-                        <DropdownMenuItem
-                          key={lang.code}
-                          onClick={() => {
-                            const oldLanguage = i18n.language;
-                            i18n.changeLanguage(lang.code);
-                            const toastId = toast.add({
-                              description: t("Language changed successfully."),
-                              actionProps: {
-                                children: t("Undo"),
-                                onClick: () => {
-                                  i18n.changeLanguage(oldLanguage);
-                                  toast.close(toastId);
-                                },
+                    {languages.map((lang) => (
+                      <DropdownMenuItem
+                        key={lang.code}
+                        onClick={() => {
+                          const oldLanguage = i18n.language;
+                          i18n.changeLanguage(lang.code);
+                          const toastId = toast.add({
+                            description: t("Language changed successfully."),
+                            actionProps: {
+                              children: t("Undo"),
+                              onClick: () => {
+                                i18n.changeLanguage(oldLanguage);
+                                toast.close(toastId);
                               },
-                            });
-                          }}
-                        >
-                          <span>{lang.name}</span>
-                          {active && (
-                            <Check className="ml-auto size-4 text-primary" />
-                          )}
-                        </DropdownMenuItem>
-                      )
-                    })}
+                            },
+                          });
+                        }}
+                      >
+                        <span>{lang.name}</span>
+                        {i18n.language === lang.code && (
+                          <Check className="ml-auto size-4 text-primary" />
+                        )}
+                      </DropdownMenuItem>
+                    ))}
                   </DropdownMenuSubContent>
                 </DropdownMenuPortal>
               </DropdownMenuSub>
-              <DropdownMenuItem onClick={() => { closeMobileNav(); navigate('/help') }}>
+              <DropdownMenuItem onClick={() => navigate('/help')}>
                 <HelpCircle className="mr-2 size-4" />
                 {t("Help & Documentation")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { closeMobileNav(); navigate('/privacy-policy') }}>
+              <DropdownMenuItem onClick={() => navigate('/privacy-policy')}>
                 <Shield className="mr-2 size-4" />
                 {t("Privacy policy")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { closeMobileNav(); openIssues() }}>
+              <DropdownMenuItem onClick={() => openIssues()}>
                 <Bug className="mr-2 size-4" />
                 <span>{t("Report an Issue")}</span>
                 <ExternalLink aria-hidden="true" className="ml-auto size-3.5 text-muted-foreground" />
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => { closeMobileNav(); lock() }}>
+            <DropdownMenuItem onClick={() => lock()}>
               <Lock className="mr-2 size-4" />
-              {t("Lock Vault")}
+              {t("Lock Extension")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

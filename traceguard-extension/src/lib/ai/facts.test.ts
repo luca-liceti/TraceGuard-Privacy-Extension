@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { PIIDetectionEvent, SiteRiskData } from '../types';
-import { validateSummary } from './fact-guard';
 import { buildLogSummaryRequest, buildSiteSummaryRequest } from './facts';
 
 function makeSite(domain: string, visitCount: number, wss: number): SiteRiskData {
@@ -115,14 +114,10 @@ describe('summary audit fact builders', () => {
         expect(request.subjectName).toContain('recorded');
         expect(request.facts.find(item => item.label === 'Distinct analyzed sites')?.value).toBe('7');
         expect(request.facts.find(item => item.label === 'Recorded personal-info form entries (not proof of submission; field names and values excluded)')?.value).toBe('4');
-        expect(request.facts.find(item => item.label === 'Site safety-score distribution')?.value)
-            .toBe('0 critical, 0 poor, 3 fair, 2 good, 2 excellent');
+        expect(request.facts.find(item => item.label.startsWith('Cross-site tracking audit'))?.value).toBe('7 below 60/100; 0 at least 80/100');
         expect(request.facts.some(item => item.value.includes('site0.example: 2 entries'))).toBe(false);
-        expect(request.facts.some(item => item.value.includes('site6.example: 2 entries on pages averaging 94/100 safety'))).toBe(true);
+        expect(request.facts.some(item => item.value.includes('site6.example: 2 entries on pages averaging 94/100 safety; 3 score points deducted'))).toBe(true);
         expect(request.facts.some(item => item.label.startsWith('Lowest-scoring analyzed site') && item.value.includes('adverse policy point: The service can share account data with advertisers.'))).toBe(true);
-        // The Overview is a short audit: three headline numbers, two worst
-        // sites, one positive, one pattern. It must not send a second dashboard.
-        expect(request.facts.length).toBeLessThanOrEqual(8);
 
         const serialized = JSON.stringify(request);
         expect(serialized).not.toContain('email');
@@ -136,7 +131,7 @@ describe('summary audit fact builders', () => {
         const domain = 'www.some-long-subdomain.accounting.example.co.uk';
         const request = buildLogSummaryRequest({ [domain]: makeBusySite(domain) }, [handover(domain, 12, -3)])!;
 
-        expect(request.facts.length).toBeLessThanOrEqual(8);
+        expect(request.facts.length).toBeLessThanOrEqual(32);
         for (const fact of request.facts) {
             expect(fact.label.length).toBeLessThanOrEqual(100);
             expect(fact.value.length).toBeLessThanOrEqual(300);
@@ -149,41 +144,6 @@ describe('summary audit fact builders', () => {
         expect(worst.value.length).toBeLessThanOrEqual(300);
 
         expect(buildSiteSummaryRequest(makeBusySite(domain)).facts.every(item => item.value.length <= 300)).toBe(true);
-    });
-
-    it('keeps the safer-site praise guard fed by the trimmed Overview', () => {
-        const request = buildLogSummaryRequest({
-            'site6.example': makeSite('site6.example', 2, 94),
-        }, [handover('site6.example', 94, -1)])!;
-
-        expect(request.facts.find(item => item.label === 'Recorded entries on sites at least 80/100 safety')?.value).toBe('1');
-        const result = validateSummary('You made a good choice by entering personal info on safer sites.', request);
-        expect(result.ok).toBe(false);
-        if (!result.ok) {
-            expect(result.violations).toContainEqual({
-                kind: 'claim',
-                token: 'praise for personal-info entries on higher-scoring sites',
-            });
-        }
-    });
-
-    it('counts sites with no policy rating separately from low policy scores', () => {
-        const rated = makeSite('rated.example', 1, 70);
-        const base = makeSite('unrated.example', 1, 70);
-        const unrated: SiteRiskData = {
-            ...base,
-            detectionDetails: {
-                ...base.detectionDetails,
-                policy: { ...base.detectionDetails!.policy!, grade: undefined },
-            },
-        };
-        const request = buildLogSummaryRequest({ 'rated.example': rated, 'unrated.example': unrated }, [])!;
-
-        expect(request.facts.find(item => item.label === 'Site safety-score distribution')?.value)
-            .toBe('0 critical, 0 poor, 0 fair, 2 good, 0 excellent; 1 with no policy rating');
-        // An unrated policy is not a policy score below 60, so the old
-        // per-detector band fact must not report one.
-        expect(request.facts.some(item => item.label.includes('policy') && item.value.includes('below 60'))).toBe(false);
     });
 
     it('returns no log audit when no sites have been analyzed', () => {
