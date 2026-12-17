@@ -132,7 +132,7 @@ export interface RankingSummary {
     sitesWithData: number;
 }
 
-export type SiteSortKey = 'site' | 'score' | 'findings' | 'trackers' | 'lastAnalyzed';
+export type SiteSortKey = 'site' | 'score' | 'findings' | 'trackers' | 'lastAnalyzed' | RankingDetectorKey;
 export type SortDir = 'asc' | 'desc';
 
 export interface SiteSortState {
@@ -289,15 +289,32 @@ export function isDetectorFinding(site: RankingSite, key: RankingDetectorKey): b
     }
 }
 
+/**
+ * The score a site shows for one driver, or null when that driver has no
+ * usable value. An unrated privacy policy (50) is a sentinel, not a score, so
+ * it is left out of the policy filter and sort the same way it is left out of
+ * the policy average and the site score.
+ */
+export function driverScoreForSite(site: RankingSite, key: RankingDetectorKey): number | null {
+    const score = site.scores[key];
+    if (score === null) return null;
+    if (key === 'policy' && score === POLICY_UNRATED_SCORE) return null;
+    return score;
+}
+
+/** True when a string is one of the six score drivers. */
+export function isRankingDetectorKey(value: string): value is RankingDetectorKey {
+    return (RANKING_DETECTOR_KEYS as string[]).includes(value);
+}
+
 export function buildDetectorStats(sites: RankingSite[]): RankingDetectorStat[] {
     return RANKING_DETECTOR_KEYS.map(key => {
         // The policy average leaves out unrated policies (50), the same way the
         // score does. Averaging 50 in would read as a middling policy.
         const rated: number[] = [];
         for (const site of sites) {
-            const score = site.scores[key];
+            const score = driverScoreForSite(site, key);
             if (score === null) continue;
-            if (key === 'policy' && score === POLICY_UNRATED_SCORE) continue;
             rated.push(score);
         }
         const avgScore = rated.length > 0
@@ -364,6 +381,21 @@ export function sortRankingSites(sites: RankingSite[], sort: SiteSortState): Ran
                 if (a.lastAnalyzed === null) return 1;
                 if (b.lastAnalyzed === null) return -1;
                 return (a.lastAnalyzed - b.lastAnalyzed) * direction || a.domain.localeCompare(b.domain);
+            }
+            case 'tracking':
+            case 'cookies':
+            case 'inputs':
+            case 'fingerprinting':
+            case 'reputation':
+            case 'policy': {
+                // Missing scores and unrated policies sort last in both
+                // directions, so they never read as the best or worst score.
+                const aScore = driverScoreForSite(a, sort.key);
+                const bScore = driverScoreForSite(b, sort.key);
+                if (aScore === null && bScore === null) return a.domain.localeCompare(b.domain);
+                if (aScore === null) return 1;
+                if (bScore === null) return -1;
+                return (aScore - bScore) * direction || a.domain.localeCompare(b.domain);
             }
         }
     });

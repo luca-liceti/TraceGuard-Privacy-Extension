@@ -25,6 +25,7 @@ import {
     buildRankingSites,
     countFindingsByDomain,
     countTrackersOnSite,
+    driverScoreForSite,
     groupDataTypesByDomain,
     isDetectorFinding,
     sortRankingSites,
@@ -268,6 +269,19 @@ describe('summarizeRankings', () => {
     });
 });
 
+describe('driverScoreForSite', () => {
+    it('returns null for a missing score and for an unrated policy', () => {
+        const site = rankingSite('a.test', {
+            scores: { tracking: 100, cookies: null, inputs: 0, fingerprinting: 100, reputation: 100, policy: 50 },
+        });
+
+        expect(driverScoreForSite(site, 'cookies')).toBeNull();
+        expect(driverScoreForSite(site, 'policy')).toBeNull();
+        expect(driverScoreForSite(site, 'inputs')).toBe(0);
+        expect(driverScoreForSite(site, 'tracking')).toBe(100);
+    });
+});
+
 describe('buildDetectorStats', () => {
     const sites = [
         rankingSite('a.test', {
@@ -419,5 +433,27 @@ describe('sortRankingSites', () => {
         const input = [...sites];
         sortRankingSites(input, { key: 'score', dir: 'asc' });
         expect(input.map(site => site.domain)).toEqual(['b.test', 'a.test', 'c.test']);
+    });
+
+    it('sorts by a driver and keeps missing and unrated sites last in both directions', () => {
+        const policySites = [
+            rankingSite('good.test', {
+                scores: { tracking: 100, cookies: 100, inputs: 100, fingerprinting: 100, reputation: 100, policy: 95 },
+            }),
+            rankingSite('bad.test', {
+                scores: { tracking: 100, cookies: 100, inputs: 100, fingerprinting: 100, reputation: 100, policy: 25 },
+            }),
+            rankingSite('unrated.test', {
+                scores: { tracking: 100, cookies: 100, inputs: 100, fingerprinting: 100, reputation: 100, policy: 50 },
+            }),
+            rankingSite('missing.test', {
+                scores: { tracking: 100, cookies: 100, inputs: 100, fingerprinting: 100, reputation: 100, policy: null },
+            }),
+        ];
+        const order = (dir: 'asc' | 'desc') =>
+            sortRankingSites(policySites, { key: 'policy', dir }).map(site => site.domain);
+
+        expect(order('asc')).toEqual(['bad.test', 'good.test', 'missing.test', 'unrated.test']);
+        expect(order('desc')).toEqual(['good.test', 'bad.test', 'missing.test', 'unrated.test']);
     });
 });

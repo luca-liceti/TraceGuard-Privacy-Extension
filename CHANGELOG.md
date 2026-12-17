@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.28.0
+
+**What's new**
+
+- Rankings & Stats can now filter and sort sites by any score driver: tracking, cookies, input fields, fingerprinting, reputation, or privacy policy. Pick a driver from the Score driver menu, or click a detector in What drives the scores, to see every site with a score for that driver, lowest first.
+- A driver column appears while its filter is active. Click its header to show the best scores first. Unrated privacy policies stay out of the policy list and average, as they stay out of the site score.
+- Each detector in What drives the scores now has an All sites link, so you can open the full list instead of only the two lowest sites.
+
 ## v1.27.2
 
 **What's fixed**

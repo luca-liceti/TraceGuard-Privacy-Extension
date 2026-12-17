@@ -12,6 +12,8 @@
  *    the rows, and the empty state clears every filter.
  * 3. The detector breakdown averages each detector, leaves unrated policies
  *    out, and opens the details panel from the lowest-scoring sites.
+ * 4. Selecting a score driver filters and sorts the table by that driver,
+ *    keeps unrated policies out, and lets the user flip to best scores first.
  * =============================================================================
  */
 import { render, screen, fireEvent, within, cleanup } from "@testing-library/react"
@@ -299,6 +301,8 @@ describe("detector breakdown", () => {
     expect(within(policy).getByText("0 of 3 affected")).toBeInTheDocument()
     expect(within(policy).getByText("90")).toBeInTheDocument()
     expect(within(policy).queryByText("No data")).toBeNull()
+    // The detector button keeps its stats in the accessible name.
+    expect(within(policy).getByRole("button", { name: /Privacy Policy 0 of 3 affected 90/ })).toBeInTheDocument()
 
     // Tracking average is (100 + 100 + 39) / 3 = 80, with one affected site.
     const tracking = detectorBlock("Tracking")
@@ -337,6 +341,117 @@ describe("detector breakdown", () => {
     const policy = detectorBlock("Privacy Policy")
     expect(within(policy).getByText("No data")).toBeInTheDocument()
     expect(within(policy).getByText("0 of 2 affected")).toBeInTheDocument()
+  })
+})
+
+describe("score driver filter", () => {
+  it("filters and sorts by a driver, including best scores first", async () => {
+    await seed({
+      siteCache: {
+        "badpolicy.test": makeSite("badpolicy.test", {
+          wss: 40,
+          breakdown: { reputation: 100, tracking: 100, cookies: 100, input: 100, fingerprinting: 100, policy: 25 },
+        }),
+        "midpolicy.test": makeSite("midpolicy.test", {
+          wss: 60,
+          breakdown: { reputation: 100, tracking: 100, cookies: 100, input: 100, fingerprinting: 100, policy: 65 },
+        }),
+        "goodpolicy.test": makeSite("goodpolicy.test", {
+          wss: 85,
+          breakdown: { reputation: 100, tracking: 100, cookies: 100, input: 100, fingerprinting: 100, policy: 90 },
+        }),
+        "unrated.test": makeSite("unrated.test", {
+          wss: 75,
+          breakdown: { reputation: 100, tracking: 100, cookies: 100, input: 100, fingerprinting: 100, policy: 50 },
+        }),
+      },
+    })
+
+    render(<RankingsPage />)
+    await screen.findByText("badpolicy.test")
+    expect(screen.getByRole("combobox", { name: "Filter by score driver" })).toBeInTheDocument()
+
+    const policy = detectorBlock("Privacy Policy")
+    const tracking = detectorBlock("Tracking")
+
+    // Clicking a detector filters to sites with a score for it, worst first.
+    const policyButton = within(policy).getByRole("button", { name: /^Privacy Policy/ })
+    fireEvent.click(policyButton)
+    expect(policyButton).toHaveAttribute("aria-pressed", "true")
+    expect(domainOrder()).toEqual(["badpolicy.test", "midpolicy.test", "goodpolicy.test"])
+    expect(screen.queryByText("unrated.test")).toBeNull()
+    expect(screen.getByRole("columnheader", { name: "Privacy Policy" })).toHaveAttribute("aria-sort", "ascending")
+    expect(screen.getByText(/Sorted by Privacy Policy, lowest first/)).toBeInTheDocument()
+
+    const firstRow = within(screen.getByRole("table")).getAllByRole("row")[1]
+    expect(within(firstRow).getByText("25")).toBeInTheDocument()
+
+    // Clicking the driver column header flips the order to best scores first.
+    fireEvent.click(screen.getByRole("button", { name: "Privacy Policy" }))
+    expect(domainOrder()).toEqual(["goodpolicy.test", "midpolicy.test", "badpolicy.test"])
+    expect(screen.getByRole("columnheader", { name: "Privacy Policy" })).toHaveAttribute("aria-sort", "descending")
+    expect(screen.getByText(/Sorted by Privacy Policy, highest first/)).toBeInTheDocument()
+
+    // The All sites link in another detector switches the driver filter.
+    fireEvent.click(within(tracking).getByRole("button", { name: "Show all sites sorted by Tracking" }))
+    expect(screen.getByRole("columnheader", { name: "Tracking" })).toHaveAttribute("aria-sort", "ascending")
+    expect(domainOrder()).toHaveLength(4)
+
+    // Clear filters resets the driver and returns to the overall score order.
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }))
+    expect(screen.queryByRole("columnheader", { name: "Tracking" })).toBeNull()
+    expect(domainOrder()).toEqual(["badpolicy.test", "midpolicy.test", "unrated.test", "goodpolicy.test"])
+  })
+
+  it("selects a driver from the toolbar menu and returns to all drivers", async () => {
+    const breakdown = (policy: number) => ({
+      reputation: 100, tracking: 100, cookies: 100, input: 100, fingerprinting: 100, policy,
+    })
+    await seed({
+      siteCache: {
+        "badpolicy.test": makeSite("badpolicy.test", { wss: 40, breakdown: breakdown(25) }),
+        "midpolicy.test": makeSite("midpolicy.test", { wss: 60, breakdown: breakdown(65) }),
+        "goodpolicy.test": makeSite("goodpolicy.test", { wss: 85, breakdown: breakdown(90) }),
+        "unrated.test": makeSite("unrated.test", { wss: 75, breakdown: breakdown(50) }),
+      },
+    })
+
+    render(<RankingsPage />)
+    await screen.findByText("badpolicy.test")
+    const select = screen.getByRole("combobox", { name: "Filter by score driver" })
+
+    fireEvent.keyDown(select, { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("option", { name: "Privacy Policy" }))
+    expect(screen.getByRole("columnheader", { name: "Privacy Policy" })).toHaveAttribute("aria-sort", "ascending")
+    expect(domainOrder()).toEqual(["badpolicy.test", "midpolicy.test", "goodpolicy.test"])
+
+    fireEvent.keyDown(select, { key: "ArrowDown" })
+    fireEvent.click(await screen.findByRole("option", { name: "All drivers" }))
+    expect(screen.queryByRole("columnheader", { name: "Privacy Policy" })).toBeNull()
+    expect(domainOrder()).toHaveLength(4)
+  })
+
+  it("shows the empty filter state when no site has a rated privacy policy", async () => {
+    const unratedBreakdown = {
+      reputation: 100, tracking: 100, cookies: 100, input: 100, fingerprinting: 100, policy: 50,
+    }
+    await seed({
+      siteCache: {
+        "a.test": makeSite("a.test", { wss: 80, breakdown: unratedBreakdown }),
+        "b.test": makeSite("b.test", { wss: 80, breakdown: unratedBreakdown }),
+      },
+    })
+
+    render(<RankingsPage />)
+    await screen.findByText("a.test")
+
+    const policy = detectorBlock("Privacy Policy")
+    fireEvent.click(within(policy).getByRole("button", { name: /^Privacy Policy/ }))
+    expect(screen.getByText("No sites match these filters")).toBeInTheDocument()
+    expect(screen.queryByRole("table")).toBeNull()
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }))
+    expect(domainOrder()).toHaveLength(2)
   })
 })
 

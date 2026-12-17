@@ -1,8 +1,9 @@
-import React, { useCallback, useMemo, useState } from "react"
+import React, { useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   Activity,
   BadgeCheck,
+  ChevronRight,
   Cookie,
   FileText,
   Fingerprint,
@@ -22,13 +23,16 @@ import { ScoreBadge, SortHeader, ariaSort, formatDisplayDate } from "@/component
 import { PageHeader } from "@/components/traceguard/page-header"
 import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
 import {
+  RANKING_DETECTOR_KEYS,
   SAFETY_BAND_ORDER,
   SAFETY_BAND_RANGES,
   bandFor,
   buildBandDistribution,
   buildDetectorStats,
   buildRankingSites,
+  driverScoreForSite,
   groupDataTypesByDomain,
+  isRankingDetectorKey,
   sortRankingSites,
   summarizeRankings,
 } from "@/lib/rankings"
@@ -52,9 +56,10 @@ import { cn } from "@/lib/utils"
  *
  * The page answers two questions: which of the sites you visited scored worst,
  * and what pulled the scores down. The ranked table is the main view, with
- * search, sorting, and a safety band filter. A score distribution filters the
- * table, and a detector breakdown shows the average score per detector, how
- * many sites each detector flagged, and the lowest-scoring sites on each.
+ * search, sorting, a safety band filter, and a score driver filter. A score
+ * distribution filters the table, and a detector breakdown shows the average
+ * score per detector, how many sites each detector flagged, and the lowest
+ * sites on each. Clicking a detector filters and sorts the table by it.
  *
  * Every number comes from data stored on this device: the site cache for
  * scores and breakdowns, the detector journal for recorded findings, and the
@@ -167,10 +172,14 @@ function DistributionList({
 function DetectorBreakdown({
   stats,
   totalSites,
+  activeDriver,
+  onSelectDriver,
   onOpenSite,
 }: {
   stats: RankingDetectorStat[]
   totalSites: number
+  activeDriver: RankingDetectorKey | "all"
+  onSelectDriver: (key: RankingDetectorKey) => void
   onOpenSite: (domain: string) => void
 }) {
   const { t } = useTranslation()
@@ -182,63 +191,95 @@ function DetectorBreakdown({
         <CardDescription>
           {t("Average score per detector across {{count}} sites.", { count: totalSites })}
         </CardDescription>
+        <p id="score-driver-hint" className="text-xs text-muted-foreground">
+          {t("Click a detector or All sites to filter and sort the table by it.")}
+        </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {stats.map(stat => {
           const Icon = DETECTOR_ICONS[stat.key]
           const label = t(DETECTOR_LABELS[stat.key])
           const config = stat.avgScore !== null ? getSafetyConfig(stat.avgScore) : null
+          const active = activeDriver === stat.key
           return (
-            <div key={stat.key}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  {label}
-                </span>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {t("{{affected}} of {{total}} affected", {
-                    affected: stat.affectedSites,
-                    total: totalSites,
-                  })}
-                </span>
-              </div>
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                  {stat.avgScore !== null && (
-                    <div
-                      className={cn(
-                        "h-full rounded-full",
-                        getSafetyBarColor(config?.level ?? "fair")
-                      )}
-                      style={{ width: `${stat.avgScore}%` }}
-                    />
-                  )}
-                </div>
-                <span className="w-14 shrink-0 text-right text-xs font-semibold tabular-nums">
-                  {stat.avgScore !== null ? (
-                    stat.avgScore
-                  ) : (
-                    <span className="font-normal text-muted-foreground">{t("No data")}</span>
-                  )}
-                </span>
-              </div>
-              {stat.lowestSites.length > 0 && (
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                  <span>{t("Lowest:")}</span>
-                  {stat.lowestSites.map(site => (
-                    <button
-                      key={site.domain}
-                      type="button"
-                      onClick={() => onOpenSite(site.domain)}
-                      title={t("View details")}
-                      aria-label={`${t("View details")}: ${site.domain} (${label} ${site.score})`}
-                      className="max-w-full truncate rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                      {site.domain} ({site.score})
-                    </button>
-                  ))}
-                </div>
+            <div
+              key={stat.key}
+              className={cn(
+                "-mx-2 rounded-md px-2 py-1.5 transition-colors",
+                active ? "bg-muted ring-1 ring-ring/40" : "hover:bg-muted/40"
               )}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectDriver(stat.key)}
+                aria-pressed={active}
+                aria-describedby="score-driver-hint"
+                title={t("Show sites sorted by {{driver}}", { driver: label })}
+                className="block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                    {label}
+                  </span>
+                  <span className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                    {t("{{affected}} of {{total}} affected", {
+                      affected: stat.affectedSites,
+                      total: totalSites,
+                    })}
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </span>
+                <span className="mt-1.5 flex items-center gap-2">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                    {stat.avgScore !== null && (
+                      <span
+                        className={cn(
+                          "block h-full rounded-full",
+                          getSafetyBarColor(config?.level ?? "fair")
+                        )}
+                        style={{ width: `${stat.avgScore}%` }}
+                      />
+                    )}
+                  </span>
+                  <span className="w-14 shrink-0 text-right text-xs font-semibold tabular-nums">
+                    {stat.avgScore !== null ? (
+                      stat.avgScore
+                    ) : (
+                      <span className="font-normal text-muted-foreground">{t("No data")}</span>
+                    )}
+                  </span>
+                </span>
+              </button>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                {stat.lowestSites.length > 0 && (
+                  <>
+                    <span>{t("Lowest:")}</span>
+                    {stat.lowestSites.map(site => (
+                      <button
+                        key={site.domain}
+                        type="button"
+                        onClick={() => onOpenSite(site.domain)}
+                        title={t("View details")}
+                        aria-label={`${t("View details")}: ${site.domain} (${label} ${site.score})`}
+                        className="max-w-full truncate rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      >
+                        {site.domain} ({site.score})
+                      </button>
+                    ))}
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectDriver(stat.key)}
+                  title={t("Show all sites sorted by {{driver}}", { driver: label })}
+                  aria-label={t("Show all sites sorted by {{driver}}", { driver: label })}
+                  aria-describedby="score-driver-hint"
+                  className="rounded-md font-medium hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  {t("All sites")}
+                </button>
+              </div>
             </div>
           )
         })}
@@ -275,8 +316,10 @@ export default function RankingsPage() {
   const detectorStats = useMemo(() => buildDetectorStats(rankedSites), [rankedSites])
   const distribution = useMemo(() => buildBandDistribution(rankedSites), [rankedSites])
 
+  const tableCardRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState("")
   const [bandFilter, setBandFilter] = useState<SafetyBand | "all">("all")
+  const [driverFilter, setDriverFilter] = useState<RankingDetectorKey | "all">("all")
   const [sort, setSort] = useState<SiteSortState>({ key: "score", dir: "asc" })
   const [showAll, setShowAll] = useState(false)
 
@@ -284,10 +327,11 @@ export default function RankingsPage() {
     const q = query.trim().toLowerCase()
     return rankedSites.filter(site => {
       if (bandFilter !== "all" && bandFor(site.wss) !== bandFilter) return false
+      if (driverFilter !== "all" && driverScoreForSite(site, driverFilter) === null) return false
       if (q && !site.domain.toLowerCase().includes(q)) return false
       return true
     })
-  }, [rankedSites, query, bandFilter])
+  }, [rankedSites, query, bandFilter, driverFilter])
 
   const sortedSites = useMemo(() => sortRankingSites(filteredSites, sort), [filteredSites, sort])
   // A full site cache can hold thousands of domains. Render the first 50 rows
@@ -296,23 +340,44 @@ export default function RankingsPage() {
     ? sortedSites
     : sortedSites.slice(0, INITIAL_VISIBLE_SITES)
 
-  const hasFilters = query.trim() !== "" || bandFilter !== "all"
+  const hasFilters = query.trim() !== "" || bandFilter !== "all" || driverFilter !== "all"
+
+  const selectDriver = useCallback((key: RankingDetectorKey | "all", scrollToTable = false) => {
+    setDriverFilter(key)
+    setShowAll(false)
+    setSort(previous => {
+      if (key === "all") {
+        return isRankingDetectorKey(previous.key) ? { key: "score", dir: "asc" } : previous
+      }
+      return { key, dir: "asc" }
+    })
+    if (scrollToTable && key !== "all") {
+      window.setTimeout(() => tableCardRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 0)
+    }
+  }, [])
 
   const handleSort = useCallback((key: SiteSortKey) => {
-    setSort(previous =>
-      previous.key === key
-        ? { key, dir: previous.dir === "asc" ? "desc" : "asc" }
-        : { key, dir: key === "site" || key === "score" ? "asc" : "desc" }
-    )
+    setShowAll(false)
+    setSort(previous => {
+      if (previous.key === key) {
+        return { key, dir: previous.dir === "asc" ? "desc" : "asc" }
+      }
+      const lowestFirst = key === "site" || key === "score" || isRankingDetectorKey(key)
+      return { key, dir: lowestFirst ? "asc" : "desc" }
+    })
   }, [])
 
   const handleBandSelect = useCallback((band: SafetyBand) => {
+    setShowAll(false)
     setBandFilter(previous => (previous === band ? "all" : band))
   }, [])
 
   const clearFilters = useCallback(() => {
     setQuery("")
     setBandFilter("all")
+    setDriverFilter("all")
+    setShowAll(false)
+    setSort(previous => (isRankingDetectorKey(previous.key) ? { key: "score", dir: "asc" } : previous))
   }, [])
 
   const relativeTime = (ts: number | null): string => {
@@ -341,6 +406,12 @@ export default function RankingsPage() {
   }
 
   const sortDescription = (() => {
+    if (isRankingDetectorKey(sort.key)) {
+      const driver = t(DETECTOR_LABELS[sort.key])
+      return sort.dir === "asc"
+        ? t("{{driver}}, lowest first", { driver })
+        : t("{{driver}}, highest first", { driver })
+    }
     switch (sort.key) {
       case "site":
         return sort.dir === "asc" ? t("site name, A to Z") : t("site name, Z to A")
@@ -386,10 +457,14 @@ export default function RankingsPage() {
           />
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
-            <Card className="min-w-0">
+            <Card ref={tableCardRef} className="min-w-0">
               <CardHeader>
                 <CardTitle>{t("Sites ranked by safety")}</CardTitle>
-                <CardDescription>{t("Lowest scores first. Click a domain to open its details.")}</CardDescription>
+                <CardDescription>
+                  {driverFilter === "all"
+                    ? t("Lowest scores first. Click a domain to open its details.")
+                    : t("Sites with a {{driver}} score. Click a domain to open its details.", { driver: t(DETECTOR_LABELS[driverFilter]) })}
+                </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="flex flex-col gap-2 border-t p-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-6">
@@ -422,6 +497,20 @@ export default function RankingsPage() {
                       ))}
                     </SelectContent>
                   </Select>
+                  <Select
+                    value={driverFilter}
+                    onValueChange={value => selectDriver(value as RankingDetectorKey | "all")}
+                  >
+                    <SelectTrigger className="h-9 sm:w-48" aria-label={t("Filter by score driver")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("All drivers")}</SelectItem>
+                      {RANKING_DETECTOR_KEYS.map(key => (
+                        <SelectItem key={key} value={key}>{t(DETECTOR_LABELS[key])}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   {hasFilters && sortedSites.length > 0 && (
                     <Button variant="ghost" size="sm" className="h-9 sm:ml-auto" onClick={clearFilters}>
                       {t("Clear filters")}
@@ -433,13 +522,13 @@ export default function RankingsPage() {
                 {sortedSites.length === 0 ? (
                   <EmptyFilterState
                     title={t("No sites match these filters")}
-                    description={t("Try a different search or safety band.")}
+                    description={t("Try a different search, safety band, or driver.")}
                     actionLabel={t("Clear filters")}
                     onAction={clearFilters}
                   />
                 ) : (
                   <>
-                    <Table className="min-w-[760px]">
+                    <Table className={driverFilter === "all" ? "min-w-[760px]" : "min-w-[880px]"}>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
                           <TableHead className="w-10 pl-4 sm:pl-6">#</TableHead>
@@ -449,6 +538,16 @@ export default function RankingsPage() {
                           <TableHead aria-sort={ariaSort(sort, "score")}>
                             <SortHeader label={t("Score")} sortKey="score" sort={sort} onSort={handleSort} />
                           </TableHead>
+                          {driverFilter !== "all" && (
+                            <TableHead aria-sort={ariaSort(sort, driverFilter)}>
+                              <SortHeader
+                                label={t(DETECTOR_LABELS[driverFilter])}
+                                sortKey={driverFilter}
+                                sort={sort}
+                                onSort={handleSort}
+                              />
+                            </TableHead>
+                          )}
                           <TableHead className="text-right" aria-sort={ariaSort(sort, "findings")}>
                             <SortHeader label={t("Findings")} sortKey="findings" sort={sort} onSort={handleSort} />
                           </TableHead>
@@ -469,6 +568,7 @@ export default function RankingsPage() {
                         {visibleSites.map((site, index) => {
                           const subtitle = siteSubtitle(site)
                           const exactDate = formatDisplayDate(site.lastAnalyzed)
+                          const driverScore = driverFilter === "all" ? null : driverScoreForSite(site, driverFilter)
                           return (
                             <TableRow key={site.domain}>
                               <TableCell className="py-3 pl-4 text-sm tabular-nums text-muted-foreground sm:pl-6">
@@ -492,6 +592,18 @@ export default function RankingsPage() {
                                   <span className="text-xs text-muted-foreground">{t(bandFor(site.wss))}</span>
                                 </div>
                               </TableCell>
+                              {driverFilter !== "all" && (
+                                <TableCell className="py-3">
+                                  {driverScore !== null ? (
+                                    <div className="flex items-center gap-2">
+                                      <ScoreBadge wss={driverScore} />
+                                      <span className="text-xs text-muted-foreground">{t(bandFor(driverScore))}</span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">{t("No data")}</span>
+                                  )}
+                                </TableCell>
+                              )}
                               <TableCell className="py-3 text-right text-sm tabular-nums">{site.findings}</TableCell>
                               <TableCell className="py-3 text-right text-sm tabular-nums">{site.trackerCount}</TableCell>
                               <TableCell
@@ -553,6 +665,8 @@ export default function RankingsPage() {
               <DetectorBreakdown
                 stats={detectorStats}
                 totalSites={rankedSites.length}
+                activeDriver={driverFilter}
+                onSelectDriver={key => selectDriver(key, true)}
                 onOpenSite={openSiteDetails}
               />
             </div>
