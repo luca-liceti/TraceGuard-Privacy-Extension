@@ -2,6 +2,16 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.27.0
+
+**What's new**
+
+- Rankings & Stats now opens on a ranked table of every analyzed site, lowest safety score first, with a summary strip above it and a score distribution and detector breakdown beside it. The table replaces the activity volume chart, Top Offenders leaderboard, threat categories pie, Risk Breakdown, and score histogram from the old page.
+- The table sorts by site name, safety score, findings, trackers, or last analyzed, searches by domain, and filters by safety band from the toolbar or by clicking a band in the score distribution. Each row shows the score and band, visit count, the personal data types recorded there, recorded findings, tracker companies, and when the site was last analyzed. Clicking a domain opens the site details panel. Lists longer than 50 rows show the first 50 rows with a button to show all matching sites.
+- The summary strip shows the sites analyzed, the sites below your safety threshold, findings recorded, tracker companies, and sites holding personal data.
+- The detector breakdown shows the average score for each of the six detectors, how many sites each detector flagged, and the lowest-scoring sites for that detector, with links to their details. Unrated privacy policies are left out of the policy average, as they are left out of the score.
+- Your Footprint and Rankings & Stats now share one score badge and sortable column header, so score colors and sort behavior stay the same on both tables.
+
 ## v1.26.0
 
 **What's new**
