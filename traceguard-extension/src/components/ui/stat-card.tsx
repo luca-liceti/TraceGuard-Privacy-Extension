@@ -121,17 +121,17 @@ export function StatCard({
     const content = (
         <Card
             className={cn(
-                "transition-all",
-                href && "hover:border-primary/50 hover:shadow-md cursor-pointer",
+                "transition-colors",
+                href && "cursor-pointer hover:bg-muted/40",
                 className
             )}
         >
-            <CardContent className="p-4">
+            <CardContent className="p-6">
                 <div className="flex items-start justify-between">
                     {/* Main content area */}
-                    <div className="space-y-1 min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                         {/* Title */}
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <p className="text-xs text-muted-foreground">
                             {title}
                         </p>
 
@@ -140,7 +140,7 @@ export function StatCard({
                             {/* min-w-0 + break-words: a long value (a domain is the
                                 common case) wraps inside the card instead of
                                 pushing past its edge on a narrow screen. */}
-                            <span className={cn("min-w-0 break-words text-2xl font-bold", valueColor)}>
+                            <span className={cn("min-w-0 break-words text-2xl font-semibold tabular-nums", valueColor)}>
                                 {value}
                             </span>
 
@@ -174,7 +174,7 @@ export function StatCard({
 
                         {/* Subtitle */}
                         {subtitle && (
-                            <p className="text-xs text-muted-foreground mt-0.5">
+                            <p className="mt-1 text-xs text-muted-foreground">
                                 {subtitle}
                             </p>
                         )}

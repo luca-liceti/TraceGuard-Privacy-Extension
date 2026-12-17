@@ -78,6 +78,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { ModelRecommendation } from "./model-recommendation"
 import { useSettingsModal } from "./settings-context"
+import { getIndicatorTextColor } from "@/lib/theme-utils"
 
 
 // Validates a bare domain (e.g. example.com, sub.example.co.uk). Rejects
@@ -98,6 +99,16 @@ const THRESHOLD_OPTIONS = [20, 40, 60, 80]
 // not listed here stay selectable as a custom option rather than being changed.
 const RETENTION_OPTIONS = [7, 14, 30, 60, 90]
 
+
+// Section heading for every settings tab, matching the card titles on the dashboard pages.
+function SettingsSectionHeader({ title, description }: { title: string; description: string }) {
+    return (
+        <div>
+            <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        </div>
+    )
+}
 
 // Setting item component for consistent styling
 function SettingItem({
@@ -123,26 +134,23 @@ function SettingItem({
     stacked?: boolean
     children: React.ReactNode
 }) {
-    const text = (
+    const labelNode = <Label htmlFor={controlId} className="text-base font-medium">{label}</Label>
+    const detailsNode = (
         <>
-            <Label htmlFor={controlId} className="text-base font-medium">{label}</Label>
             {description && (
                 <p className={`${descriptionClassName ?? "text-sm"} text-muted-foreground break-words`}>{description}</p>
             )}
             {note && (
-                <p className="text-sm text-warning break-words">{note}</p>
+                <p className={`text-sm break-words ${getIndicatorTextColor('warning')}`}>{note}</p>
             )}
         </>
     )
 
     if (controlOnMobileTop) {
         return (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-lg border p-4 sm:items-center sm:gap-x-6">
-                <div className="col-start-1 row-start-1 min-w-0"><Label htmlFor={controlId} className="text-base font-medium">{label}</Label></div>
-                <div className="col-start-1 row-start-2 min-w-0 space-y-0.5">
-                    {description && <p className={`${descriptionClassName ?? "text-sm"} text-muted-foreground break-words`}>{description}</p>}
-                    {note && <p className="text-sm text-warning break-words">{note}</p>}
-                </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-lg border bg-card p-4 sm:items-center sm:gap-x-6">
+                <div className="col-start-1 row-start-1 min-w-0">{labelNode}</div>
+                <div className="col-start-1 row-start-2 min-w-0 space-y-0.5">{detailsNode}</div>
                 <div className="col-start-2 row-span-2 row-start-1 self-center">{children}</div>
             </div>
         )
@@ -152,8 +160,11 @@ function SettingItem({
     // it only when the card is genuinely too narrow. Wrapping on content beats a
     // fixed breakpoint: a short description never leaves a dead gap beside it.
     return (
-        <div className={`rounded-lg border p-4 ${stacked ? 'flex flex-col gap-3' : 'flex flex-wrap items-center justify-between gap-x-6 gap-y-3'}`}>
-            <div className={`min-w-0 space-y-0.5${stacked ? '' : ' flex-1 basis-[280px]'}`}>{text}</div>
+        <div className={`rounded-lg border bg-card p-4 ${stacked ? 'flex flex-col gap-3' : 'flex flex-wrap items-center justify-between gap-x-6 gap-y-3'}`}>
+            <div className={`min-w-0 space-y-0.5${stacked ? '' : ' flex-1 basis-[280px]'}`}>
+                {labelNode}
+                {detailsNode}
+            </div>
             <div className={`flex [&>*]:max-w-full${stacked ? ' w-full' : ' w-full flex-shrink-0 sm:w-auto'}`}>
                 {children}
             </div>
@@ -564,14 +575,10 @@ export function SettingsModal() {
 
                 {/* Appearance Tab */}
                 <TabsContent value="appearance" className="min-w-0 w-full space-y-6 mt-0">
-                    <div>
-                        <h3 className="text-lg font-medium">
-                            {t("Appearance")}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                            {t("Customize how TraceGuard looks and opens")}
-                        </p>
-                    </div>
+                    <SettingsSectionHeader
+                        title={t("Appearance")}
+                        description={t("Customize how TraceGuard looks and opens")}
+                    />
                     <Separator />
                     <div className="space-y-4">
                         <SettingItem
@@ -585,7 +592,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -607,7 +614,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -621,14 +628,10 @@ export function SettingsModal() {
 
                 {/* Privacy Tab */}
                 <TabsContent value="privacy" className="min-w-0 w-full space-y-6 mt-0">
-                    <div>
-                        <h3 className="text-lg font-medium">
-                            {t("Privacy")}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                            {t("Configure analysis, local AI, and rating lookups")}
-                        </p>
-                    </div>
+                    <SettingsSectionHeader
+                        title={t("Privacy")}
+                        description={t("Configure analysis, local AI, and rating lookups")}
+                    />
                     <Separator />
                     <div className="space-y-4">
                         <SettingItem
@@ -784,14 +787,10 @@ export function SettingsModal() {
 
                 {/* Notifications Tab */}
                 <TabsContent value="notifications" className="min-w-0 w-full space-y-6 mt-0">
-                    <div>
-                        <h3 className="text-lg font-medium">
-                            {t("Notifications")}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">
-                            {t("Choose which alerts TraceGuard sends and how often")}
-                        </p>
-                    </div>
+                    <SettingsSectionHeader
+                        title={t("Notifications")}
+                        description={t("Choose which alerts TraceGuard sends and how often")}
+                    />
                     <Separator />
                     <div className="space-y-4">
                         <SettingItem
@@ -811,7 +810,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[150px]">
+                                <SelectTrigger className="w-full sm:w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -850,6 +849,7 @@ export function SettingsModal() {
                             label={t("Weekly digest")}
                             description={t("Show a once-a-week summary of personal-info entries, low-scoring sites, and tracker companies. Computed on this device.")}
                             controlId="weekly-digest"
+                            controlOnMobileTop
                         >
                             <Switch
                                 id="weekly-digest"
@@ -865,15 +865,15 @@ export function SettingsModal() {
 
                 {/* Domain Lists Tab */}
                 <TabsContent value="domain-lists" className="min-w-0 w-full space-y-6 mt-0">
-                    <div>
-                        <h3 className="text-lg font-medium">{t("Allowed and flagged sites")}</h3>
-                        <p className="text-sm text-muted-foreground">{t("Set reputation overrides for specific domains. Allowed domains also exempt personal-info entries from risk penalties.")}</p>
-                    </div>
+                    <SettingsSectionHeader
+                        title={t("Allowed and flagged sites")}
+                        description={t("Set reputation overrides for specific domains. Allowed domains also exempt personal-info entries from risk penalties.")}
+                    />
                     <Separator />
                     
                     <div className="space-y-6">
                         <div className="space-y-4">
-                            <h4 className="text-sm font-medium">{t("Allowed sites")}</h4>
+                            <h4 className="text-base font-medium">{t("Allowed sites")}</h4>
                             <p className="text-sm text-muted-foreground">{t("Reputation is set to clean. Personal-info entries are recorded without risk penalties or alerts.")}</p>
                             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                                 <Input 
@@ -928,7 +928,7 @@ export function SettingsModal() {
                         <Separator />
 
                         <div className="space-y-4">
-                            <h4 className="text-sm font-medium">{t("Flagged sites")}</h4>
+                            <h4 className="text-base font-medium">{t("Flagged sites")}</h4>
                             <p className="text-sm text-muted-foreground">{t("These domains receive a critical reputation score and are treated as high risk.")}</p>
                             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                                 <Input 
@@ -984,10 +984,10 @@ export function SettingsModal() {
 
                 {/* Data Tab */}
                 <TabsContent value="data" className="min-w-0 w-full space-y-6 mt-0">
-                    <div>
-                        <h3 className="text-lg font-medium">{t("Data")}</h3>
-                        <p className="text-sm text-muted-foreground">{t("Manage your data storage, exports, and deletions")}</p>
-                    </div>
+                    <SettingsSectionHeader
+                        title={t("Data")}
+                        description={t("Manage your data storage, exports, and deletions")}
+                    />
                     <Separator />
                     
                     <div className="space-y-4">
@@ -1002,7 +1002,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[160px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {!RETENTION_OPTIONS.includes(logRetentionDays) && (
                                         <SelectItem value={String(logRetentionDays)}>{t("Custom")} ({logRetentionDays})</SelectItem>
@@ -1025,7 +1025,7 @@ export function SettingsModal() {
                                 setDatabaseRefreshDays(Number(value) as 0 | 1 | 3 | 7 | 14 | 30)
                                 handleChange()
                             }}>
-                                <SelectTrigger className="w-full sm:w-[150px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="0">{t("Off")}</SelectItem>
                                     <SelectItem value="1">{t("1 day")}</SelectItem>
@@ -1042,7 +1042,7 @@ export function SettingsModal() {
                         </p>
 
                         {/* Storage Usage */}
-                        <div className="rounded-lg border p-4">
+                        <div className="rounded-lg border bg-card p-4">
                             <div className={`flex flex-wrap items-center justify-between gap-y-2${storageInfo.quota > 0 ? " mb-4" : ""}`}>
                                 <div className="space-y-0.5 min-w-0">
                                     <Label className="text-base font-medium">{t("Storage Used")}</Label>
@@ -1053,7 +1053,7 @@ export function SettingsModal() {
                             </div>
                             {storageInfo.quota > 0 && <Progress value={storagePercentage} className="h-2" />}
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                 <Label className="text-base font-medium">{t("Export Data")}</Label>
                                 <p className="text-sm text-muted-foreground break-words">{t("Save a JSON backup, with optional password encryption")}</p>
@@ -1068,7 +1068,7 @@ export function SettingsModal() {
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                 <Label className="text-base font-medium">{t("Clear Data")}</Label>
                                 <p className="text-sm text-muted-foreground break-words">{t("Clear activity logs or reset your privacy score and its history")}</p>
@@ -1115,7 +1115,7 @@ export function SettingsModal() {
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                 <Label className="text-base font-medium">{t("Reset to Defaults")}</Label>
                                 <p className="text-sm text-muted-foreground break-words">{t("Restore default settings. Activity logs and site lists stay unchanged.")}</p>
@@ -1143,7 +1143,7 @@ export function SettingsModal() {
                             </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-destructive/50 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-destructive/50 bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                  <Label className="text-base font-medium text-destructive">{t("Danger Zone")}</Label>
                                  <p className="text-sm text-muted-foreground break-words">{t("Permanently remove all TraceGuard data from this browser")}</p>
@@ -1175,22 +1175,20 @@ export function SettingsModal() {
 
                 {/* About Tab */}
                 <TabsContent value="about" className="min-w-0 w-full space-y-6 mt-0">
-                    <div>
-                        <h3 className="text-lg font-medium">{t("About TraceGuard")}</h3>
-                        <p className="text-sm text-muted-foreground">
-                            {t("Version details and local diagnostics")}
-                        </p>
-                    </div>
+                    <SettingsSectionHeader
+                        title={t("About TraceGuard")}
+                        description={t("Version details and local diagnostics")}
+                    />
                     <Separator />
-                    <div className="rounded-lg border p-4 space-y-4">
+                    <div className="rounded-lg border bg-card p-4 space-y-4">
                         <div className="grid min-w-0 grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                             <div>
-                                <p className="text-muted-foreground text-xs">{t("Version")}</p>
-                                <p className="font-mono font-medium">{manifestVersion}</p>
+                                <p className="text-xs text-muted-foreground">{t("Version")}</p>
+                                <p className="font-medium tabular-nums">{manifestVersion}</p>
                             </div>
                             <div>
-                                <p className="text-muted-foreground text-xs">{t("Schema")}</p>
-                                <p className="font-mono font-medium">v{schemaVersion}</p>
+                                <p className="text-xs text-muted-foreground">{t("Schema")}</p>
+                                <p className="font-medium tabular-nums">v{schemaVersion}</p>
                             </div>
                         </div>
                         <Separator />
@@ -1199,7 +1197,7 @@ export function SettingsModal() {
                         </p>
                     </div>
 
-                    <section aria-labelledby="diagnostics-heading" className="space-y-4 rounded-lg border bg-card p-4 sm:p-5">
+                    <section aria-labelledby="diagnostics-heading" className="space-y-4 rounded-lg border bg-card p-4">
                         <div className="flex min-w-0 items-start justify-between gap-4">
                             <div className="min-w-0 flex-1 space-y-1">
                                 <h4 id="diagnostics-heading" className="text-base font-medium">

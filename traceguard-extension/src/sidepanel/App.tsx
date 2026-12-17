@@ -25,7 +25,7 @@ function HeaderAuthStatus({ t }: { t: any }) {
         <Button 
             variant="ghost" 
             size="icon" 
-            className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+            className="text-muted-foreground hover:text-foreground"
             onClick={() => lock()}
             title={t("Lock Vault")}
         >
@@ -65,7 +65,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-1">
                         <ShieldUser className="size-6 text-foreground shrink-0" />
-                        <span className="truncate font-semibold text-lg text-foreground">
+                        <span className="truncate text-base font-semibold text-foreground">
                             TraceGuard
                         </span>
                     </div>
@@ -75,7 +75,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
 
                 <div className="space-y-3 flex-1 min-h-0 overflow-y-auto">
                     <ScoreRing ups={state.ups} />
-                    {currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} />}
+                    {currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} compact />}
                     <SiteDetails currentSite={currentSite} variant={isPopup ? 'popup' : 'sidepanel'} />
                 </div>
                 <Actions />

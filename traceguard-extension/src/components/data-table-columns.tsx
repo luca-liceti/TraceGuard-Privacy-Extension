@@ -14,7 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor } from "@/lib/theme-utils"
+import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor, getStatusBadgeClass } from "@/lib/theme-utils"
 import { getSafetyLabel } from "@/lib/risk-utils"
 // Type-only import, so this does not create a runtime cycle with data-table.tsx.
 import type { SiteVisit } from "./data-table"
@@ -53,7 +53,7 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
     cell: ({ row }) => {
       const level = row.getValue("safetyLevel") as string
       return (
-        <Badge variant="secondary" className={`px-2.5 py-0.5 ${getSafetyBgColor(level)} ${getSafetyTextColor(level)}`}>
+        <Badge variant="secondary" className={`${getSafetyBgColor(level)} ${getSafetyTextColor(level)}`}>
           {t(getSafetyLabel(level))}
         </Badge>
       )
@@ -104,7 +104,7 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
       if (count === undefined || count === null) return <div className="text-muted-foreground text-xs">—</div>
       if (count === 0) return <div>0</div>
       return (
-        <Badge variant="secondary" className="text-xs bg-warning/20 text-warning border-transparent">
+        <Badge variant="outline" className={`text-xs shadow-none ${getStatusBadgeClass("warning")}`}>
           {count}
         </Badge>
       )

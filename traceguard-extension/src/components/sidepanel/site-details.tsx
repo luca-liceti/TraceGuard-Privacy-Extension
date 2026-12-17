@@ -16,7 +16,7 @@ import { Loader2 } from "lucide-react"
 import { PendingLabel } from "@/components/ui/pending"
 import { getSafetyConfig, scoreToGrade, SAFETY_CONFIGS } from "@/lib/risk-utils"
 import { POLICY_UNRATED_SCORE, WSS_WEIGHTS } from "@/lib/scoring"
-import { getGradeTextColor } from "@/lib/theme-utils"
+import { getGradeTextColor, getIndicatorTextColor } from "@/lib/theme-utils"
 import { SiteRiskData } from "@/lib/types"
 import { stoppedCount } from "@/lib/tracker-status"
 import { useSettings } from "@/lib/useStorage"
@@ -238,7 +238,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
             <Card>
                 <CardHeader className="p-4 flex flex-row items-center gap-2 space-y-0">
                     <Globe className="h-4 w-4 text-muted-foreground" />
-                    <CardTitle className="text-sm font-medium">{t("Website Safety")}</CardTitle>
+                    <CardTitle className="text-sm">{t("Website Safety")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                     <CardDescription>
@@ -280,12 +280,12 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
             {/* Header */}
             <CardHeader className="p-4 pb-4 border-b">
                 <div className="flex items-center justify-between">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">{t("Website Safety")}</CardTitle>
-                    <Badge className={`${getSafetyConfig(currentSiteWSS).bgColor} ${getSafetyConfig(currentSiteWSS).borderColor} ${getSafetyConfig(currentSiteWSS).color} hover:${getSafetyConfig(currentSiteWSS).bgColor} shadow-none font-medium`}>
+                    <CardTitle className="text-sm">{t("Website Safety")}</CardTitle>
+                    <Badge className={`${getSafetyConfig(currentSiteWSS).bgColor} ${getSafetyConfig(currentSiteWSS).borderColor} ${getSafetyConfig(currentSiteWSS).color} shadow-none font-medium`}>
                         {t(getSafetyConfig(currentSiteWSS).label)}
                     </Badge>
                 </div>
-                <div className={`text-3xl font-bold ${getSafetyConfig(currentSiteWSS).color} flex items-center gap-2 mt-1`}>
+                <div className={`text-3xl font-bold tabular-nums ${getSafetyConfig(currentSiteWSS).color} flex items-center gap-2 mt-1`}>
                     {getWSSIcon(currentSiteWSS)}
                     {currentSiteWSS}
                 </div>
@@ -297,7 +297,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                         onClick={() => chrome.tabs.create({
                             url: chrome.runtime.getURL(`src/dashboard/index.html#/overview?viewSite=${encodeURIComponent(currentSite.domain)}`),
                         })}
-                        className="block w-fit max-w-full cursor-pointer truncate text-left hover:underline hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-sm"
+                        className="block w-fit max-w-full cursor-pointer truncate rounded-md text-left hover:underline hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                         {currentSite.domain}
                     </button>
@@ -347,7 +347,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                     <AccordionContent className="px-3 pb-3">
                                         <div className="space-y-2 text-sm">
                                             {/* Detector-specific details */}
-                                            <div className="text-muted-foreground bg-muted/30 rounded-sm px-2 py-1.5 space-y-1">
+                                            <div className="text-muted-foreground bg-muted/30 rounded-md px-2 py-1.5 space-y-1">
                                                 {key === 'reputation' && (
                                                     <>
                                                         <div className="flex justify-between">
@@ -405,7 +405,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                         <div className="flex flex-wrap justify-end gap-1">
                                                             {currentSite?.detectionDetails?.input?.types && currentSite.detectionDetails.input.types.length > 0 ? (
                                                                 currentSite.detectionDetails.input.types.map(type => (
-                                                                    <span key={type} className="px-1.5 py-0.5 bg-muted/80 text-[10px] font-medium rounded border border-border/50 capitalize">
+                                                                    <span key={type} className="rounded-full border border-border/60 bg-muted/60 px-1.5 py-0 text-[10px] font-medium capitalize">
                                                                         {t(type)}
                                                                     </span>
                                                                 ))
@@ -436,8 +436,8 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                 {key === 'policy' && (
                                                     <>
                                                         {currentSite?.detectionDetails?.policy?.source !== 'tosdr' && !settings?.enableLocalPolicyReports && (
-                                                            <div className="flex items-center gap-1.5 text-muted-foreground bg-muted/50 px-2 py-1.5 rounded-sm mb-2">
-                                                                <AlertTriangle className="h-4 w-4 shrink-0" />
+                                                            <div className="mb-2 flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1.5 text-muted-foreground">
+                                                                <AlertTriangle className={`h-4 w-4 shrink-0 ${getIndicatorTextColor('warning')}`} />
                                                                 <span className="text-xs leading-tight">
                                                                     {currentSite?.detectionDetails?.policy?.source === 'local'
                                                                         ? t("Privacy policy found, but no ToS;DR rating is available yet.")
@@ -453,7 +453,6 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                 <Button
                                                                     variant="outline"
                                                                     size="sm"
-                                                                    className="h-6 text-xs px-2 py-0"
                                                                     onClick={() => {
                                                                         chrome.tabs.create({ url: `https://tosdr.org/en/service/${currentSite!.detectionDetails!.policy!.serviceId}` });
                                                                     }}
@@ -466,8 +465,8 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                         {settings?.enableLocalPolicyReports && !policyIsRated && (
                                                             <div className="space-y-1">
                                                                 {needsPolicyCapableModel && (
-                                                                    <div className="flex items-start gap-1.5 rounded-sm bg-muted/50 px-2 py-1.5">
-                                                                        <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
+                                                                    <div className="flex items-start gap-1.5 rounded-md bg-muted/50 px-2 py-1.5">
+                                                                        <AlertTriangle className={`h-4 w-4 shrink-0 ${getIndicatorTextColor('warning')}`} />
                                                                         <div className="space-y-1">
                                                                             <p className="text-xs leading-tight">
                                                                                 {t('{{model}} writes summaries but cannot hold a whole policy.', { model: selectedModel })}

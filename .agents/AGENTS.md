@@ -27,6 +27,14 @@
 - Steering must be visible and reversible. An assistant that quietly optimises the user's behaviour is a dark pattern aimed at a good end.
 - When proposing or reviewing a feature, state its classification and act on it: strengthen a persuasion, label a context, leave an entitlement alone, cut a decoration. A persuasion that cannot name a behaviour does not go on the roadmap. See `adr/0010-behaviour-change-as-the-goal.md` and `adr/0011-behaviour-test-boundary.md`.
 
+## Design consistency
+
+- Every surface uses the shadcn/ui primitives and tokens in `src/components/ui` (see `components.json`). New sections come from shadcn blocks or templates; custom elements still follow the same tokens, spacing, radii, and variants.
+- Do not hardcode Tailwind palette colors in pages or components. Use semantic tokens or the helpers in `src/lib/theme-utils.ts` (`getStatusBadgeClass`, `getSafetyBarColor`, `getIndicatorTextColor`) and `SAFETY_CONFIGS`/`STATUS_CONFIGS` in `src/lib/risk-utils.ts`, which carry their own light and dark variants.
+- Compose pages from the shared primitives in `src/components/traceguard/`: `PageHeader` for the title, description, and meta line, `EmptyStateCard` for empty data, `EmptyFilterState` for filtered-to-zero lists, and `PageSectionHeading` for sub-sections. Keep page roots as fragments so `Layout` owns the `gap-4 md:gap-6` rhythm.
+- Top-level cards use `Card` with `CardHeader`, `CardTitle`, `CardDescription`, and `CardContent`. Inline rows use `rounded-lg border bg-card p-4`, nested boxes use `rounded-md`, and badges and score pills use `rounded-full`. Card titles use `CardTitle` (`text-lg font-semibold leading-none tracking-tight`), card padding is `p-6`, and metric values use `tabular-nums`.
+- Search toolbars use `Input` with `h-9 pl-8` and a `Search` icon at `left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground`. Filters and toolbar buttons use `h-9`. Stack settings rows when the description is long or the control is wide instead of shrinking the text. Put icons on settings tabs only; row delete buttons are the one exception.
+
 ## Branches
 
 - `main` stays shippable and is never touched by work in progress. Releases are cut from `main` by tagging, so a tag on a commit that exists only on `dev` is not a release.

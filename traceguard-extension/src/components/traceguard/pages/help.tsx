@@ -33,6 +33,8 @@ import {
 } from "@/components/ui/accordion"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { PageHeader, PageSectionHeading } from "@/components/traceguard/page-header"
+import { EmptyFilterState } from "@/components/traceguard/empty-state"
 
 const ISSUE_URL = "https://github.com/luca-liceti/TraceGuard-Privacy-Extension/issues"
 
@@ -244,54 +246,55 @@ export default function HelpPage() {
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8">
-      <section className="rounded-xl border bg-card p-6 md:p-8">
-        <div className="mx-auto max-w-2xl space-y-4 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted text-foreground">
-            <BookOpen className="h-5 w-5" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">{t("Help & Documentation")}</h1>
-          <p className="text-muted-foreground">{t(helpText.intro)}</p>
-          <div className="relative mx-auto max-w-xl">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label={t(helpText.search)}
-              placeholder={t(helpText.searchPlaceholder)}
-              className="pl-9"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-            />
-          </div>
-        </div>
-      </section>
+    <>
+      <PageHeader
+        title={t("Help & Documentation")}
+        description={t(helpText.intro)}
+      />
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input
+          aria-label={t(helpText.search)}
+          placeholder={t(helpText.searchPlaceholder)}
+          className="h-9 pl-8"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+        />
+      </div>
 
       {!query && (
         <section aria-label={t(helpText.topics)} className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <button type="button" onClick={() => scrollTo("faq-section")} className="rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Card className="h-full transition-colors hover:bg-muted/40">
-              <CardHeader>
-                <FileText className="mb-1 h-6 w-6 text-primary" />
-                <CardTitle className="text-base">{t(helpText.guides)}</CardTitle>
-                <CardDescription>{t(helpText.guidesDescription)}</CardDescription>
-              </CardHeader>
+          <button type="button" onClick={() => scrollTo("faq-section")} className="group rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="h-full transition-colors group-hover:bg-muted/40">
+              <CardContent className="flex gap-4 p-6">
+                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <CardTitle>{t(helpText.guides)}</CardTitle>
+                  <CardDescription>{t(helpText.guidesDescription)}</CardDescription>
+                </div>
+              </CardContent>
             </Card>
           </button>
-          <button type="button" onClick={() => scrollTo("troubleshooting-section")} className="rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Card className="h-full transition-colors hover:bg-muted/40">
-              <CardHeader>
-                <Wrench className="mb-1 h-6 w-6 text-primary" />
-                <CardTitle className="text-base">{t("Troubleshooting")}</CardTitle>
-                <CardDescription>{t(helpText.troubleshootingDescription)}</CardDescription>
-              </CardHeader>
+          <button type="button" onClick={() => scrollTo("troubleshooting-section")} className="group rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="h-full transition-colors group-hover:bg-muted/40">
+              <CardContent className="flex gap-4 p-6">
+                <Wrench className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <CardTitle>{t("Troubleshooting")}</CardTitle>
+                  <CardDescription>{t(helpText.troubleshootingDescription)}</CardDescription>
+                </div>
+              </CardContent>
             </Card>
           </button>
-          <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer" className="rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <Card className="h-full transition-colors hover:bg-muted/40">
-              <CardHeader>
-                <MessageSquare className="mb-1 h-6 w-6 text-primary" />
-                <CardTitle className="text-base">{t("Report an Issue")}</CardTitle>
-                <CardDescription>{t(helpText.issueDescription)}</CardDescription>
-              </CardHeader>
+          <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer" className="group rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Card className="h-full transition-colors group-hover:bg-muted/40">
+              <CardContent className="flex gap-4 p-6">
+                <MessageSquare className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <CardTitle>{t("Report an Issue")}</CardTitle>
+                  <CardDescription>{t(helpText.issueDescription)}</CardDescription>
+                </div>
+              </CardContent>
             </Card>
           </a>
         </section>
@@ -299,22 +302,19 @@ export default function HelpPage() {
 
       {(filteredFaq.length > 0 || !query) && (
         <section id="faq-section" className="scroll-mt-6 space-y-4">
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-semibold"><FileText className="h-5 w-5 text-muted-foreground" />{t(helpText.guides)}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t(helpText.learn)}</p>
-          </div>
+          <PageSectionHeading icon={FileText} title={t(helpText.guides)} description={t(helpText.learn)} />
           <div className="grid gap-4">
             {filteredFaq.map((category) => {
               const Icon = category.icon
               return (
                 <Card key={category.category}>
-                  <CardHeader className="border-b pb-3">
-                    <CardTitle className="flex items-center gap-2 text-base"><Icon className="h-5 w-5 text-primary" />{category.category}</CardTitle>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2"><Icon className="h-5 w-5 text-primary" aria-hidden="true" />{category.category}</CardTitle>
                   </CardHeader>
-                  <CardContent className="pt-2">
+                  <CardContent className="pt-0">
                     <Accordion type="single" collapsible className="w-full">
                       {category.items.map((item) => (
-                        <AccordionItem key={item.question} value={item.question}>
+                        <AccordionItem key={item.question} value={item.question} className="last:border-b-0">
                           <AccordionTrigger className="text-left font-medium">{item.question}</AccordionTrigger>
                           <AccordionContent className="leading-relaxed text-muted-foreground">{item.answer}</AccordionContent>
                         </AccordionItem>
@@ -330,15 +330,12 @@ export default function HelpPage() {
 
       {(filteredTroubleshooting.length > 0 || !query) && (
         <section id="troubleshooting-section" className="scroll-mt-6 space-y-4">
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-semibold"><Wrench className="h-5 w-5 text-muted-foreground" />{t("Troubleshooting")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t(helpText.practical)}</p>
-          </div>
+          <PageSectionHeading icon={Wrench} title={t("Troubleshooting")} description={t(helpText.practical)} />
           <Card>
-            <CardContent className="px-6 py-2">
+            <CardContent className="px-6 pb-6 pt-2">
               <Accordion type="single" collapsible className="w-full">
                 {filteredTroubleshooting.map((item) => (
-                  <AccordionItem key={item.problem} value={item.problem}>
+                  <AccordionItem key={item.problem} value={item.problem} className="last:border-b-0">
                     <AccordionTrigger className="text-left font-medium">{item.problem}</AccordionTrigger>
                     <AccordionContent className="leading-relaxed text-muted-foreground">{item.solution}</AccordionContent>
                   </AccordionItem>
@@ -351,56 +348,54 @@ export default function HelpPage() {
 
       {!query && (
         <section className="space-y-4">
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-semibold"><Shield className="h-5 w-5 text-muted-foreground" />{t("Permission Transparency")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t(helpText.permissionsDescription)}</p>
+          <PageSectionHeading icon={Shield} title={t("Permission Transparency")} description={t(helpText.permissionsDescription)} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {[
+              { icon: ScanEye, title: t(helpText.websiteAccess), description: t(helpText.websiteAccessDescription) },
+              { icon: PanelRight, title: t(helpText.tabs), description: t(helpText.tabsDescription) },
+              { icon: Database, title: t(helpText.localStorage), description: t(helpText.localStorageDescription) },
+              { icon: ShieldCheck, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
+            ].map(({ icon: Icon, title, description }) => (
+              <Card key={title}>
+                <CardContent className="flex gap-4 p-6">
+                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0 space-y-1">
+                    <CardTitle>{title}</CardTitle>
+                    <CardDescription>{description}</CardDescription>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
-          <Card>
-            <CardContent className="grid gap-6 p-6 md:grid-cols-2">
-              <div className="flex gap-3">
-                <ScanEye className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.websiteAccess)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.websiteAccessDescription)}</p></div>
-              </div>
-              <div className="flex gap-3">
-                <PanelRight className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.tabs)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.tabsDescription)}</p></div>
-              </div>
-              <div className="flex gap-3">
-                <Database className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.localStorage)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.localStorageDescription)}</p></div>
-              </div>
-              <div className="flex gap-3">
-                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><h3 className="font-medium">{t(helpText.optionalRequests)}</h3><p className="mt-1 text-sm text-muted-foreground">{t(helpText.optionalRequestsDescription)}</p></div>
-              </div>
-            </CardContent>
-          </Card>
         </section>
       )}
 
       {!query && (
-        <Card className="bg-muted/40">
-          <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="flex items-center gap-2 font-semibold"><MessageSquare className="h-4 w-4 text-muted-foreground" />{t(helpText.moreHelp)}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t(helpText.reportDescription)}</p>
+        <Card>
+          <CardHeader className="flex flex-col gap-4 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-muted-foreground" aria-hidden="true" />{t(helpText.moreHelp)}</CardTitle>
+              <CardDescription>{t(helpText.reportDescription)}</CardDescription>
             </div>
             <Button asChild variant="outline">
-              <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" />{t("Report an Issue")}</a>
+              <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("Report an Issue")}</a>
             </Button>
-          </CardContent>
+          </CardHeader>
         </Card>
       )}
 
       {query && filteredFaq.length === 0 && filteredTroubleshooting.length === 0 && (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
-            <Search className="h-8 w-8 text-muted-foreground" />
-            <div><h2 className="font-medium">{t("No results found")}</h2><p className="mt-1 text-sm text-muted-foreground">{t(helpText.searchEmpty)}</p></div>
-            <Button variant="outline" onClick={() => setSearchQuery("")}>{t("Clear Search")}</Button>
+          <CardContent className="p-0">
+            <EmptyFilterState
+              title={t("No results found")}
+              description={t(helpText.searchEmpty)}
+              actionLabel={t("Clear Search")}
+              onAction={() => setSearchQuery("")}
+            />
           </CardContent>
         </Card>
       )}
-    </div>
+    </>
   )
 }

@@ -237,11 +237,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (showPrivacyPolicy) {
       return (
         <div className="flex min-h-screen flex-col bg-background">
-          <div className="p-6">
-            <Button variant="outline" onClick={() => setShowPrivacyPolicy(false)}>
-              {t("← Back to Setup")}</Button>
-          </div>
-          <div className="flex-1 overflow-auto">
+          <div className="flex flex-1 flex-col gap-4 overflow-auto p-4 md:gap-6 md:p-6">
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setShowPrivacyPolicy(false)}>
+                {t("← Back to Setup")}</Button>
+            </div>
             <PrivacyPolicyPage />
           </div>
         </div>
@@ -255,7 +255,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <div className="flex aspect-square size-8 items-center justify-center mx-auto mb-2">
               <ShieldUser className="size-6 text-foreground" />
             </div>
-            <CardTitle className="text-xl">{t("Secure Your Vault")}</CardTitle>
+            <CardTitle>{t("Secure Your Vault")}</CardTitle>
             <CardDescription>
               {t("Create a Master Password to encrypt your privacy logs.")}</CardDescription>
           </CardHeader>
@@ -319,7 +319,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                       /[^A-Za-z0-9]/.test(password),
                     ];
                     const strength = checks.filter(Boolean).length;
-                    const colors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-emerald-500'];
+                    const colors = ['bg-destructive', 'bg-alert', 'bg-warning', 'bg-success'];
                     const labels = [t('Weak'), t('Fair'), t('Good'), t('Strong')];
                     return (
                       <div className="space-y-1">
@@ -376,7 +376,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <div className="flex aspect-square size-8 items-center justify-center mx-auto mb-2">
               <ShieldUser className="size-6 text-foreground" />
             </div>
-            <CardTitle className="text-xl">{t("Vault Locked")}</CardTitle>
+            <CardTitle>{t("Vault Locked")}</CardTitle>
             <CardDescription>
               {t("Enter your Master Password to access your privacy logs.")}</CardDescription>
           </CardHeader>
@@ -405,7 +405,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   </div>
                 )}
                 <Button type="submit" className="w-full" disabled={loading || backoffSeconds > 0 || !password}>
-                  <Key className="mr-2 h-4 w-4" />
+                  <Key className="h-4 w-4" />
                   {backoffSeconds > 0
                     ? t("Retrying in {{seconds}}s", { seconds: backoffSeconds })
                     : loading ? <PendingLabel label={t("Unlocking...")} /> : t("Unlock Vault")}

@@ -21,6 +21,9 @@ import { Toggle } from "@/components/ui/toggle"
 import { toast } from "@/components/ui/toast"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { ScoreBadge, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
+import { PageHeader } from "@/components/traceguard/page-header"
+import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
+import { getStatusBadgeClass } from "@/lib/theme-utils"
 import { captureError } from "@/lib/diagnostics"
 import { buildWeeklyDigest } from "@/lib/digest"
 import type { WeeklyDigest } from "@/lib/digest"
@@ -198,7 +201,7 @@ function AllowNote() {
 function DataBadge({ fieldType }: { fieldType: string }) {
     const { t } = useTranslation()
     return (
-        <Badge variant="outline" className="whitespace-nowrap px-2 py-0 text-xs font-medium shadow-none">
+        <Badge variant="outline" className="whitespace-nowrap font-medium shadow-none">
             {t(fieldType)}
         </Badge>
     )
@@ -206,7 +209,7 @@ function DataBadge({ fieldType }: { fieldType: string }) {
 
 function ReasonBadge({ label }: { label: string }) {
     return (
-        <Badge className="gap-1 whitespace-nowrap border-warning/50 bg-warning/15 px-2 py-0 text-xs font-medium text-amber-800 shadow-none hover:bg-warning/15 dark:text-warning">
+        <Badge variant="outline" className={`gap-1 whitespace-nowrap font-medium shadow-none ${getStatusBadgeClass('warning')}`}>
             <TriangleAlert className="h-3 w-3" aria-hidden="true" />
             {label}
         </Badge>
@@ -237,20 +240,6 @@ function sortSites(sites: SiteLedgerEntry[], sort: SortState): SiteLedgerEntry[]
     })
 }
 
-function EmptyFilterState({ onClear }: { onClear: () => void }) {
-    const { t } = useTranslation()
-    return (
-        <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-            <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            <p className="text-sm font-medium">{t("No sites match these filters")}</p>
-            <p className="text-xs text-muted-foreground">{t("Try a different search, data type, or clear the filters.")}</p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={onClear}>
-                {t("Clear filters")}
-            </Button>
-        </div>
-    )
-}
-
 /**
  * THE WEEK'S DIGEST, AT THE TOP OF THE PAGE THAT OWNS THE DATA
  *
@@ -265,10 +254,10 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
 
     return (
         <Card role="region" aria-label={t("Weekly digest")}>
-            <CardContent className="flex flex-col gap-4 p-4 sm:px-6 md:flex-row md:items-start md:justify-between">
+            <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-start md:justify-between">
                 <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                    <h2 className="text-sm font-medium">{t("Last 7 days")}</h2>
+                    <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                    <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Last 7 days")}</h2>
                     <span className="text-xs text-muted-foreground">{t("from data stored on this device")}</span>
                 </div>
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3 sm:gap-8">
@@ -315,7 +304,7 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
                                             title={t("View details")}
                                             aria-label={`${t("View details")}: ${site.domain} (${site.wss})`}
                                             onClick={() => openSiteDetails(site.domain)}
-                                            className="rounded-sm hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                            className="rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                         >
                                             {site.domain} ({site.wss})
                                         </button>
@@ -340,7 +329,7 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
                                         <Badge
                                             key={organization}
                                             variant="outline"
-                                            className="px-2 py-0 text-xs font-normal text-muted-foreground shadow-none"
+                                            className="font-normal text-muted-foreground shadow-none"
                                         >
                                             {organization}
                                         </Badge>
@@ -443,48 +432,38 @@ export default function ExposurePage() {
 
     return (
         <>
-            <div>
-                <h1 className="text-3xl font-bold tracking-tight">{t("Your Footprint")}</h1>
-                <p className="mt-2 text-muted-foreground">
-                    {t("What you have handed over, and which tracker companies loaded on those sites. Built from your own browsing, stored only on this device.")}
-                </p>
-                {!isLoading && report.totals.sitesVisited > 0 && (
-                    <p className="mt-1 text-sm text-muted-foreground/80">
-                        {report.totals.sitesVisited === 1
-                            ? t("Based on one site analyzed on this device.")
-                            : t("Based on {{count}} sites analyzed on this device.", { count: report.totals.sitesVisited })}
-                    </p>
-                )}
-            </div>
+            <PageHeader
+                title={t("Your Footprint")}
+                description={t("What you have handed over, and which tracker companies loaded on those sites. Built from your own browsing, stored only on this device.")}
+                meta={!isLoading && report.totals.sitesVisited > 0
+                    ? (report.totals.sitesVisited === 1
+                        ? t("Based on one site analyzed on this device.")
+                        : t("Based on {{count}} sites analyzed on this device.", { count: report.totals.sitesVisited }))
+                    : undefined}
+            />
 
             {!isLoading && digest.hasActivity && <WeeklyDigestStrip digest={digest} />}
 
             {isLoading ? (
                 <div className="text-sm text-muted-foreground"><LoadingSpinner label={t("Loading...")} /></div>
             ) : !report.hasData ? (
-                <Card>
-                    <CardHeader className="flex flex-row items-center gap-2 space-y-0">
-                        <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                        <CardTitle className="text-sm font-medium">{t("Nothing to show yet")}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-0">
-                        <CardDescription>
-                            {t("This page fills in as you browse. It lists the personal data you enter, the sites that received it, and the companies whose trackers loaded alongside.")}
-                        </CardDescription>
-                    </CardContent>
-                </Card>
+                <EmptyStateCard
+                    icon={ShieldCheck}
+                    title={t("Nothing to show yet")}
+                    description={t("This page fills in as you browse. It lists the personal data you enter, the sites that received it, and the companies whose trackers loaded alongside.")}
+                />
             ) : (
                 <Card>
                     <Tabs value={tab} onValueChange={value => setTab(value as TabKey)}>
-                        <CardHeader className="flex flex-col gap-4 space-y-0 p-4 sm:px-6 sm:py-4">
+                        <CardHeader className="flex flex-col gap-4 space-y-0 p-6">
                             <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="space-y-1">
-                                    <h2 className="text-base font-semibold leading-none tracking-tight">
+                                <div className="min-w-0 space-y-1">
+                                    <CardTitle>
                                         {tab === 'sites'
                                             ? t("Sites that hold your data")
                                             : t("Tracker companies on your sites")}
-                                    </h2>
-                                    <CardDescription className="text-sm">
+                                    </CardTitle>
+                                    <CardDescription>
                                         {tab === 'sites'
                                             ? t("Every site where you entered personal data. Click a column to sort.")
                                             : t("Ranked by how many sites you visited loaded each company.")}
@@ -495,73 +474,76 @@ export default function ExposurePage() {
                                     <TabsTrigger value="trackers">{t("Tracker companies")} ({report.totals.organizations})</TabsTrigger>
                                 </TabsList>
                             </div>
+                        </CardHeader>
 
-                            {tab === 'sites' && siteLedger.length > 0 && (
-                                <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-                                    <div className="relative lg:w-56">
+                        {((tab === 'sites' && siteLedger.length > 0) || (tab === 'trackers' && report.watchers.length > 0)) && (
+                            <div className="border-t p-4 sm:px-6">
+                                {tab === 'sites' ? (
+                                    <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+                                        <div className="relative lg:w-56">
+                                            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                                            <Input
+                                                value={query}
+                                                onChange={event => setQuery(event.target.value)}
+                                                placeholder={t("Search sites...")}
+                                                aria-label={t("Search sites")}
+                                                className="h-9 pl-8"
+                                            />
+                                        </div>
+                                        <Select value={activeFieldFilter} onValueChange={setFieldFilter}>
+                                            <SelectTrigger className="h-9 lg:w-44" aria-label={t("Filter by data type")}>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">{t("All data types")}</SelectItem>
+                                                {fieldTypes.map(fieldType => (
+                                                    <SelectItem key={fieldType} value={fieldType}>
+                                                        {t(fieldType)}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+                                            <Toggle
+                                                variant="outline"
+                                                size="sm"
+                                                pressed={forgottenOnly}
+                                                onPressedChange={setForgottenOnly}
+                                                aria-label={`${t("Show only sites that might be forgotten")} (${surprisingSitesCount})`}
+                                                className="h-9 px-3 text-sm font-medium"
+                                            >
+                                                {t("Might be forgotten")}
+                                                <Badge variant="secondary" className="px-1.5 py-0 text-xs">
+                                                    {surprisingSitesCount}
+                                                </Badge>
+                                            </Toggle>
+                                            <Toggle
+                                                variant="outline"
+                                                size="sm"
+                                                pressed={allowedOnly}
+                                                onPressedChange={setAllowedOnly}
+                                                aria-label={t("Show only allowed sites")}
+                                                className="h-9 px-3 text-sm font-medium"
+                                            >
+                                                {t("Allowed")}
+                                            </Toggle>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="relative sm:w-56">
                                         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                                         <Input
-                                            value={query}
-                                            onChange={event => setQuery(event.target.value)}
-                                            placeholder={t("Search sites...")}
-                                            aria-label={t("Search sites")}
+                                            value={trackerQuery}
+                                            onChange={event => setTrackerQuery(event.target.value)}
+                                            placeholder={t("Search companies...")}
+                                            aria-label={t("Search tracker companies")}
                                             className="h-9 pl-8"
                                         />
                                     </div>
-                                    <Select value={activeFieldFilter} onValueChange={setFieldFilter}>
-                                        <SelectTrigger className="h-9 lg:w-44" aria-label={t("Filter by data type")}>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">{t("All data types")}</SelectItem>
-                                            {fieldTypes.map(fieldType => (
-                                                <SelectItem key={fieldType} value={fieldType}>
-                                                    {t(fieldType)}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-                                        <Toggle
-                                            variant="outline"
-                                            size="sm"
-                                            pressed={forgottenOnly}
-                                            onPressedChange={setForgottenOnly}
-                                            aria-label={`${t("Show only sites that might be forgotten")} (${surprisingSitesCount})`}
-                                            className="h-9 px-3 text-sm font-medium"
-                                        >
-                                            {t("Might be forgotten")}
-                                            <Badge variant="secondary" className="px-1.5 py-0 text-xs">
-                                                {surprisingSitesCount}
-                                            </Badge>
-                                        </Toggle>
-                                        <Toggle
-                                            variant="outline"
-                                            size="sm"
-                                            pressed={allowedOnly}
-                                            onPressedChange={setAllowedOnly}
-                                            aria-label={t("Show only allowed sites")}
-                                            className="h-9 px-3 text-sm font-medium"
-                                        >
-                                            {t("Allowed")}
-                                        </Toggle>
-                                    </div>
-                                </div>
-                            )}
+                                )}
+                            </div>
+                        )}
 
-                            {tab === 'trackers' && report.watchers.length > 0 && (
-                                <div className="relative sm:w-64">
-                                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                                    <Input
-                                        value={trackerQuery}
-                                        onChange={event => setTrackerQuery(event.target.value)}
-                                        placeholder={t("Search companies...")}
-                                        aria-label={t("Search tracker companies")}
-                                        className="h-9 pl-8"
-                                    />
-                                </div>
-                            )}
-                        </CardHeader>
 
                         <TabsContent value="sites" className="mt-0">
                             <CardContent className="border-t p-0">
@@ -570,7 +552,12 @@ export default function ExposurePage() {
                                         {t("No personal data recorded yet.")}
                                     </p>
                                 ) : sortedSites.length === 0 ? (
-                                    <EmptyFilterState onClear={clearFilters} />
+                                    <EmptyFilterState
+                                        title={t("No sites match these filters")}
+                                        description={t("Try a different search, data type, or clear the filters.")}
+                                        actionLabel={t("Clear filters")}
+                                        onAction={clearFilters}
+                                    />
                                 ) : (
                                     <>
                                         <Table className="min-w-[880px]">
@@ -602,7 +589,7 @@ export default function ExposurePage() {
                                                                 onClick={() => openSiteDetails(site.domain)}
                                                                 title={t("View details")}
                                                                 aria-label={`${t("View details")}: ${site.domain}`}
-                                                                className="block max-w-[220px] truncate rounded-sm text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                                                className="block max-w-[220px] truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                                             >
                                                                 {site.domain}
                                                             </button>
@@ -674,11 +661,10 @@ export default function ExposurePage() {
                                         {t("No tracker organizations recorded yet.")}
                                     </p>
                                 ) : filteredWatchers.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center gap-1.5 px-6 py-12 text-center">
-                                        <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                                        <p className="text-sm font-medium">{t("No companies match this search")}</p>
-                                        <p className="text-xs text-muted-foreground">{t("Try a different company name.")}</p>
-                                    </div>
+                                    <EmptyFilterState
+                                        title={t("No companies match this search")}
+                                        description={t("Try a different company name.")}
+                                    />
                                 ) : (
                                     <>
                                         <Table className="min-w-[640px]">
@@ -712,7 +698,7 @@ export default function ExposurePage() {
                                                                         aria-controls={isOpen ? panelId : undefined}
                                                                         disabled={!hasDomains}
                                                                         className={cn(
-                                                                            "rounded-sm text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                                                                            "rounded-md text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                                                                             hasDomains && "hover:underline"
                                                                         )}
                                                                     >
@@ -741,7 +727,7 @@ export default function ExposurePage() {
                                                                             <Badge
                                                                                 key={category}
                                                                                 variant="outline"
-                                                                                className="px-2 py-0 text-xs font-normal text-muted-foreground shadow-none"
+                                                                                className="font-normal text-muted-foreground shadow-none"
                                                                             >
                                                                                 {t(categoryLabelKey(category))}
                                                                             </Badge>

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-table"
 import {
   AlertCircle,
+  Search,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -24,8 +25,9 @@ import { useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
-import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor } from "@/lib/theme-utils"
+import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor, getStatusBadgeClass } from "@/lib/theme-utils"
 import { getSafetyLabel } from "@/lib/risk-utils"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { captureError } from "@/lib/diagnostics"
@@ -304,14 +306,14 @@ function GroupedTableBody({
                       onViewDetails(s)
                     }}
                     onKeyDown={(e) => e.stopPropagation()}
-                    className="font-medium text-left hover:underline focus-visible:underline focus-visible:outline-none"
+                    className="rounded-md text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
                     {s.domain}
                   </button>
                   {isMulti && (
                     <Badge
                       variant="secondary"
-                      className="ml-1 text-[10px] px-1.5 py-0 h-4 font-mono tabular-nums bg-muted text-muted-foreground"
+                      className="ml-1 h-4 bg-muted px-1.5 py-0 text-[10px] font-medium tabular-nums text-muted-foreground"
                     >
                       ×{group.visitCount}
                     </Badge>
@@ -405,7 +407,7 @@ function GroupedTableBody({
                     )
                     : (
                       <SectionLink section="fingerprinting" label="Fingerprinting" visit={s} onViewDetails={onViewDetails} variant="pill">
-                        <Badge variant="secondary" className="text-xs bg-warning/20 text-warning border-transparent group-hover:bg-warning/30">
+                        <Badge variant="outline" className={`text-xs shadow-none group-hover:bg-warning/20 ${getStatusBadgeClass("warning")}`}>
                           {s.fingerprintingAttempts}
                         </Badge>
                       </SectionLink>
@@ -482,7 +484,7 @@ function GroupedTableBody({
                 <TableCell>
                   <Badge
                     variant="secondary"
-                    className={`px-2 py-0 text-xs ${getSafetyBgColor(visit.safetyLevel)} ${getSafetyTextColor(visit.safetyLevel)}`}
+                    className={`text-xs ${getSafetyBgColor(visit.safetyLevel)} ${getSafetyTextColor(visit.safetyLevel)}`}
                   >
                     {t(visit.safetyLevel)}
                   </Badge>
@@ -547,7 +549,7 @@ function GroupedTableBody({
                       )
                       : (
                         <SectionLink section="fingerprinting" label="Fingerprinting" visit={visit} onViewDetails={onViewDetails} variant="pill">
-                          <Badge variant="secondary" className="text-xs bg-warning/20 text-warning border-transparent group-hover:bg-warning/30">
+                          <Badge variant="outline" className={`text-xs shadow-none group-hover:bg-warning/20 ${getStatusBadgeClass("warning")}`}>
                             {visit.fingerprintingAttempts}
                           </Badge>
                         </SectionLink>
@@ -714,28 +716,37 @@ export function DataTable({
 
   return (
     <ErrorBoundary fallback={
-      <div className="flex w-full h-64 border rounded-md items-center justify-center text-muted-foreground gap-2">
+      <div className="flex w-full h-64 border rounded-lg bg-card items-center justify-center text-muted-foreground gap-2">
         <AlertCircle className="h-6 w-6" />
         <p>{t("Failed to load activity logs table")}</p>
       </div>
     }>
-    <div className="flex w-full flex-col gap-4">
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("Activity Log")}</CardTitle>
+        <CardDescription>{t("Every site visit with its score and detected signals. Click a domain to open its details.")}</CardDescription>
+      </CardHeader>
+      <CardContent className="p-0">
       {/* ── Toolbar ──────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div className="flex flex-1 items-center space-x-2">
-          <Input
-            placeholder={t("Search domain...")}
-            value={domainFilter}
-            onChange={(e) => setDomainFilter(e.target.value)}
-            className="h-8 w-[150px] lg:w-[250px]"
-          />
+      <div className="flex flex-col gap-2 border-t p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex flex-1 flex-wrap items-center gap-2">
+          <div className="relative sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              placeholder={t("Search sites...")}
+              aria-label={t("Search sites")}
+              value={domainFilter}
+              onChange={(e) => setDomainFilter(e.target.value)}
+              className="h-9 pl-8"
+            />
+          </div>
           {/* Expand / Collapse All, only shown when there are multi-visit groups */}
           {allExpandable.length > 0 && (
             <Button
               variant="outline"
               size="sm"
               onClick={toggleAll}
-              className="h-8 gap-1.5 text-xs text-muted-foreground"
+              className="h-9 gap-1.5 text-xs text-muted-foreground"
             >
               {allExpanded
                 ? <><ChevronsDownUpIcon className="size-3.5" /><span className="hidden sm:inline">{t("Collapse All")}</span></>
@@ -744,8 +755,8 @@ export function DataTable({
             </Button>
           )}
         </div>
-        <div className="flex items-center space-x-2">
-          <Button variant="outline" size="sm" onClick={() => setExportDataOpen(true)}>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" className="h-9" onClick={() => setExportDataOpen(true)}>
             <DownloadIcon />
             <span className="hidden lg:inline">{t("Export")}</span>
           </Button>
@@ -755,10 +766,10 @@ export function DataTable({
       </div>
 
       {/* ── Table ────────────────────────────────────────────────────────── */}
-      <div className="rounded-md border">
+      <div className="border-t">
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               {columns.map((col) => {
                 const id = (col as any).accessorKey ?? (col as any).id
                 const header = typeof col.header === "string" ? col.header : id
@@ -786,14 +797,14 @@ export function DataTable({
       </div>
 
       {/* ── Pagination ───────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between">
-        <div className="hidden flex-1 text-sm text-muted-foreground lg:flex">
+      <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="hidden flex-1 text-xs text-muted-foreground lg:flex">
           {t("Showing {{length}} of {{total}} sites", {
             length: pagedGroups.length,
             total: filteredGroups.length,
           })}
         </div>
-        <div className="flex w-full items-center gap-8 lg:w-fit">
+        <div className="flex w-full items-center gap-4 sm:gap-8 lg:w-fit">
           <div className="hidden items-center gap-2 lg:flex">
             <Label htmlFor="rows-per-page" className="text-sm font-medium">
               {t("Rows per page")}
@@ -802,7 +813,7 @@ export function DataTable({
               value={`${pageSize}`}
               onValueChange={(value) => setPageSize(Number(value))}
             >
-              <SelectTrigger className="w-20 h-8" id="rows-per-page">
+              <SelectTrigger className="w-20 h-9" id="rows-per-page">
                 <SelectValue placeholder={pageSize} />
               </SelectTrigger>
               <SelectContent side="top">
@@ -812,13 +823,13 @@ export function DataTable({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex w-fit items-center justify-center text-sm font-medium">
+          <div className="flex w-fit items-center justify-center text-xs font-medium">
             {t("Page {{index}} of {{count}}", { index: pageIndex + 1, count: pageCount })}
           </div>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              className="hidden h-8 w-8 p-0 lg:flex"
+              className="hidden h-9 w-9 p-0 lg:flex"
               onClick={() => setPageIndex(0)}
               disabled={pageIndex === 0}
             >
@@ -827,7 +838,7 @@ export function DataTable({
             </Button>
             <Button
               variant="outline"
-              className="h-8 w-8 p-0"
+              className="h-9 w-9 p-0"
               onClick={() => setPageIndex(i => Math.max(0, i - 1))}
               disabled={pageIndex === 0}
             >
@@ -836,7 +847,7 @@ export function DataTable({
             </Button>
             <Button
               variant="outline"
-              className="h-8 w-8 p-0"
+              className="h-9 w-9 p-0"
               onClick={() => setPageIndex(i => Math.min(pageCount - 1, i + 1))}
               disabled={pageIndex >= pageCount - 1}
             >
@@ -845,7 +856,7 @@ export function DataTable({
             </Button>
             <Button
               variant="outline"
-              className="hidden h-8 w-8 p-0 lg:flex"
+              className="hidden h-9 w-9 p-0 lg:flex"
               onClick={() => setPageIndex(pageCount - 1)}
               disabled={pageIndex >= pageCount - 1}
             >
@@ -855,7 +866,8 @@ export function DataTable({
           </div>
         </div>
       </div>
-    </div>
+      </CardContent>
+    </Card>
     </ErrorBoundary>
   )
 }

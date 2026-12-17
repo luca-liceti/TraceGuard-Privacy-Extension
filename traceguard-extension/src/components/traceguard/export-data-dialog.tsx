@@ -101,9 +101,9 @@ export function ExportDataDialog({
                 </DialogHeader>
 
                 <div className="grid gap-4 py-2">
-                    <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+                    <div className="flex items-center justify-between gap-4 rounded-lg border bg-card p-4">
                         <div className="min-w-0 space-y-0.5">
-                            <Label htmlFor="export-encrypt" className="text-sm font-medium">
+                            <Label htmlFor="export-encrypt" className="text-base font-medium">
                                 {t("Encrypt backup")}
                             </Label>
                             <p className="break-words text-sm text-muted-foreground">

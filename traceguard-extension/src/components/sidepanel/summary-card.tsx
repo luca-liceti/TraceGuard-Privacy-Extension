@@ -8,7 +8,7 @@ import { logEvent } from '@/lib/diagnostics'
 import { summarizeWithOllama, type OllamaSummaryError } from '@/lib/ai/ollama'
 import type { SummaryRequest, SummaryResult } from '@/lib/ai/types'
 
-export function SummaryCard({ request }: { request: SummaryRequest | null }) {
+export function SummaryCard({ request, compact = false }: { request: SummaryRequest | null; compact?: boolean }) {
     const { t } = useTranslation()
     const settings = useSettings()
     const [summary, setSummary] = useState<SummaryResult | null>(null)
@@ -39,14 +39,14 @@ export function SummaryCard({ request }: { request: SummaryRequest | null }) {
     }
 
     return (
-        <Card className="mb-3 border-primary/20">
-            <CardHeader className="p-4 pb-2">
-                <CardTitle className="text-sm">{t('On-device summary')}</CardTitle>
-                <CardDescription className="text-xs">
+        <Card>
+            <CardHeader className={compact ? 'p-4 pb-2' : undefined}>
+                <CardTitle className={compact ? 'text-sm' : undefined}>{t('On-device summary')}</CardTitle>
+                <CardDescription className={compact ? 'text-xs' : undefined}>
                     {t('Uses stored findings and browsing patterns. Checks for invented details. Runs only through Ollama on this device. Form entries mean typing began, not that data was submitted.')}
                 </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 pt-2 space-y-2">
+            <CardContent className={compact ? 'space-y-2 p-4 pt-2' : 'space-y-2'}>
                 {summary && summaryKey === currentKey && (
                     <div className="rounded-md bg-muted/40 p-3 text-sm" aria-live="polite">
                         <p>{summary.text}</p>
@@ -59,7 +59,7 @@ export function SummaryCard({ request }: { request: SummaryRequest | null }) {
                     </div>
                 )}
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-                <Button size="sm" variant="outline" onClick={generate} disabled={busy}>
+                <Button size={compact ? 'sm' : 'default'} variant="outline" onClick={generate} disabled={busy}>
                     {busy
                         ? <PendingLabel label={t('Creating summary…')} />
                         : summary && summaryKey === currentKey ? t('Refresh summary') : t('Create summary')}

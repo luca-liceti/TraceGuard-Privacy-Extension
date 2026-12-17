@@ -19,6 +19,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { ScoreBadge, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
+import { PageHeader } from "@/components/traceguard/page-header"
+import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
 import {
   SAFETY_BAND_ORDER,
   SAFETY_BAND_RANGES,
@@ -41,6 +43,7 @@ import type {
   SiteSortState,
 } from "@/lib/rankings"
 import { getSafetyConfig } from "@/lib/risk-utils"
+import { getSafetyBarColor } from "@/lib/theme-utils"
 import { useDetectorLogs, useExposureReport, useSettings } from "@/lib/useStorage"
 import { cn } from "@/lib/utils"
 
@@ -80,22 +83,6 @@ const DETECTOR_LABELS: Record<RankingDetectorKey, string> = {
   policy: "Privacy Policy",
 }
 
-const BAR_COLORS: Record<string, string> = {
-  excellent: "bg-emerald-500 dark:bg-success",
-  good: "bg-emerald-500 dark:bg-success",
-  fair: "bg-amber-500 dark:bg-warning",
-  poor: "bg-orange-500 dark:bg-alert",
-  critical: "bg-red-500 dark:bg-destructive",
-}
-
-const DOT_COLORS: Record<SafetyBand, string> = {
-  Critical: "bg-red-500 dark:bg-destructive",
-  Poor: "bg-orange-500 dark:bg-alert",
-  Fair: "bg-amber-500 dark:bg-warning",
-  Good: "bg-emerald-500 dark:bg-success",
-  Excellent: "bg-emerald-600 dark:bg-success",
-}
-
 function SummaryStrip({
   summary,
   trackerCompanies,
@@ -116,11 +103,11 @@ function SummaryStrip({
 
   return (
     <Card>
-      <CardContent className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6 lg:grid-cols-5">
+      <CardContent className="grid grid-cols-2 gap-4 p-6 sm:grid-cols-3 lg:grid-cols-5">
         {items.map(item => (
           <div key={item.label}>
             <p className="text-xs text-muted-foreground">{item.label}</p>
-            <p className="mt-0.5 text-lg font-semibold tabular-nums">{item.value.toLocaleString()}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{item.value.toLocaleString()}</p>
           </div>
         ))}
       </CardContent>
@@ -155,7 +142,7 @@ function DistributionList({
           >
             <span className="flex items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-2 font-medium">
-                <span className={cn("h-2 w-2 rounded-full", DOT_COLORS[item.band])} aria-hidden="true" />
+                <span className={cn("h-2 w-2 rounded-full", getSafetyBarColor(item.band))} aria-hidden="true" />
                 {t(item.band)}
                 <span className="text-xs font-normal text-muted-foreground">{item.range}</span>
               </span>
@@ -166,7 +153,7 @@ function DistributionList({
             </span>
             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
               <span
-                className={cn("block h-full rounded-full", DOT_COLORS[item.band])}
+                className={cn("block h-full rounded-full", getSafetyBarColor(item.band))}
                 style={{ width: `${item.pct}%` }}
               />
             </span>
@@ -191,7 +178,7 @@ function DetectorBreakdown({
   return (
     <Card>
       <CardHeader>
-        <h2 className="text-lg font-semibold leading-none tracking-tight">{t("What drives the scores")}</h2>
+        <CardTitle>{t("What drives the scores")}</CardTitle>
         <CardDescription>
           {t("Average score per detector across {{count}} sites.", { count: totalSites })}
         </CardDescription>
@@ -221,7 +208,7 @@ function DetectorBreakdown({
                     <div
                       className={cn(
                         "h-full rounded-full",
-                        BAR_COLORS[config?.level ?? "fair"] ?? "bg-primary"
+                        getSafetyBarColor(config?.level ?? "fair")
                       )}
                       style={{ width: `${stat.avgScore}%` }}
                     />
@@ -245,7 +232,7 @@ function DetectorBreakdown({
                       onClick={() => onOpenSite(site.domain)}
                       title={t("View details")}
                       aria-label={`${t("View details")}: ${site.domain} (${label} ${site.score})`}
-                      className="max-w-full truncate rounded-sm hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="max-w-full truncate rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {site.domain} ({site.score})
                     </button>
@@ -368,37 +355,28 @@ export default function RankingsPage() {
     }
   })()
 
+  const meta = rankedSites.length === 1
+    ? t("Based on one site analyzed on this device.")
+    : t("Based on {{count}} sites analyzed on this device.", { count: rankedSites.length })
+
   return (
-    <div className="flex flex-col gap-4 md:gap-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{t("Rankings & Stats")}</h1>
-        <p className="mt-2 text-muted-foreground">
-          {t("In-depth analytics of the sites you visited and what loaded on them.")}
-        </p>
-        {!isLoading && rankedSites.length > 0 && (
-          <p className="mt-1 text-sm text-muted-foreground/80">
-            {rankedSites.length === 1
-              ? t("Based on one site analyzed on this device.")
-              : t("Based on {{count}} sites analyzed on this device.", { count: rankedSites.length })}{" "}
-            {t("Scores and findings stay on this device.")}
-          </p>
-        )}
-      </div>
+    <>
+      <PageHeader
+        title={t("Rankings & Stats")}
+        description={t("In-depth analytics of the sites you visited and what loaded on them.")}
+        meta={!isLoading && rankedSites.length > 0 ? `${meta} ${t("Scores and findings stay on this device.")}` : undefined}
+      />
 
       {isLoading ? (
         <div className="text-sm text-muted-foreground">
           <LoadingSpinner label={t("Loading...")} />
         </div>
       ) : rankedSites.length === 0 ? (
-        <Card>
-          <CardHeader className="flex flex-row items-center gap-2 space-y-0">
-            <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-            <CardTitle className="text-sm font-medium">{t("No sites analyzed yet")}</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-0">
-            <CardDescription>{t("Visit some websites and TraceGuard will score them here.")}</CardDescription>
-          </CardContent>
-        </Card>
+        <EmptyStateCard
+          icon={ShieldCheck}
+          title={t("No sites analyzed yet")}
+          description={t("Visit some websites and TraceGuard will score them here.")}
+        />
       ) : (
         <>
           <SummaryStrip
@@ -410,7 +388,7 @@ export default function RankingsPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
             <Card className="min-w-0">
               <CardHeader>
-                <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Sites ranked by safety")}</h2>
+                <CardTitle>{t("Sites ranked by safety")}</CardTitle>
                 <CardDescription>{t("Lowest scores first. Click a domain to open its details.")}</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
@@ -451,15 +429,14 @@ export default function RankingsPage() {
                   )}
                 </div>
 
+                <div className="border-t">
                 {sortedSites.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                    <Search className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                    <p className="text-sm font-medium">{t("No sites match these filters")}</p>
-                    <p className="text-xs text-muted-foreground">{t("Try a different search or safety band.")}</p>
-                    <Button variant="outline" size="sm" className="mt-2" onClick={clearFilters}>
-                      {t("Clear filters")}
-                    </Button>
-                  </div>
+                  <EmptyFilterState
+                    title={t("No sites match these filters")}
+                    description={t("Try a different search or safety band.")}
+                    actionLabel={t("Clear filters")}
+                    onAction={clearFilters}
+                  />
                 ) : (
                   <>
                     <Table className="min-w-[760px]">
@@ -503,7 +480,7 @@ export default function RankingsPage() {
                                   onClick={() => openSiteDetails(site.domain)}
                                   title={t("View details")}
                                   aria-label={`${t("View details")}: ${site.domain}`}
-                                  className="block max-w-[220px] truncate rounded-sm text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                  className="block max-w-[220px] truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                 >
                                   {site.domain}
                                 </button>
@@ -545,7 +522,7 @@ export default function RankingsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 shrink-0 px-2 text-xs"
+                          className="shrink-0"
                           onClick={() => setShowAll(true)}
                         >
                           {t("Show all {{count}} sites", { count: sortedSites.length })}
@@ -554,13 +531,14 @@ export default function RankingsPage() {
                     </div>
                   </>
                 )}
+                </div>
               </CardContent>
             </Card>
 
             <div className="space-y-4 lg:space-y-6">
               <Card>
                 <CardHeader>
-                  <h2 className="text-lg font-semibold leading-none tracking-tight">{t("Score distribution")}</h2>
+                  <CardTitle>{t("Score distribution")}</CardTitle>
                   <CardDescription>{t("Click a band to filter the table.")}</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -581,6 +559,6 @@ export default function RankingsPage() {
           </div>
         </>
       )}
-    </div>
+    </>
   )
 }

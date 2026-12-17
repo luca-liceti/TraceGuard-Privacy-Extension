@@ -1,4 +1,11 @@
-import { SAFETY_CONFIGS } from "@/lib/risk-utils"
+import { SAFETY_CONFIGS, TONE_BADGE, TONE_TEXT } from "@/lib/risk-utils"
+
+export type StatusTone = keyof typeof TONE_BADGE
+
+/** Outlined badge classes for a semantic tone. */
+export function getStatusBadgeClass(tone: StatusTone): string {
+    return TONE_BADGE[tone]
+}
 
 /**
  * Standardized color mappings for letter grades (A-F)
@@ -45,14 +52,29 @@ export function getSafetyBgColor(level: string | undefined | null): string {
 }
 
 /**
+ * Solid fill for score bars and dots. Uses the theme tokens so both themes
+ * switch together.
+ */
+export function getSafetyBarColor(level: string | undefined | null): string {
+    switch (level?.toLowerCase()) {
+        case "excellent":
+        case "good":      return "bg-success"
+        case "fair":      return "bg-warning"
+        case "poor":      return "bg-alert"
+        case "critical":  return "bg-destructive"
+        default: return "bg-muted-foreground"
+    }
+}
+
+/**
  * Standardized badge styles for risk levels
  */
 export function getRiskLevelBadge(riskLevel: string | undefined | null): { variant: "outline" | "secondary", extra: string } {
     switch (riskLevel?.toLowerCase()) {
-        case "high":   return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
-        case "medium": return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning" }
-        case "low":    return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
-        default:       return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
+        case "high":   return { variant: "outline", extra: getStatusBadgeClass("destructive") }
+        case "medium": return { variant: "outline", extra: getStatusBadgeClass("warning") }
+        case "low":    return { variant: "outline", extra: getStatusBadgeClass("success") }
+        default:       return { variant: "outline", extra: getStatusBadgeClass("success") }
     }
 }
 
@@ -61,9 +83,9 @@ export function getRiskLevelBadge(riskLevel: string | undefined | null): { varia
  */
 export function getIndicatorTextColor(type: 'success' | 'warning' | 'error'): string {
     switch (type) {
-        case 'success': return "text-success"
-        case 'warning': return "text-warning"
-        case 'error': return "text-destructive"
+        case 'success': return TONE_TEXT.success
+        case 'warning': return TONE_TEXT.warning
+        case 'error': return TONE_TEXT.destructive
         default: return "text-muted-foreground"
     }
 }
@@ -75,20 +97,19 @@ export function getCategoryBadge(category: string | undefined | null): { variant
     switch (category?.toLowerCase()) {
         case "marketing":
         case "advertising":
-            return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
+            return { variant: "outline", extra: getStatusBadgeClass("destructive") }
         case "analytics":
-            return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning" }
+            return { variant: "outline", extra: getStatusBadgeClass("warning") }
         case "social":
-            return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
+            return { variant: "outline", extra: getStatusBadgeClass("success") }
         case "functional":
         case "necessary":
         case "content":
         case "cdn":
-            return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
+            return { variant: "outline", extra: getStatusBadgeClass("success") }
         case "fingerprinting":
         case "cryptomining":
-            // Replacing purple with destructive since it's highly malicious
-            return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
+            return { variant: "outline", extra: getStatusBadgeClass("destructive") }
         default:
             return { variant: "secondary", extra: "" }
     }
@@ -99,11 +120,10 @@ export function getCategoryBadge(category: string | undefined | null): { variant
  */
 export function getHeaderRatingBadge(rating: string | undefined | null): { variant: "outline" | "secondary", extra: string } {
     switch (rating?.toLowerCase()) {
-        case "good":    return { variant: "outline", extra: "border-success/40 bg-success/10 text-success" }
-        case "fair":    return { variant: "outline", extra: "border-warning/40 bg-warning/10 text-warning" }
-        case "poor":    return { variant: "outline", extra: "border-alert/40 bg-alert/10 text-alert" }
-        case "missing": return { variant: "outline", extra: "border-destructive/40 bg-destructive/10 text-destructive" }
+        case "good":    return { variant: "outline", extra: getStatusBadgeClass("success") }
+        case "fair":    return { variant: "outline", extra: getStatusBadgeClass("warning") }
+        case "poor":    return { variant: "outline", extra: getStatusBadgeClass("alert") }
+        case "missing": return { variant: "outline", extra: getStatusBadgeClass("destructive") }
         default:        return { variant: "secondary", extra: "" }
     }
 }
-

@@ -116,13 +116,13 @@ export function ChartAreaInteractive({
             variant="outline"
             className="@[767px]/card:flex hidden"
           >
-            <ToggleGroupItem value="1d" className="h-8 px-2.5">
+            <ToggleGroupItem value="1d" className="h-9 px-3">
               {t("Today")}
             </ToggleGroupItem>
-            <ToggleGroupItem value="7d" className="h-8 px-2.5">
+            <ToggleGroupItem value="7d" className="h-9 px-3">
               {t("Last 7 days")}
             </ToggleGroupItem>
-            <ToggleGroupItem value="30d" className="h-8 px-2.5">
+            <ToggleGroupItem value="30d" className="h-9 px-3">
               {t("Last 30 days")}
             </ToggleGroupItem>
           </ToggleGroup>
@@ -158,8 +158,8 @@ export function ChartAreaInteractive({
               <Activity className="h-6 w-6 text-muted-foreground" />
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">{t("No data yet")}</p>
-              <p className="text-xs text-muted-foreground/70 mt-0.5">{t("Your privacy score history will appear here over time.")}</p>
+              <p className="text-sm font-medium">{t("No data yet")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("Your privacy score history will appear here over time.")}</p>
             </div>
           </div>
         ) : (

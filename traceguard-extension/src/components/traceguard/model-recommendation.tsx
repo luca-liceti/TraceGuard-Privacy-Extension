@@ -49,7 +49,7 @@ export function ModelRecommendation({ installedModels }: ModelRecommendationProp
     const installed = profile ? installedModels.includes(profile.model) : false;
 
     return (
-        <section aria-label={t("Recommended for this device")} className="space-y-3 rounded-lg border p-4">
+        <section aria-label={t("Recommended for this device")} className="space-y-3 rounded-lg border bg-card p-4">
             <div className="min-w-0 space-y-1">
                 <h4 className="text-base font-medium">{t("Recommended for this device")}</h4>
                 {profile === null ? (

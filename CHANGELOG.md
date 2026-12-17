@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.27.1
+
+**What's fixed**
+
+- The dashboard, side panel, and popup now share one design system. Page headers, cards, tables, empty states, filters, badges, and settings rows use the same shadcn/ui primitives, spacing, radii, and light and dark colors.
+- Hardcoded colors on Rankings & Stats, Your Footprint, the activity log, site details, and Settings were replaced with shared theme helpers, so labels and status badges stay readable in both light and dark mode.
+- The activity log on Overview is now wrapped in a card with its own title and description, matching the tables on Rankings & Stats and Your Footprint.
+
 ## v1.27.0
 
 **What's new**

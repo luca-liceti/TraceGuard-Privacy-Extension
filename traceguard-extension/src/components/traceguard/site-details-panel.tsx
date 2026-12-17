@@ -46,7 +46,7 @@ import { Separator } from "@/components/ui/separator"
 import {
     getSafetyTextColor, getSafetyBgColor, getCategoryBadge,
     getHeaderRatingBadge, getGradeTextColor, getRiskLevelBadge,
-    getIndicatorTextColor
+    getIndicatorTextColor, getStatusBadgeClass
 } from "@/lib/theme-utils"
 import { getSafetyLabel } from "@/lib/risk-utils"
 import { filterPolicyPoints, normalizePolicyPointClassification, type PolicyPointFilter } from "@/lib/policy-points"
@@ -642,9 +642,7 @@ export function SiteDetailsPanel({
                                                                     : isBlocked
                                                                         ? <XCircle className="h-4 w-4 text-muted-foreground" />
                                                                         : <Info className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
-                                                                const typeBadgeExtra = r.isTracker
-                                                                    ? `border-destructive/40 bg-destructive/10 ${getIndicatorTextColor('error')}`
-                                                                    : "border-yellow-500/40 bg-yellow-500/10 text-yellow-600 dark:text-yellow-400"
+                                                                const typeBadgeExtra = getStatusBadgeClass(r.isTracker ? 'destructive' : 'warning')
                                                                 return (
                                                                     <TableRow key={r.url} className={isBlocked ? "opacity-50" : ""}>
                                                                         <TableCell className="w-8 pl-4 pr-2">{rowIcon}</TableCell>
@@ -926,7 +924,6 @@ export function SiteDetailsPanel({
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
-                                                    className="h-6 text-xs px-2 py-0"
                                                     onClick={() => {
                                                         if (Number.isInteger(Number(policyLegacy.serviceId))) {
                                                             window.open(`https://tosdr.org/en/service/${policyLegacy.serviceId}`, '_blank');

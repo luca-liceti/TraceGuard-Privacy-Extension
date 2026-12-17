@@ -69,6 +69,27 @@ export interface StatusConfig {
 
 
 // =============================================================================
+// SEMANTIC TONE COLORS
+// One owner for the readable light and dark tone classes used by badges,
+// indicators, and the safety/status configs below.
+// =============================================================================
+
+export const TONE_TEXT = {
+    success: 'text-emerald-700 dark:text-success',
+    warning: 'text-amber-700 dark:text-warning',
+    alert: 'text-orange-700 dark:text-alert',
+    destructive: 'text-red-700 dark:text-destructive',
+} as const;
+
+export const TONE_BADGE = {
+    success: 'border-success/40 bg-success/10 ' + TONE_TEXT.success,
+    warning: 'border-warning/40 bg-warning/10 ' + TONE_TEXT.warning,
+    alert: 'border-alert/40 bg-alert/10 ' + TONE_TEXT.alert,
+    destructive: 'border-destructive/40 bg-destructive/10 ' + TONE_TEXT.destructive,
+    neutral: 'border-border bg-muted/50 text-muted-foreground',
+} as const;
+
+// =============================================================================
 // SAFETY LEVEL CONFIGURATIONS
 // Used for WSS (higher = safer)
 // =============================================================================
@@ -78,7 +99,7 @@ export const SAFETY_CONFIGS: Record<SafetyLevel, SafetyConfig> = {
         level: 'excellent',
         label: 'Excellent',
         description: 'Very safe and trustworthy site',
-        color: 'text-success',
+        color: TONE_TEXT.success,
         bgColor: 'bg-success/15',
         borderColor: 'border-success/30',
     },
@@ -86,7 +107,7 @@ export const SAFETY_CONFIGS: Record<SafetyLevel, SafetyConfig> = {
         level: 'good',
         label: 'Good',
         description: 'Generally safe browsing',
-        color: 'text-success',
+        color: TONE_TEXT.success,
         bgColor: 'bg-success/15',
         borderColor: 'border-success/30',
     },
@@ -94,7 +115,7 @@ export const SAFETY_CONFIGS: Record<SafetyLevel, SafetyConfig> = {
         level: 'fair',
         label: 'Fair',
         description: 'Some concerns found - be cautious',
-        color: 'text-warning',
+        color: TONE_TEXT.warning,
         bgColor: 'bg-warning/15',
         borderColor: 'border-warning/30',
     },
@@ -102,7 +123,7 @@ export const SAFETY_CONFIGS: Record<SafetyLevel, SafetyConfig> = {
         level: 'poor',
         label: 'Poor',
         description: 'Significant risks detected - proceed with caution',
-        color: 'text-alert',
+        color: TONE_TEXT.alert,
         bgColor: 'bg-alert/15',
         borderColor: 'border-alert/30',
     },
@@ -110,7 +131,7 @@ export const SAFETY_CONFIGS: Record<SafetyLevel, SafetyConfig> = {
         level: 'critical',
         label: 'Critical',
         description: 'Major security concerns - avoid entering personal information',
-        color: 'text-destructive',
+        color: TONE_TEXT.destructive,
         bgColor: 'bg-destructive/15',
         borderColor: 'border-destructive/30',
     },
@@ -126,35 +147,35 @@ export const STATUS_CONFIGS: Record<ScoreStatus, StatusConfig> = {
         status: 'excellent',
         label: 'Excellent',
         description: 'Your browsing habits are excellent!',
-        color: 'text-success',
+        color: TONE_TEXT.success,
         bgColor: 'bg-success/10',
     },
     good: {
         status: 'good',
         label: 'Good',
         description: 'Good privacy practices, keep it up!',
-        color: 'text-success',
+        color: TONE_TEXT.success,
         bgColor: 'bg-success/10',
     },
     fair: {
         status: 'fair',
         label: 'Fair',
         description: 'Room for improvement in privacy.',
-        color: 'text-warning',
+        color: TONE_TEXT.warning,
         bgColor: 'bg-warning/10',
     },
     poor: {
         status: 'poor',
         label: 'Poor',
         description: 'Consider reviewing your browsing habits.',
-        color: 'text-alert',
+        color: TONE_TEXT.alert,
         bgColor: 'bg-alert/10',
     },
     critical: {
         status: 'critical',
         label: 'Critical',
         description: 'Immediate attention recommended.',
-        color: 'text-destructive',
+        color: TONE_TEXT.destructive,
         bgColor: 'bg-destructive/10',
     },
 };

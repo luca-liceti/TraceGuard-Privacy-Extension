@@ -11,17 +11,6 @@ import { cn } from "@/lib/utils"
  * two tables cannot drift on score colors or sort behavior.
  */
 
-// Text colors for score badges. Light theme uses a darker shade of each
-// semantic color so the number stays readable on the tinted background;
-// dark theme keeps the theme tokens.
-const SCORE_TEXT_COLORS: Record<string, string> = {
-    excellent: "text-emerald-700 dark:text-success",
-    good: "text-emerald-700 dark:text-success",
-    fair: "text-amber-700 dark:text-warning",
-    poor: "text-orange-700 dark:text-alert",
-    critical: "text-red-700 dark:text-destructive",
-}
-
 /** Score pill. Renders "No score" when a site is outside the recent cache. */
 export function ScoreBadge({ wss }: { wss: number | null }) {
     const { t } = useTranslation()
@@ -42,9 +31,9 @@ export function ScoreBadge({ wss }: { wss: number | null }) {
         <span
             title={t("Site score {{score}} of 100 ({{label}})", { score: wss, label: t(config.label) })}
             className={cn(
-                "inline-flex min-w-9 items-center justify-center rounded-md px-1.5 py-0.5 text-sm font-semibold tabular-nums",
+                "inline-flex min-w-9 items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
                 config.bgColor,
-                SCORE_TEXT_COLORS[config.level] ?? config.color
+                config.color
             )}
         >
             {wss}
@@ -85,7 +74,7 @@ export function SortHeader<K extends string>({
             type="button"
             onClick={() => onSort(sortKey)}
             className={cn(
-                "-ml-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-xs font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                "-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                 active ? "text-foreground" : "text-muted-foreground"
             )}
         >

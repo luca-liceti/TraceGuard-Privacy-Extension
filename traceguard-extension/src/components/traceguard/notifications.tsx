@@ -46,6 +46,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { useNotifications } from "@/lib/useStorage"
 import { NotificationEvent } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { getIndicatorTextColor } from "@/lib/theme-utils"
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 
@@ -66,9 +67,9 @@ function formatTimeAgo(timestamp: number): string {
 function getSeverityIcon(severity: NotificationEvent['severity']) {
     switch (severity) {
         case 'critical':
-            return <AlertTriangle className="h-4 w-4 text-destructive" />
+            return <AlertTriangle className={`h-4 w-4 ${getIndicatorTextColor('error')}`} />
         case 'warning':
-            return <AlertCircle className="h-4 w-4 text-warning" />
+            return <AlertCircle className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
         case 'info':
         default:
             return <Info className="h-4 w-4 text-primary" />
@@ -130,7 +131,7 @@ export function NotificationDropdown() {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="relative p-2">
+                <Button variant="ghost" size="icon" className="relative">
                     <Bell className="h-4 w-4" />
                     {unreadCount > 0 && (
                         <Badge

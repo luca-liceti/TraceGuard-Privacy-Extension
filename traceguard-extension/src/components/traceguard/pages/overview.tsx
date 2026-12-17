@@ -8,6 +8,7 @@ import { useActivityLogs, useDetectorLogs, useLocalPolicyGrades, useSiteCache } 
 import { DetectorType } from "@/lib/types"
 import { WSS_WEIGHTS } from "@/lib/scoring"
 import { SummaryCard } from "@/components/sidepanel/summary-card"
+import { PageHeader } from "@/components/traceguard/page-header"
 import { buildLogSummaryRequest } from "@/lib/ai/facts"
 
 export default function OverviewPage() {
@@ -163,20 +164,15 @@ export default function OverviewPage() {
 
   return (
     <>
-      {/* Page Header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">{t("Overview")}</h1>
-        <p className="text-muted-foreground mt-2">
-          {t("Your privacy score, activity trends, and the sites you have visited.")}
-        </p>
-        {sitesAnalyzed > 0 && (
-          <p className="text-muted-foreground/80 mt-1 text-sm">
-            {sitesAnalyzed === 1
-              ? t("Based on one site analyzed on this device.")
-              : t("Based on {{count}} sites analyzed on this device.", { count: sitesAnalyzed })}
-          </p>
-        )}
-      </div>
+      <PageHeader
+        title={t("Overview")}
+        description={t("Your privacy score, activity trends, and the sites you have visited.")}
+        meta={sitesAnalyzed > 0
+          ? (sitesAnalyzed === 1
+            ? t("Based on one site analyzed on this device.")
+            : t("Based on {{count}} sites analyzed on this device.", { count: sitesAnalyzed }))
+          : undefined}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
         <div className="lg:col-span-1 h-full">
           <RadialChartScore timeRange={timeRange} />

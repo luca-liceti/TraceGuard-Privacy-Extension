@@ -53,7 +53,7 @@ export function InsightRow({
     faded?: boolean
 }) {
     return (
-        <div className={`flex items-start gap-3 px-3 py-2.5 rounded-md border bg-card ${faded ? "opacity-60" : ""}`}>
+        <div className={`flex items-start gap-3 rounded-lg border bg-card px-3 py-2.5 ${faded ? "opacity-60" : ""}`}>
             <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${iconClass}`} />
             <span className="text-sm text-foreground leading-snug">{children}</span>
         </div>

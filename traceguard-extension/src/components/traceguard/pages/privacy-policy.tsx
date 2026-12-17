@@ -1,21 +1,43 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 import { ChartNoAxesColumn, LaptopMinimal, ClipboardX, SlidersHorizontal } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card"
+import { PageHeader } from "@/components/traceguard/page-header"
+
+const HIGHLIGHTS = [
+  {
+    icon: ChartNoAxesColumn,
+    title: "Zero Telemetry",
+    description: "We don't collect usage statistics, analytics, or behavioral data.",
+  },
+  {
+    icon: LaptopMinimal,
+    title: "Local Processing",
+    description: "All tracker detection and score calculations happen directly on your device.",
+  },
+  {
+    icon: ClipboardX,
+    title: "No PII Collection",
+    description: "We detect when you type sensitive info to protect you, but we never read or save the actual content.",
+  },
+  {
+    icon: SlidersHorizontal,
+    title: "Your Data, Your Control",
+    description: "You can easily review, export, or permanently delete all your stored data from the Settings page at any time.",
+  },
+] as const
 
 export default function PrivacyPolicyPage() {
   const { t } = useTranslation()
 
   return (
-    <div className="w-full space-y-6">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">{t("TraceGuard Privacy Policy")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("Effective date: August 3, 2026")}
-        </p>
-      </header>
+    <>
+      <PageHeader
+        title={t("TraceGuard Privacy Policy")}
+        description={t("Effective date: August 3, 2026")}
+      />
 
-      <section className="space-y-4 text-base leading-relaxed text-muted-foreground">
+      <section className="space-y-4 leading-relaxed text-muted-foreground">
         <p>
           {t("TraceGuard analyzes the pages you visit locally in your browser to provide privacy and website-safety scores. It stores analysis results, including domain names, timestamps, detector results, score history, settings, and PII ")}<strong>{t("field types")}</strong>{t(" that you choose to enter. It never reads, stores, or transmits the contents of form fields, passwords, cookie values, or other entered personal data.")}
         </p>
@@ -33,55 +55,19 @@ export default function PrivacyPolicyPage() {
         </p>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 border-t pt-6 md:grid-cols-2">
-        <Card>
-          <CardContent className="flex gap-4 p-4">
-            <ChartNoAxesColumn className="h-6 w-6 shrink-0 text-primary" />
-            <div>
-              <h2 className="mb-1 font-semibold">{t("Zero Telemetry")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("We don't collect usage statistics, analytics, or behavioral data.")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex gap-4 p-4">
-            <LaptopMinimal className="h-6 w-6 shrink-0 text-primary" />
-            <div>
-              <h2 className="mb-1 font-semibold">{t("Local Processing")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("All tracker detection and score calculations happen directly on your device.")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex gap-4 p-4">
-            <ClipboardX className="h-6 w-6 shrink-0 text-primary" />
-            <div>
-              <h2 className="mb-1 font-semibold">{t("No PII Collection")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("We detect when you type sensitive info to protect you, but we never read or save the actual content.")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex gap-4 p-4">
-            <SlidersHorizontal className="h-6 w-6 shrink-0 text-primary" />
-            <div>
-              <h2 className="mb-1 font-semibold">{t("Your Data, Your Control")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {t("You can easily review, export, or permanently delete all your stored data from the Settings page at any time.")}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
+          <Card key={title}>
+            <CardContent className="flex gap-4 p-6">
+              <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <CardTitle>{t(title)}</CardTitle>
+                <CardDescription>{t(description)}</CardDescription>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </section>
-    </div>
+    </>
   )
 }
