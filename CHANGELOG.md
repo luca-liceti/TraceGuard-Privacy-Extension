@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.1
+
+**What's new**
+
+- Rework the two Your Footprint design prototypes in the developer preview page (`footprint-preview.html`, served by `npm run dev`). The Explorer adds a summary panel with the last 7 days and a data-type picker beside the sites holding that data. The Atlas adds an exposure map, a seven-day handover chart, and spotlight cards for sites worth a second look. Both show tracker companies as a compact grid.
+
 ## v1.29.0
 
 **What's new**

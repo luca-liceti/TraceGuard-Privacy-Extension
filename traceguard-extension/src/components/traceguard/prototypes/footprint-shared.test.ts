@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import type { ExposureReport, SiteLedgerEntry, Watcher } from "@/lib/exposure"
+import type { PIIDetectionEvent } from "@/lib/types"
 import {
+  buildWeekBuckets,
   filterLedgerSites,
   sortLedgerSites,
   totalHandovers,
@@ -155,5 +157,32 @@ describe("chart helpers", () => {
   it("computes watcher share and guards a zero site count", () => {
     expect(watcherShare(watcher("tracker.example", 2), 8)).toBe(25)
     expect(watcherShare(watcher("tracker.example", 2), 0)).toBe(0)
+  })
+})
+
+describe("buildWeekBuckets", () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const since = 1_000_000_000
+  const event = (timestamp: number, fieldType: string): PIIDetectionEvent => ({
+    site: "site.example",
+    fieldType,
+    timestamp,
+    siteWSS: 80,
+    sensitivity: "MEDIUM",
+    scoreImpact: -2,
+  })
+
+  it("counts events into seven day buckets and ignores events outside the window", () => {
+    const events = [
+      event(since - 1, "email"),
+      event(since, "email"),
+      event(since + 2 * DAY, "email"),
+      event(since + 2 * DAY + 60_000, "password"),
+      event(since + 7 * DAY, "phone"),
+      event(since + 7 * DAY + 1, "email"),
+    ]
+    const buckets = buildWeekBuckets(since, events)
+    expect(buckets).toHaveLength(7)
+    expect(buckets.map(bucket => bucket.count)).toEqual([1, 0, 2, 0, 0, 0, 1])
   })
 })

@@ -1,15 +1,15 @@
 import React from "react"
 import ReactDOM from "react-dom/client"
 import { useTranslation } from "react-i18next"
-import { FlaskConical, LayoutGrid, Moon, Sun, Table2 } from "lucide-react"
+import { FlaskConical, Layers, Map as MapIcon, Moon, Sun } from "lucide-react"
 
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster, toast } from "@/components/ui/toast"
-import { FootprintLedgerRail } from "@/components/traceguard/prototypes/footprint-ledger-rail"
-import { FootprintPulse } from "@/components/traceguard/prototypes/footprint-pulse"
+import { FootprintExplorer } from "@/components/traceguard/prototypes/footprint-explorer"
+import { FootprintAtlas } from "@/components/traceguard/prototypes/footprint-atlas"
 import type { FootprintPrototypeProps } from "@/components/traceguard/prototypes/footprint-shared"
 import { buildExposureReport, buildSiteLedger } from "@/lib/exposure"
 import { buildWeeklyDigest } from "@/lib/digest"
@@ -225,7 +225,7 @@ function buildDemo() {
     threshold,
   })
 
-  return { report, ledger, digest }
+  return { report, ledger, digest, piiEvents }
 }
 
 const DEMO = buildDemo()
@@ -258,11 +258,11 @@ function ThemeToggle() {
   )
 }
 
-type PrototypeId = "rail" | "pulse"
+type PrototypeId = "explorer" | "atlas"
 
 function PreviewApp() {
   const { t } = useTranslation()
-  const [mode, setMode] = React.useState<PrototypeId>("rail")
+  const [mode, setMode] = React.useState<PrototypeId>("explorer")
   const [whitelist, setWhitelist] = React.useState<string[]>(["cloudnotes.example"])
 
   const isAllowed = React.useCallback(
@@ -302,6 +302,7 @@ function PreviewApp() {
     report: DEMO.report,
     ledger: DEMO.ledger,
     digest: DEMO.digest,
+    piiEvents: DEMO.piiEvents,
     isAllowed,
     onToggleAllow: toggleAllow,
     onOpenSite: openSite,
@@ -331,13 +332,13 @@ function PreviewApp() {
 
           <Tabs value={mode} onValueChange={value => setMode(value as PrototypeId)}>
             <TabsList className="h-9">
-              <TabsTrigger value="rail" className="gap-1.5 text-xs sm:text-sm">
-                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
-                A: Ledger + rail
+              <TabsTrigger value="explorer" className="gap-1.5 text-xs sm:text-sm">
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                A: Explorer
               </TabsTrigger>
-              <TabsTrigger value="pulse" className="gap-1.5 text-xs sm:text-sm">
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                B: Footprint pulse
+              <TabsTrigger value="atlas" className="gap-1.5 text-xs sm:text-sm">
+                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                B: Atlas
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -348,7 +349,7 @@ function PreviewApp() {
 
       <main className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-6 md:py-8">
         <div className="flex flex-col gap-4 md:gap-6">
-          {mode === "rail" ? <FootprintLedgerRail {...props} /> : <FootprintPulse {...props} />}
+          {mode === "explorer" ? <FootprintExplorer {...props} /> : <FootprintAtlas {...props} />}
         </div>
         <p className="mt-8 text-center text-xs text-muted-foreground">
           Demo data only. Both layouts render the same footprint report.
