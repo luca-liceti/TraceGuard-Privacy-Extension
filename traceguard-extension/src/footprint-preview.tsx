@@ -1,7 +1,7 @@
 import React from "react"
 import ReactDOM from "react-dom/client"
 import { useTranslation } from "react-i18next"
-import { FlaskConical, Layers, Map as MapIcon, Moon, Sun } from "lucide-react"
+import { FlaskConical, Layers, Lightbulb, Moon, Sun } from "lucide-react"
 
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toaster, toast } from "@/components/ui/toast"
 import { FootprintExplorer } from "@/components/traceguard/prototypes/footprint-explorer"
-import { FootprintAtlas } from "@/components/traceguard/prototypes/footprint-atlas"
+import { FootprintAdvisor } from "@/components/traceguard/prototypes/footprint-advisor"
 import type { FootprintPrototypeProps } from "@/components/traceguard/prototypes/footprint-shared"
 import { buildExposureReport, buildSiteLedger } from "@/lib/exposure"
 import { buildWeeklyDigest } from "@/lib/digest"
@@ -225,7 +225,7 @@ function buildDemo() {
     threshold,
   })
 
-  return { report, ledger, digest, piiEvents }
+  return { report, ledger, digest }
 }
 
 const DEMO = buildDemo()
@@ -258,7 +258,7 @@ function ThemeToggle() {
   )
 }
 
-type PrototypeId = "explorer" | "atlas"
+type PrototypeId = "explorer" | "advisor"
 
 function PreviewApp() {
   const { t } = useTranslation()
@@ -301,8 +301,6 @@ function PreviewApp() {
   const props: FootprintPrototypeProps = {
     report: DEMO.report,
     ledger: DEMO.ledger,
-    digest: DEMO.digest,
-    piiEvents: DEMO.piiEvents,
     isAllowed,
     onToggleAllow: toggleAllow,
     onOpenSite: openSite,
@@ -336,9 +334,9 @@ function PreviewApp() {
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 A: Explorer
               </TabsTrigger>
-              <TabsTrigger value="atlas" className="gap-1.5 text-xs sm:text-sm">
-                <MapIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                B: Atlas
+              <TabsTrigger value="advisor" className="gap-1.5 text-xs sm:text-sm">
+                <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+                B: Advisor
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -349,7 +347,11 @@ function PreviewApp() {
 
       <main className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-6 md:py-8">
         <div className="flex flex-col gap-4 md:gap-6">
-          {mode === "explorer" ? <FootprintExplorer {...props} /> : <FootprintAtlas {...props} />}
+          {mode === "explorer" ? (
+            <FootprintExplorer {...props} digest={DEMO.digest} />
+          ) : (
+            <FootprintAdvisor {...props} />
+          )}
         </div>
         <p className="mt-8 text-center text-xs text-muted-foreground">
           Demo data only. Both layouts render the same footprint report.

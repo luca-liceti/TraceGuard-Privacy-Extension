@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest"
 
 import type { ExposureReport, SiteLedgerEntry, Watcher } from "@/lib/exposure"
-import type { PIIDetectionEvent } from "@/lib/types"
 import {
-  buildWeekBuckets,
+  buildCompanyInsights,
+  buildSiteInsights,
   filterLedgerSites,
+  isLowScore,
+  isSensitiveField,
+  siteAdviceKey,
+  sortCompanyInsights,
   sortLedgerSites,
+  topCompanyToLookInto,
   totalHandovers,
+  warningSiteCount,
   watcherShare,
-} from "./footprint-shared"
+} from "./footprint-insights"
 
 function site(domain: string, overrides: Partial<SiteLedgerEntry> = {}): SiteLedgerEntry {
   return {
@@ -24,13 +30,13 @@ function site(domain: string, overrides: Partial<SiteLedgerEntry> = {}): SiteLed
   }
 }
 
-function watcher(organization: string, siteCount: number): Watcher {
+function watcher(organization: string, domains: string[], siteCount = domains.length): Watcher {
   return {
     organization,
     siteCount,
     trackerCount: siteCount,
     categories: ["analytics"],
-    domains: [organization],
+    domains,
   }
 }
 
@@ -143,7 +149,7 @@ describe("sortLedgerSites", () => {
   })
 })
 
-describe("chart helpers", () => {
+describe("summary helpers", () => {
   it("sums site counts for handover totals", () => {
     const report = {
       handedOver: [
@@ -155,34 +161,112 @@ describe("chart helpers", () => {
   })
 
   it("computes watcher share and guards a zero site count", () => {
-    expect(watcherShare(watcher("tracker.example", 2), 8)).toBe(25)
-    expect(watcherShare(watcher("tracker.example", 2), 0)).toBe(0)
+    expect(watcherShare(watcher("tracker.example", ["a.example", "b.example"]), 8)).toBe(25)
+    expect(watcherShare(watcher("tracker.example", ["a.example", "b.example"]), 0)).toBe(0)
   })
 })
 
-describe("buildWeekBuckets", () => {
-  const DAY = 24 * 60 * 60 * 1000
-  const since = 1_000_000_000
-  const event = (timestamp: number, fieldType: string): PIIDetectionEvent => ({
-    site: "site.example",
-    fieldType,
-    timestamp,
-    siteWSS: 80,
-    sensitivity: "MEDIUM",
-    scoreImpact: -2,
+describe("site insights", () => {
+  it("treats passwords, card details, and ID numbers as sensitive fields", () => {
+    expect(isSensitiveField("password")).toBe(true)
+    expect(isSensitiveField("credit card")).toBe(true)
+    expect(isSensitiveField("ssn")).toBe(true)
+    expect(isSensitiveField("email")).toBe(false)
+    expect(isSensitiveField("name")).toBe(false)
   })
 
-  it("counts events into seven day buckets and ignores events outside the window", () => {
-    const events = [
-      event(since - 1, "email"),
-      event(since, "email"),
-      event(since + 2 * DAY, "email"),
-      event(since + 2 * DAY + 60_000, "password"),
-      event(since + 7 * DAY, "phone"),
-      event(since + 7 * DAY + 1, "email"),
-    ]
-    const buckets = buildWeekBuckets(since, events)
-    expect(buckets).toHaveLength(7)
-    expect(buckets.map(bucket => bucket.count)).toEqual([1, 0, 2, 0, 0, 0, 1])
+  it("flags low scores below the low-trust threshold and ignores missing scores", () => {
+    expect(isLowScore(site("low.example", { wss: 42 }))).toBe(true)
+    expect(isLowScore(site("edge.example", { wss: 50 }))).toBe(false)
+    expect(isLowScore(site("unknown.example", { wss: null }))).toBe(false)
+  })
+
+  it("orders sites with warning signs first, then lower scores", () => {
+    const insights = buildSiteInsights(LEDGER)
+    expect(insights.map(insight => insight.site.domain)).toEqual([
+      "oldshop.example",
+      "uncached.example",
+      "cloudnotes.example",
+    ])
+    expect(insights[0].needsAttention).toBe(true)
+    expect(insights[0].sensitiveFields).toEqual(["credit card"])
+    expect(insights[1].needsAttention).toBe(false)
+  })
+
+  it("picks a concrete next step from the site record", () => {
+    expect(siteAdviceKey(site("a.example", { wss: 42 }))).toBe("low-trust")
+    expect(
+      siteAdviceKey(
+        site("b.example", {
+          surprising: true,
+          wss: null,
+          reasons: ["not-recently-visited", "low-trust"],
+        })
+      )
+    ).toBe("not-recently-visited")
+    expect(siteAdviceKey(site("c.example", { surprising: true, reasons: ["dormant"] }))).toBe("dormant")
+    expect(siteAdviceKey(site("d.example", { surprising: true, reasons: ["single-visit"] }))).toBe(
+      "single-visit"
+    )
+    expect(siteAdviceKey(site("e.example"))).toBe("none")
+  })
+})
+
+describe("company insights", () => {
+  const mixed = watcher("Mixed", [
+    "cloudnotes.example",
+    "oldshop.example",
+    "uncached.example",
+  ])
+
+  it("ties a company to flagged, low-scoring, and sensitive-data sites", () => {
+    const [insight] = buildCompanyInsights([mixed], LEDGER, 4)
+    expect(insight.share).toBe(75)
+    expect(insight.flaggedSites).toEqual(["oldshop.example"])
+    expect(insight.lowScoreSites).toEqual(["oldshop.example"])
+    expect(insight.sensitiveSites).toEqual(["oldshop.example"])
+  })
+
+  it("ignores watched domains that hold no personal data in the site counts", () => {
+    const other = watcher("Quiet", ["visited-only.example"], 1)
+    const [insight] = buildCompanyInsights([other], LEDGER, 4)
+    expect(insight.flaggedSites).toEqual([])
+    expect(insight.lowScoreSites).toEqual([])
+    expect(insight.sensitiveSites).toEqual([])
+  })
+
+  it("puts the company with the most warning-sign sites first", () => {
+    const wide = watcher("Wide", ["cloudnotes.example"], 3)
+    const flagged = watcher("Flagged", ["oldshop.example"])
+    const insights = buildCompanyInsights([wide, flagged], LEDGER, 4)
+    expect(topCompanyToLookInto(insights)?.watcher.organization).toBe("Flagged")
+    expect(topCompanyToLookInto([])).toBeNull()
+  })
+
+  it("breaks a warning-site tie by sensitive sites, then coverage", () => {
+    const spread = watcher("Spread", ["cloudnotes.example", "uncached.example"], 2)
+    const sensitive = watcher("Sensitive", ["oldshop.example"], 1)
+    const insights = buildCompanyInsights([spread, sensitive], LEDGER, 4)
+    expect(topCompanyToLookInto(insights)?.watcher.organization).toBe("Sensitive")
+
+    const wide = watcher("Wide", ["oldshop.example"], 3)
+    const tie = buildCompanyInsights([sensitive, wide], LEDGER, 4)
+    expect(topCompanyToLookInto(tie)?.watcher.organization).toBe("Wide")
+  })
+
+  it("sorts companies by coverage or by warning-sign sites", () => {
+    const flaggedTwice = [...LEDGER, site("flag2.example", { wss: 40, surprising: true, reasons: ["single-visit"] })]
+    const wide = watcher("Wide", ["cloudnotes.example", "uncached.example", "oldshop.example"], 8)
+    const risky = watcher("Risky", ["oldshop.example", "flag2.example"], 2)
+    const insights = buildCompanyInsights([wide, risky], flaggedTwice, 10)
+
+    expect(sortCompanyInsights(insights, "sites").map(entry => entry.watcher.organization)).toEqual([
+      "Wide",
+      "Risky",
+    ])
+    expect(
+      sortCompanyInsights(insights, "warnings").map(entry => entry.watcher.organization)
+    ).toEqual(["Risky", "Wide"])
+    expect(warningSiteCount(insights.find(entry => entry.watcher.organization === "Risky")!)).toBe(2)
   })
 })

@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.2
+
+**What's new**
+
+- Rework both Your Footprint design prototypes in the developer preview page (`footprint-preview.html`, served by `npm run dev`) into a call-to-action layout that uses only shadcn primitives and semantic theme tokens. Explorer keeps the data-type picker and adds a Start here section, per-site next steps, and tracker companies that can be ordered by warning signs or by site coverage, with factor counts and practical advice. Advisor adds an ordered action plan, expandable company dossiers with the same ordering, factor counts, and advice, plus a site shortlist. The custom field palette, hero card, map, and charts are removed.
+
 ## v1.29.1
 
 **What's new**

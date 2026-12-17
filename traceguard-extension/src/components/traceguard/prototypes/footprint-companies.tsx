@@ -1,0 +1,234 @@
+import * as React from "react"
+import { useTranslation } from "react-i18next"
+import { TriangleAlert } from "lucide-react"
+
+import { badgeVariants } from "@/components/ui/badge"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { categoryLabelKey, LOW_TRUST_WSS } from "@/lib/exposure"
+import { getStatusBadgeClass } from "@/lib/theme-utils"
+import { cn } from "@/lib/utils"
+import {
+  companyAdviceText,
+  warningSiteCount,
+  type CompanyInsight,
+  type CompanyOrder,
+} from "./footprint-insights"
+
+/**
+ * Shared company presentation for the Your Footprint prototypes.
+ *
+ * Badges and coverage bars render as spans so the same pieces stay valid inside
+ * the Advisor accordion trigger (a button) and in the Explorer cards.
+ */
+
+export function CompanyOrderSelect({
+  value,
+  onChange,
+}: {
+  value: CompanyOrder
+  onChange: (value: CompanyOrder) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Select value={value} onValueChange={next => onChange(next as CompanyOrder)}>
+      <SelectTrigger className="h-9 w-full sm:w-52" aria-label={t("Order companies")}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="warnings">{t("Most warning signs first")}</SelectItem>
+        <SelectItem value="sites">{t("Most sites first")}</SelectItem>
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function CompanyCoverage({
+  insight,
+  sitesVisited,
+  className,
+}: {
+  insight: CompanyInsight
+  sitesVisited: number
+  className?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <span className={cn("flex w-full flex-col gap-1.5", className)}>
+      <span className="flex items-center justify-between gap-2 text-xs font-normal tabular-nums text-muted-foreground">
+        <span>
+          {sitesVisited === 1
+            ? t("{{count}} of 1 site", { count: insight.watcher.siteCount })
+            : t("{{count}} of {{total}} sites", {
+                count: insight.watcher.siteCount,
+                total: sitesVisited,
+              })}
+        </span>
+        <span>{insight.share}%</span>
+      </span>
+      <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+        <span
+          className="block h-full rounded-full bg-primary"
+          style={{ width: `${insight.share}%` }}
+        />
+      </span>
+    </span>
+  )
+}
+
+export function CompanyCategories({
+  insight,
+  className,
+}: {
+  insight: CompanyInsight
+  className?: string
+}) {
+  const { t } = useTranslation()
+  if (insight.watcher.categories.length === 0) return null
+  return (
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {insight.watcher.categories.map(category => (
+        <span
+          key={category}
+          className={cn(
+            badgeVariants({ variant: "outline" }),
+            "font-normal text-muted-foreground shadow-none"
+          )}
+        >
+          {t(categoryLabelKey(category))}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+export function CompanyFactorBadges({
+  insight,
+  includeSensitive = true,
+  className,
+}: {
+  insight: CompanyInsight
+  includeSensitive?: boolean
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const flagged = insight.flaggedSites.length
+  const lowScore = insight.lowScoreSites.length
+  const sensitive = insight.sensitiveSites.length
+  if (flagged === 0 && lowScore === 0 && (!includeSensitive || sensitive === 0)) return null
+
+  return (
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {flagged > 0 && (
+        <span
+          className={cn(
+            badgeVariants({ variant: "outline" }),
+            "gap-1 whitespace-nowrap font-medium shadow-none",
+            getStatusBadgeClass("warning")
+          )}
+        >
+          <TriangleAlert className="h-3 w-3" aria-hidden="true" />
+          {flagged === 1
+            ? t("{{count}} flagged site", { count: flagged })
+            : t("{{count}} flagged sites", { count: flagged })}
+        </span>
+      )}
+      {lowScore > 0 && (
+        <span
+          className={cn(
+            badgeVariants({ variant: "outline" }),
+            "whitespace-nowrap font-medium shadow-none",
+            getStatusBadgeClass("warning")
+          )}
+        >
+          {lowScore === 1
+            ? t("{{count}} site scoring below {{threshold}}", {
+                count: lowScore,
+                threshold: LOW_TRUST_WSS,
+              })
+            : t("{{count}} sites scoring below {{threshold}}", {
+                count: lowScore,
+                threshold: LOW_TRUST_WSS,
+              })}
+        </span>
+      )}
+      {includeSensitive && sensitive > 0 && (
+        <span
+          className={cn(
+            badgeVariants({ variant: "outline" }),
+            "whitespace-nowrap font-medium shadow-none"
+          )}
+        >
+          {sensitive === 1
+            ? t("{{count}} site with password, card, or ID data", { count: sensitive })
+            : t("{{count}} sites with password, card, or ID data", { count: sensitive })}
+        </span>
+      )}
+    </span>
+  )
+}
+
+export function CompanyHighlightBadge({
+  order,
+  insight,
+}: {
+  order: CompanyOrder
+  insight: CompanyInsight
+}) {
+  const { t } = useTranslation()
+  const label =
+    order === "warnings" && warningSiteCount(insight) > 0
+      ? t("Most warning signs")
+      : t("Seen on the most sites")
+  return (
+    <span className={cn(badgeVariants({ variant: "secondary" }), "font-normal")}>{label}</span>
+  )
+}
+
+export function CompanySites({
+  insight,
+  onOpenSite,
+}: {
+  insight: CompanyInsight
+  onOpenSite?: (domain: string) => void
+}) {
+  const { t } = useTranslation()
+  if (insight.watcher.domains.length === 0) return null
+  return (
+    <div>
+      <p className="text-xs font-medium text-muted-foreground">{t("Sites it was seen on")}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {insight.watcher.domains.map(domain => (
+          <button
+            key={domain}
+            type="button"
+            onClick={() => onOpenSite?.(domain)}
+            title={t("View details")}
+            aria-label={`${t("View details")}: ${domain}`}
+            className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            {domain}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function CompanyAdvice({ insight }: { insight: CompanyInsight }) {
+  const { t } = useTranslation()
+  return (
+    <div className="rounded-md border bg-muted/30 p-4">
+      <p className="text-sm font-medium">{t("What you can do")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{companyAdviceText(insight, t)}</p>
+    </div>
+  )
+}
+
+export function CompanyBoundaryNote({ className }: { className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <p className={cn("text-xs text-muted-foreground", className)}>
+      {t("TraceGuard records the companies that loaded on your sites. It cannot remove them from those sites. The steps above are actions you take in your browser and on the sites themselves.")}
+    </p>
+  )
+}
