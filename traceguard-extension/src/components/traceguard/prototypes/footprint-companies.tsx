@@ -1,8 +1,9 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { TriangleAlert } from "lucide-react"
+import { Lightbulb, TriangleAlert } from "lucide-react"
 
 import { badgeVariants } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { categoryLabelKey, LOW_TRUST_WSS } from "@/lib/exposure"
 import { getStatusBadgeClass } from "@/lib/theme-utils"
@@ -167,6 +168,42 @@ export function CompanyFactorBadges({
   )
 }
 
+function FactorTile({ label, value, title }: { label: string; value: number; title?: string }) {
+  return (
+    <div className="rounded-md border bg-background p-2.5" title={title}>
+      <p className="text-xs leading-tight text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+    </div>
+  )
+}
+
+export function CompanyFactorTiles({
+  insight,
+  className,
+}: {
+  insight: CompanyInsight
+  className?: string
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className={cn("grid grid-cols-3 gap-2", className)}>
+      <FactorTile label={t("Flagged sites")} value={insight.flaggedSites.length} />
+      <FactorTile
+        label={t("Below {{threshold}}", { threshold: LOW_TRUST_WSS })}
+        value={insight.lowScoreSites.length}
+        title={t("Sites scoring below {{threshold}} where you entered personal data", {
+          threshold: LOW_TRUST_WSS,
+        })}
+      />
+      <FactorTile
+        label={t("Sensitive sites")}
+        value={insight.sensitiveSites.length}
+        title={t("Sites with a password, card, or ID number")}
+      />
+    </div>
+  )
+}
+
 export function CompanyHighlightBadge({
   order,
   insight,
@@ -214,12 +251,78 @@ export function CompanySites({
   )
 }
 
-export function CompanyAdvice({ insight }: { insight: CompanyInsight }) {
+export function CompanyAdvice({
+  insight,
+  plain = false,
+  className,
+}: {
+  insight: CompanyInsight
+  plain?: boolean
+  className?: string
+}) {
   const { t } = useTranslation()
-  return (
-    <div className="rounded-md border bg-muted/30 p-4">
-      <p className="text-sm font-medium">{t("What you can do")}</p>
+  const content = (
+    <>
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <Lightbulb className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        {t("What you can do")}
+      </p>
       <p className="mt-1 text-sm text-muted-foreground">{companyAdviceText(insight, t)}</p>
+    </>
+  )
+  if (plain) return <div className={className}>{content}</div>
+  return <div className={cn("rounded-md border bg-muted/30 p-4", className)}>{content}</div>
+}
+
+export function CompanySpotlight({
+  insight,
+  sitesVisited,
+  onShowSites,
+  className,
+}: {
+  insight: CompanyInsight
+  sitesVisited: number
+  onShowSites: () => void
+  className?: string
+}) {
+  const { t } = useTranslation()
+  const warnings = warningSiteCount(insight)
+  const coverageText =
+    sitesVisited === 1
+      ? t("It loaded on your only visited site.")
+      : t("It loaded on {{sites}} of {{total}} sites you visited.", {
+          sites: insight.watcher.siteCount,
+          total: sitesVisited,
+        })
+  const warningText =
+    warnings === 0
+      ? ""
+      : warnings === 1
+        ? t("1 of them shows a warning sign.")
+        : t("{{count}} of them show a warning sign.", { count: warnings })
+  return (
+    <div className={cn("flex flex-col gap-4 rounded-lg border bg-muted/30 p-4", className)}>
+      <div className="space-y-1">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {t("Company to look into")}
+        </p>
+        <p className="text-lg font-semibold leading-tight tracking-tight">
+          {insight.watcher.organization}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {warningText ? `${coverageText} ${warningText}` : coverageText}
+        </p>
+      </div>
+      <CompanyCoverage insight={insight} sitesVisited={sitesVisited} />
+      <CompanyFactorTiles insight={insight} />
+      <p className="-mt-1 text-xs text-muted-foreground">
+        {t("Counts cover sites where you entered personal data. Sensitive means a password, card, or ID number.")}
+      </p>
+      <CompanyCategories insight={insight} />
+      <CompanyAdvice insight={insight} plain />
+      <Button variant="outline" size="sm" className="w-fit" onClick={onShowSites}>
+        {t("Show its sites")}
+      </Button>
     </div>
   )
 }

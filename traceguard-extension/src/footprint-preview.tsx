@@ -225,7 +225,7 @@ function buildDemo() {
     threshold,
   })
 
-  return { report, ledger, digest }
+  return { report, ledger, digest, piiEvents }
 }
 
 const DEMO = buildDemo()
@@ -301,6 +301,7 @@ function PreviewApp() {
   const props: FootprintPrototypeProps = {
     report: DEMO.report,
     ledger: DEMO.ledger,
+    digest: DEMO.digest,
     isAllowed,
     onToggleAllow: toggleAllow,
     onOpenSite: openSite,
@@ -348,7 +349,7 @@ function PreviewApp() {
       <main className="mx-auto w-full max-w-[1400px] px-4 py-6 md:px-6 md:py-8">
         <div className="flex flex-col gap-4 md:gap-6">
           {mode === "explorer" ? (
-            <FootprintExplorer {...props} digest={DEMO.digest} />
+            <FootprintExplorer {...props} piiEvents={DEMO.piiEvents} />
           ) : (
             <FootprintAdvisor {...props} />
           )}

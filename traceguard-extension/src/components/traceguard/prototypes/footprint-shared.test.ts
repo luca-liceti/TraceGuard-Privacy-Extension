@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import type { ExposureReport, SiteLedgerEntry, Watcher } from "@/lib/exposure"
+import type { PIIDetectionEvent } from "@/lib/types"
 import {
   buildCompanyInsights,
+  buildDataTypeInsights,
   buildSiteInsights,
+  buildWeekActivity,
   filterLedgerSites,
   isLowScore,
   isSensitiveField,
@@ -11,7 +14,6 @@ import {
   sortCompanyInsights,
   sortLedgerSites,
   topCompanyToLookInto,
-  totalHandovers,
   warningSiteCount,
   watcherShare,
 } from "./footprint-insights"
@@ -147,19 +149,71 @@ describe("sortLedgerSites", () => {
       "uncached.example",
     ])
   })
+
+  it("puts sites that need attention first, matching the site insights order", () => {
+    const byAttention = sortLedgerSites(LEDGER, { key: "attention", dir: "asc" })
+    expect(byAttention.map(entry => entry.domain)).toEqual(
+      buildSiteInsights(LEDGER).map(insight => insight.site.domain)
+    )
+  })
 })
 
-describe("summary helpers", () => {
-  it("sums site counts for handover totals", () => {
+describe("data type insights", () => {
+  it("reports flagged and warning-sign counts for each data type", () => {
     const report = {
       handedOver: [
         { fieldType: "email", siteCount: 2, surprisingCount: 1 },
-        { fieldType: "phone", siteCount: 3, surprisingCount: 0 },
+        { fieldType: "password", siteCount: 1, surprisingCount: 0 },
+        { fieldType: "phone", siteCount: 1, surprisingCount: 0 },
       ],
     } as ExposureReport
-    expect(totalHandovers(report)).toBe(5)
+    const insights = buildDataTypeInsights(report, LEDGER)
+    expect(insights).toEqual([
+      { fieldType: "email", siteCount: 2, warningCount: 1 },
+      { fieldType: "password", siteCount: 1, warningCount: 0 },
+      { fieldType: "phone", siteCount: 1, warningCount: 0 },
+    ])
   })
+})
 
+describe("weekly activity", () => {
+  const DAY = 24 * 60 * 60 * 1000
+  function event(timestamp: number, siteWSS: number): PIIDetectionEvent {
+    return {
+      timestamp,
+      site: "site.example",
+      fieldType: "email",
+      sensitivity: "MEDIUM",
+      siteWSS,
+      scoreImpact: -2,
+    }
+  }
+
+  it("keeps every handover in the trailing window, including the partial first day", () => {
+    const now = new Date(2026, 11, 17, 12, 0, 0).getTime()
+    const since = now - 7 * DAY
+    const events = [
+      event(new Date(2026, 11, 10, 15, 0, 0).getTime(), 40),
+      event(new Date(2026, 11, 17, 10, 0, 0).getTime(), 80),
+      event(new Date(2026, 11, 16, 10, 0, 0).getTime(), 40),
+      event(new Date(2026, 11, 16, 11, 0, 0).getTime(), 55),
+      event(new Date(2026, 11, 10, 10, 0, 0).getTime(), 40),
+      event(new Date(2026, 11, 17, 14, 0, 0).getTime(), 80),
+    ]
+    const days = buildWeekActivity(events, since, now, 50)
+    expect(days).toHaveLength(8)
+    expect(days[0].start).toBe(new Date(2026, 11, 10, 0, 0, 0, 0).getTime())
+    expect(days[0].total).toBe(1)
+    expect(days[0].risky).toBe(1)
+    expect(days[6].total).toBe(2)
+    expect(days[6].risky).toBe(1)
+    expect(days[7].total).toBe(1)
+    expect(days[7].risky).toBe(0)
+    expect(days.reduce((sum, day) => sum + day.total, 0)).toBe(4)
+  })
+})
+
+describe("summary helpers", () => {
   it("computes watcher share and guards a zero site count", () => {
     expect(watcherShare(watcher("tracker.example", ["a.example", "b.example"]), 8)).toBe(25)
     expect(watcherShare(watcher("tracker.example", ["a.example", "b.example"]), 0)).toBe(0)
@@ -189,7 +243,6 @@ describe("site insights", () => {
       "cloudnotes.example",
     ])
     expect(insights[0].needsAttention).toBe(true)
-    expect(insights[0].sensitiveFields).toEqual(["credit card"])
     expect(insights[1].needsAttention).toBe(false)
   })
 
@@ -222,6 +275,11 @@ describe("company insights", () => {
   it("ties a company to flagged, low-scoring, and sensitive-data sites", () => {
     const [insight] = buildCompanyInsights([mixed], LEDGER, 4)
     expect(insight.share).toBe(75)
+    expect(insight.dataSites).toEqual([
+      "cloudnotes.example",
+      "oldshop.example",
+      "uncached.example",
+    ])
     expect(insight.flaggedSites).toEqual(["oldshop.example"])
     expect(insight.lowScoreSites).toEqual(["oldshop.example"])
     expect(insight.sensitiveSites).toEqual(["oldshop.example"])
@@ -230,6 +288,7 @@ describe("company insights", () => {
   it("ignores watched domains that hold no personal data in the site counts", () => {
     const other = watcher("Quiet", ["visited-only.example"], 1)
     const [insight] = buildCompanyInsights([other], LEDGER, 4)
+    expect(insight.dataSites).toEqual([])
     expect(insight.flaggedSites).toEqual([])
     expect(insight.lowScoreSites).toEqual([])
     expect(insight.sensitiveSites).toEqual([])

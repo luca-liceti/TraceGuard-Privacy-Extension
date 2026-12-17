@@ -1,6 +1,7 @@
 import { categoryLabelKey, LOW_TRUST_WSS } from "@/lib/exposure"
 import type { ExposureReport, SiteLedgerEntry, SurpriseReason, Watcher } from "@/lib/exposure"
 import { getBasePenalty } from "@/lib/pii"
+import type { PIIDetectionEvent } from "@/lib/types"
 
 /**
  * Pure aggregation and advice helpers for the Your Footprint prototypes.
@@ -10,9 +11,9 @@ import { getBasePenalty } from "@/lib/pii"
  * report and site ledger built by `src/lib/exposure.ts`.
  */
 
-export type LedgerSortKey = "site" | "fields" | "lastSeen" | "score"
+export type LedgerSortKey = "attention" | "site" | "fields" | "lastSeen" | "score"
 export type LedgerSort = { key: LedgerSortKey; dir: "asc" | "desc" }
-export type SiteSortOption = "recent" | "lowScore" | "site" | "mostFields"
+export type SiteSortOption = "attention" | "recent" | "lowScore" | "site" | "mostFields"
 
 export function reasonLabelKey(reason: SurpriseReason): string {
   switch (reason) {
@@ -25,10 +26,6 @@ export function reasonLabelKey(reason: SurpriseReason): string {
     case "not-recently-visited":
       return "Not in your recent sites"
   }
-}
-
-export function totalHandovers(report: ExposureReport): number {
-  return report.handedOver.reduce((sum, group) => sum + group.siteCount, 0)
 }
 
 export function watcherShare(watcher: Watcher, sitesVisited: number): number {
@@ -84,40 +81,26 @@ export function siteAdviceText(site: SiteLedgerEntry, t: (key: string) => string
 export interface SiteInsight {
   site: SiteLedgerEntry
   lowScore: boolean
-  sensitiveFields: string[]
   needsAttention: boolean
 }
 
 /**
- * Order sites by the urgency of their warning signs: flagged and low-scoring
- * sites first, then more reasons, lower scores, and unscored sites near the top.
+ * Site insights in the order that `sortLedgerSites` defines for attention, so
+ * the list and the insights cannot drift apart.
  */
 export function buildSiteInsights(ledger: SiteLedgerEntry[]): SiteInsight[] {
-  const insights: SiteInsight[] = ledger.map(site => ({
+  return sortLedgerSites(ledger, { key: "attention", dir: "asc" }).map(site => ({
     site,
     lowScore: isLowScore(site),
-    sensitiveFields: site.fields.filter(isSensitiveField),
     needsAttention: siteNeedsAttention(site),
   }))
-
-  insights.sort((a, b) => {
-    if (a.needsAttention !== b.needsAttention) return a.needsAttention ? -1 : 1
-    if (a.lowScore !== b.lowScore) return a.lowScore ? -1 : 1
-    if (a.site.reasons.length !== b.site.reasons.length) {
-      return b.site.reasons.length - a.site.reasons.length
-    }
-    const aScore = a.site.wss ?? LOW_TRUST_WSS - 1
-    const bScore = b.site.wss ?? LOW_TRUST_WSS - 1
-    if (aScore !== bScore) return aScore - bScore
-    return a.site.domain.localeCompare(b.site.domain)
-  })
-
-  return insights
 }
 
 export interface CompanyInsight {
   watcher: Watcher
   share: number
+  /** Domains from this company's list where you entered personal data. */
+  dataSites: string[]
   flaggedSites: string[]
   lowScoreSites: string[]
   sensitiveSites: string[]
@@ -140,11 +123,87 @@ export function buildCompanyInsights(
     return {
       watcher,
       share: watcherShare(watcher, sitesVisited),
+      dataSites: sites.map(site => site.domain),
       flaggedSites: sites.filter(site => site.surprising).map(site => site.domain),
       lowScoreSites: sites.filter(isLowScore).map(site => site.domain),
       sensitiveSites: sites.filter(site => site.fields.some(isSensitiveField)).map(site => site.domain),
     }
   })
+}
+
+export interface DataTypeInsight {
+  fieldType: string
+  siteCount: number
+  /** Distinct sites holding this data type that carry a warning sign. */
+  warningCount: number
+}
+
+/**
+ * One row per data type with the number of sites that hold it and how many of
+ * those sites need a look. The bar in the Explorer picker is built from this,
+ * so the bar and the site list always agree.
+ */
+export function buildDataTypeInsights(
+  report: ExposureReport,
+  ledger: SiteLedgerEntry[]
+): DataTypeInsight[] {
+  return report.handedOver.map(group => {
+    const holding = ledger.filter(site => site.fields.includes(group.fieldType))
+    return {
+      fieldType: group.fieldType,
+      siteCount: group.siteCount,
+      warningCount: holding.filter(siteNeedsAttention).length,
+    }
+  })
+}
+
+export interface WeekActivityDay {
+  /** Local midnight at the start of the day. */
+  start: number
+  total: number
+  risky: number
+}
+
+/**
+ * Bucket personal-data handovers into local days that overlap the trailing
+ * window `[since, now]`. The window is seven days long, so when it does not
+ * start at midnight the first and last days are partial and the chart has
+ * eight bars. Every event the digest counts lands in a bar.
+ *
+ * An event counts as risky when the site score at entry was below `threshold`,
+ * the same threshold the weekly digest uses for its low-score list.
+ */
+export function buildWeekActivity(
+  events: PIIDetectionEvent[],
+  since: number,
+  now: number,
+  threshold: number = LOW_TRUST_WSS
+): WeekActivityDay[] {
+  const startDay = new Date(since)
+  startDay.setHours(0, 0, 0, 0)
+  const endDay = new Date(now)
+  endDay.setHours(0, 0, 0, 0)
+
+  const days: WeekActivityDay[] = []
+  for (let day = new Date(startDay); day.getTime() <= endDay.getTime(); day.setDate(day.getDate() + 1)) {
+    days.push({ start: day.getTime(), total: 0, risky: 0 })
+  }
+
+  for (const event of events) {
+    if (!Number.isFinite(event.timestamp) || event.timestamp < since || event.timestamp > now) {
+      continue
+    }
+    const eventDay = new Date(event.timestamp)
+    eventDay.setHours(0, 0, 0, 0)
+    const bucket = days.find(day => day.start === eventDay.getTime())
+    if (!bucket) continue
+    bucket.total += 1
+    if (typeof event.siteWSS === "number" && event.siteWSS < threshold) {
+      bucket.risky += 1
+    }
+  }
+
+  return days
 }
 
 /** Distinct sites where a company appeared that also carry a forgotten flag or a low score. */
@@ -230,6 +289,17 @@ export function sortLedgerSites(sites: SiteLedgerEntry[], sort: LedgerSort): Sit
   const direction = sort.dir === "asc" ? 1 : -1
   return [...sites].sort((a, b) => {
     switch (sort.key) {
+      case "attention": {
+        if (siteNeedsAttention(a) !== siteNeedsAttention(b)) {
+          return siteNeedsAttention(a) ? -1 : 1
+        }
+        if (isLowScore(a) !== isLowScore(b)) return isLowScore(a) ? -1 : 1
+        if (a.reasons.length !== b.reasons.length) return b.reasons.length - a.reasons.length
+        const aScore = a.wss ?? LOW_TRUST_WSS - 1
+        const bScore = b.wss ?? LOW_TRUST_WSS - 1
+        if (aScore !== bScore) return aScore - bScore
+        return a.domain.localeCompare(b.domain)
+      }
       case "site":
         return a.domain.localeCompare(b.domain) * direction
       case "fields":

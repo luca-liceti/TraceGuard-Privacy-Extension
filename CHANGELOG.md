@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.3
+
+**What's new**
+
+- Rework both Your Footprint design prototypes in the developer preview page (`footprint-preview.html`, served by `npm run dev`) into compact, visual call-to-action pages. The Explorer keeps the data-type picker and adds a warning bar per data type, a seven-day handover chart, attention-first sorting, five site rows until you ask for all, and a tighter company list. The Advisor adds a compact weekly digest, three numbered action cards, a stacked chart of warning signs by company with a spotlight and factor tiles, and a site shortlist that shows only sites with a warning sign until you ask for all.
+
 ## v1.29.2
 
 **What's new**

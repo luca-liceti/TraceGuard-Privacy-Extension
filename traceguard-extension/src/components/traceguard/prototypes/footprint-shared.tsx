@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import type { LucideIcon } from "lucide-react"
 import {
   AtSign,
+  CalendarDays,
   CreditCard,
   FileText,
   IdCard,
@@ -19,6 +20,7 @@ import {
 
 import { Badge, badgeVariants } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
@@ -28,7 +30,9 @@ import { ScoreBadge, formatDisplayDate } from "@/components/traceguard/site-disp
 import { LOW_TRUST_WSS } from "@/lib/exposure"
 import type { ExposureReport, SiteLedgerEntry, SurpriseReason } from "@/lib/exposure"
 import type { WeeklyDigest } from "@/lib/digest"
-import { getStatusBadgeClass } from "@/lib/theme-utils"
+import type { PIIDetectionEvent } from "@/lib/types"
+import { getSafetyConfig } from "@/lib/risk-utils"
+import { getSafetyBarColor, getStatusBadgeClass } from "@/lib/theme-utils"
 import { cn } from "@/lib/utils"
 import {
   filterLedgerSites,
@@ -52,6 +56,7 @@ import {
 export interface FootprintPrototypeProps {
   report: ExposureReport
   ledger: SiteLedgerEntry[]
+  digest: WeeklyDigest
   isAllowed: (domain: string) => boolean
   onToggleAllow: (domain: string) => void
   onOpenSite?: (domain: string) => void
@@ -60,10 +65,11 @@ export interface FootprintPrototypeProps {
 }
 
 export interface FootprintExplorerProps extends FootprintPrototypeProps {
-  digest: WeeklyDigest
+  piiEvents?: PIIDetectionEvent[]
 }
 
 const SITE_SORT_MAP: Record<SiteSortOption, LedgerSort> = {
+  attention: { key: "attention", dir: "asc" },
   recent: { key: "lastSeen", dir: "desc" },
   lowScore: { key: "score", dir: "asc" },
   site: { key: "site", dir: "asc" },
@@ -181,6 +187,39 @@ export function SiteFactorBadges({
   )
 }
 
+export function ScoreTrack({
+  wss,
+  className,
+}: {
+  wss: number | null
+  className?: string
+}) {
+  const { t } = useTranslation()
+  if (wss === null) return null
+  const config = getSafetyConfig(wss)
+  return (
+    <span
+      role="img"
+      aria-label={t("Score {{score}} of 100 ({{label}}). The marker shows the low-trust threshold at {{threshold}}.", {
+        score: wss,
+        label: t(config.label),
+        threshold: LOW_TRUST_WSS,
+      })}
+      className={cn("relative flex h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-muted", className)}
+    >
+      <span
+        className={cn("block h-full rounded-full", getSafetyBarColor(config.level))}
+        style={{ width: `${Math.max(0, Math.min(100, wss))}%` }}
+      />
+      <span
+        className="absolute inset-y-0 w-px bg-foreground/40"
+        style={{ left: `${LOW_TRUST_WSS}%` }}
+        aria-hidden="true"
+      />
+    </span>
+  )
+}
+
 export function SiteAdvice({
   site,
   className,
@@ -276,6 +315,116 @@ export function ShowingCompanies({ shown, total }: { shown: number; total: numbe
         ? t("Showing {{shown}} of 1 tracker company", { shown })
         : t("Showing {{shown}} of {{total}} tracker companies", { shown, total })}
     </span>
+  )
+}
+
+/** Compact weekly digest for the prototype that does not draw its own chart. */
+export function FootprintDigestCard({
+  digest,
+  onOpenSite,
+  className,
+}: {
+  digest: WeeklyDigest
+  onOpenSite?: (domain: string) => void
+  className?: string
+}) {
+  const { t } = useTranslation()
+  if (!digest.hasActivity) return null
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+          {t("Last 7 days")}
+        </CardTitle>
+        <CardDescription>
+          {t("From data stored on this device. The window is the last seven days.")}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 sm:grid-cols-3 sm:gap-6">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {t("Personal information you entered")}
+          </p>
+          {digest.handovers === 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("No personal information entered this week.")}
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {digest.handovers}
+                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                  {digest.handoverSites === 1
+                    ? t("on 1 site")
+                    : t("on {{count}} sites", { count: digest.handoverSites })}
+                </span>
+              </p>
+              {digest.fields.length > 0 && (
+                <FieldChipList fields={digest.fields} className="mt-2" />
+              )}
+            </>
+          )}
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {t("Sites below {{threshold}}", { threshold: digest.threshold })}
+          </p>
+          {digest.lowScoreSites === 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("No site scored below {{threshold}} this week.", {
+                threshold: digest.threshold,
+              })}
+            </p>
+          ) : (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {digest.lowScoreSiteList.map(site => (
+                <Button
+                  key={site.domain}
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  onClick={() => onOpenSite?.(site.domain)}
+                  title={`${t("View details")}: ${site.domain} (${site.wss})`}
+                >
+                  {site.domain} ({site.wss})
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">{t("Tracker companies seen")}</p>
+          {digest.trackerOrganizations.length === 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("No tracker companies were recorded this week.")}
+            </p>
+          ) : (
+            <>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {digest.trackerOrganizations.length}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {digest.trackerOrganizations.slice(0, 6).map(organization => (
+                  <Badge
+                    key={organization}
+                    variant="outline"
+                    className="font-normal text-muted-foreground shadow-none"
+                  >
+                    {organization}
+                  </Badge>
+                ))}
+                {digest.trackerOrganizations.length > 6 && (
+                  <span className="self-center text-xs text-muted-foreground">
+                    {t("+{{count}} more", { count: digest.trackerOrganizations.length - 6 })}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -397,7 +546,7 @@ export function useLedgerFilters({
   const [fieldFilterState, setFieldFilter] = React.useState("all")
   const [reviewOnly, setReviewOnly] = React.useState(false)
   const [allowedOnly, setAllowedOnly] = React.useState(false)
-  const [sortOption, setSortOption] = React.useState<SiteSortOption>("recent")
+  const [sortOption, setSortOption] = React.useState<SiteSortOption>("attention")
 
   // A filter can point at a data type that is no longer present. Fall back to
   // every site so a stale filter never hides the whole list.
@@ -469,10 +618,11 @@ function SiteSortSelect({
   const { t } = useTranslation()
   return (
     <Select value={value} onValueChange={next => onChange(next as SiteSortOption)}>
-      <SelectTrigger className="h-9 w-full sm:w-44" aria-label={t("Sort sites")}>
+      <SelectTrigger className="h-9 w-full sm:w-48" aria-label={t("Sort sites")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
+        <SelectItem value="attention">{t("Needs attention first")}</SelectItem>
         <SelectItem value="recent">{t("Most recent first")}</SelectItem>
         <SelectItem value="lowScore">{t("Lowest score first")}</SelectItem>
         <SelectItem value="site">{t("Site name (A to Z)")}</SelectItem>

@@ -5,19 +5,23 @@ import { Building2, CircleCheck, ListChecks, TriangleAlert } from "lucide-react"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { PageSectionHeading } from "@/components/traceguard/page-header"
 import { ScoreBadge } from "@/components/traceguard/site-display"
 import { categoryLabelKey, LOW_TRUST_WSS } from "@/lib/exposure"
 import { getIndicatorTextColor } from "@/lib/theme-utils"
 import { cn } from "@/lib/utils"
+import { CompanyRiskChart } from "./footprint-charts"
 import {
   CompanyAdvice,
   CompanyBoundaryNote,
   CompanyCategories,
   CompanyCoverage,
   CompanyFactorBadges,
+  CompanyFactorTiles,
   CompanyHighlightBadge,
   CompanyOrderSelect,
   CompanySites,
+  CompanySpotlight,
 } from "./footprint-companies"
 import {
   buildCompanyInsights,
@@ -30,12 +34,14 @@ import {
 } from "./footprint-insights"
 import {
   AllowNote,
+  FootprintDigestCard,
   FootprintEmptyState,
   FootprintPageHeader,
   ShowingCompanies,
   ShowingSites,
   SiteFactorBadges,
   SiteRow,
+  formatFieldLabel,
   type FootprintPrototypeProps,
 } from "./footprint-shared"
 
@@ -54,26 +60,18 @@ interface ActionStep {
   primary?: boolean
 }
 
-function FactorCount({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border bg-muted/30 p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-    </div>
-  )
-}
-
 /**
  * PROTOTYPE B: FOOTPRINT ADVISOR
  *
- * An advice-first layout: an ordered action plan names the site and company to
- * look into first, company dossiers list the warning signs and practical next
- * steps, and a short list gathers the sites with a warning sign. Every card
- * uses the shadcn primitives and semantic theme tokens.
+ * A briefing-first layout: three numbered action cards open the page, a stacked
+ * chart and spotlight explain which tracker companies carry the most warning
+ * signs, company dossiers expand with factor counts and practical advice, and
+ * a site shortlist gathers the sites that need a look.
  */
 export function FootprintAdvisor({
   report,
   ledger,
+  digest,
   isAllowed,
   onToggleAllow,
   onOpenSite,
@@ -123,6 +121,7 @@ export function FootprintAdvisor({
 
   const leadSite = attentionSites.find(insight => insight.lowScore) ?? attentionSites[0] ?? null
   const visibleSiteInsights = showAllSites ? siteInsights : attentionSites
+  const chartableCompanies = orderedCompanies.filter(insight => insight.dataSites.length > 0)
 
   const openCompany = (organization: string) => {
     setExpandedCompany(organization)
@@ -148,15 +147,12 @@ export function FootprintAdvisor({
       key: "site",
       title:
         leadSite.lowScore && site.wss !== null
-          ? t("{{domain}} scored {{score}} while holding your data", {
-              domain: site.domain,
-              score: site.wss,
-            })
-          : t("Review the handovers on {{domain}}", { domain: site.domain }),
+          ? t("{{domain}} scored {{score}}", { domain: site.domain, score: site.wss })
+          : t("Review {{domain}}", { domain: site.domain }),
       detail: (
         <>
           {t("It holds {{fields}}.", {
-            fields: site.fields.map(fieldType => t(fieldType)).join(", "),
+            fields: site.fields.map(fieldType => formatFieldLabel(fieldType, t)).join(", "),
           })}{" "}
           {siteAdviceText(site, t)}
         </>
@@ -173,6 +169,42 @@ export function FootprintAdvisor({
     })
   }
 
+  if (topCompany) {
+    const { watcher } = topCompany
+    const categories = watcher.categories
+      .map(category => t(categoryLabelKey(category)))
+      .join(", ")
+    const warningSites = warningSiteCount(topCompany)
+    steps.push({
+      key: "company",
+      title:
+        report.totals.sitesVisited === 1
+          ? t("{{company}} on 1 site", { company: watcher.organization })
+          : t("{{company}} on {{sites}} of {{total}} sites", {
+              company: watcher.organization,
+              sites: watcher.siteCount,
+              total: report.totals.sitesVisited,
+            }),
+      detail: (
+        <>
+          {categories
+            ? t("Tracker categories: {{categories}}.", { categories })
+            : t("Seen in the trackers loaded on your recent sites.")}{" "}
+          {warningSites === 0
+            ? t("It has the widest coverage in your list.")
+            : warningSites === 1
+              ? t("1 of those sites shows a warning sign. Open the company to see what you can do.")
+              : t("{{count}} of those sites show a warning sign. Open the company to see what you can do.", {
+                  count: warningSites,
+                })}
+        </>
+      ),
+      badges: <CompanyFactorBadges insight={topCompany} />,
+      actionLabel: t("See its sites"),
+      target: { kind: "company", organization: watcher.organization },
+    })
+  }
+
   if (flaggedCount > 0) {
     steps.push({
       key: "flagged",
@@ -186,130 +218,129 @@ export function FootprintAdvisor({
     })
   }
 
-  if (topCompany) {
-    const { watcher } = topCompany
-    const categories = watcher.categories
-      .map(category => t(categoryLabelKey(category)))
-      .join(", ")
-    const warningSites = warningSiteCount(topCompany)
-    steps.push({
-      key: "company",
-      title:
-        report.totals.sitesVisited === 1
-          ? t("{{company}} loaded on {{sites}} of 1 site you visited", {
-              company: watcher.organization,
-              sites: watcher.siteCount,
+  const attentionSummary =
+    attentionSites.length === 0
+      ? t("No site holding your data shows a warning sign right now.")
+      : attentionSites.length === 1
+        ? ledger.length === 1
+          ? t("Your only site holding data shows a warning sign. Open it to see why and what you can do.")
+          : t("1 of your {{total}} sites holding data shows a warning sign. Open it to see why and what you can do.", {
+              total: ledger.length,
             })
-          : t("{{company}} loaded on {{sites}} of {{total}} sites you visited", {
-              company: watcher.organization,
-              sites: watcher.siteCount,
-              total: report.totals.sitesVisited,
-            }),
-      detail: (
-        <>
-          {categories
-            ? t("Tracker categories: {{categories}}.", { categories })
-            : t("Seen in the trackers loaded on your recent sites.")}{" "}
-          {warningSites > 0
-            ? t("It has the most warning-sign sites ({{count}}).", { count: warningSites })
-            : t("It has the widest coverage in your list.")}
-        </>
-      ),
-      badges: <CompanyFactorBadges insight={topCompany} />,
-      actionLabel: t("See its sites"),
-      target: { kind: "company", organization: watcher.organization },
-    })
-  }
+        : t("{{count}} of your {{total}} sites holding data show a warning sign. Open one to see why and what you can do.", {
+            count: attentionSites.length,
+            total: ledger.length,
+          })
 
   return (
     <>
       <FootprintPageHeader report={report} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ListChecks className="h-5 w-5 text-primary" aria-hidden="true" />
-            {t("Your action plan")}
-          </CardTitle>
-          <CardDescription>
-            {t("Start with the finding that matters most. Each step opens the site or company and says what you can do.")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {steps.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+      <FootprintDigestCard digest={digest} onOpenSite={onOpenSite} />
+
+      <section className="space-y-4">
+        <PageSectionHeading
+          icon={ListChecks}
+          title={t("Your action plan")}
+          description={t("Start with the finding that matters most. Each step says why it matters and opens the site or company.")}
+        />
+        {steps.length === 0 ? (
+          <Card>
+            <CardContent className="p-6 text-sm text-muted-foreground">
               {t("No urgent findings right now. Check the companies and sites below when you are ready.")}
-            </p>
-          ) : (
-            <ol className="space-y-4">
-              {steps.map((step, index) => (
-                <li key={step.key} className="rounded-lg border bg-card p-4">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <span
-                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground"
-                        aria-hidden="true"
-                      >
-                        {index + 1}
-                      </span>
-                      <div className="min-w-0 space-y-1.5">
-                        <p className="text-sm font-medium">{step.title}</p>
-                        <p className="text-sm text-muted-foreground">{step.detail}</p>
-                        {step.badges}
-                      </div>
-                    </div>
-                    <div className="shrink-0 sm:pl-4">
-                      <Button
-                        variant={step.primary ? "default" : "outline"}
-                        onClick={() => {
-                          if (step.target.kind === "site") {
-                            onOpenSite?.(step.target.domain)
-                          } else if (step.target.kind === "sites") {
-                            reviewSites()
-                          } else {
-                            openCompany(step.target.organization)
-                          }
-                        }}
-                      >
-                        {step.actionLabel}
-                      </Button>
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(270px,1fr))] gap-4 lg:gap-6">
+            {steps.map((step, index) => (
+              <Card key={step.key} className="flex flex-col">
+                <CardHeader>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t("Step {{count}}", { count: index + 1 })}
+                  </p>
+                  <CardTitle>{step.title}</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-1 flex-col gap-3">
+                  <p className="text-sm text-muted-foreground">{step.detail}</p>
+                  {step.badges}
+                  <Button
+                    variant={step.primary ? "default" : "outline"}
+                    className="mt-auto w-fit"
+                    onClick={() => {
+                      if (step.target.kind === "site") {
+                        onOpenSite?.(step.target.domain)
+                      } else if (step.target.kind === "sites") {
+                        reviewSites()
+                      } else {
+                        openCompany(step.target.organization)
+                      }
+                    }}
+                  >
+                    {step.actionLabel}
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
 
       <Card ref={companiesRef} className="min-w-0 scroll-mt-24">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            {t("Companies to look into")}
-          </CardTitle>
-          <CardDescription>
-            {t("Companies across your sites, ordered by warning signs or by how many sites loaded them. Open one to see its sites and what you can do.")}
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <CardTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              {t("Companies to look into")}
+            </CardTitle>
+            <CardDescription>
+              {t("Which companies loaded on the most sites, and which of those sites carry warning signs. Open a company to see its sites and what you can do.")}
+            </CardDescription>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t("Order by")}</span>
+            <CompanyOrderSelect value={companyOrder} onChange={setCompanyOrder} />
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
           {companyInsights.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("No tracker organizations recorded yet.")}
             </p>
           ) : (
             <>
-              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-muted-foreground">
-                  {companyOrder === "warnings"
-                    ? t("Warning signs first: sites that might be forgotten or scored below the threshold.")
-                    : t("Coverage first: how many of your sites loaded each company.")}
-                </p>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">{t("Order by")}</span>
-                  <CompanyOrderSelect value={companyOrder} onChange={setCompanyOrder} />
-                </div>
+              <div
+                className={cn(
+                  "grid gap-4",
+                  chartableCompanies.length > 0 && "xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6"
+                )}
+              >
+                {chartableCompanies.length > 0 && (
+                  <div className="min-w-0">
+                    <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="text-sm font-medium">{t("Warning signs by company")}</p>
+                      <span className="text-xs text-muted-foreground">
+                        {t("Showing the top {{count}}", {
+                          count: Math.min(6, chartableCompanies.length),
+                        })}
+                      </span>
+                    </div>
+                    <CompanyRiskChart insights={chartableCompanies} maxItems={6} />
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {t("Bar length is the number of your sites holding data that loaded the company. The highlighted part is sites flagged to review or scoring below {{threshold}}.", {
+                        threshold: LOW_TRUST_WSS,
+                      })}
+                    </p>
+                  </div>
+                )}
+                {topCompany && (
+                  <CompanySpotlight
+                    insight={topCompany}
+                    sitesVisited={report.totals.sitesVisited}
+                    onShowSites={() => openCompany(topCompany.watcher.organization)}
+                  />
+                )}
               </div>
+
               <Accordion
                 type="single"
                 collapsible
@@ -353,19 +384,7 @@ export function FootprintAdvisor({
                       <AccordionContent className="pb-4">
                         <div className="space-y-4">
                           <div>
-                            <div className="grid gap-3 sm:grid-cols-3">
-                              <FactorCount label={t("Flagged sites")} value={insight.flaggedSites.length} />
-                              <FactorCount
-                                label={t("Sites scoring below {{threshold}}", {
-                                  threshold: LOW_TRUST_WSS,
-                                })}
-                                value={insight.lowScoreSites.length}
-                              />
-                              <FactorCount
-                                label={t("Sites with password, card, or ID data")}
-                                value={insight.sensitiveSites.length}
-                              />
-                            </div>
+                            <CompanyFactorTiles insight={insight} />
                             <p className="mt-2 text-xs text-muted-foreground">
                               {t("Counts cover sites where you entered personal data.")}
                             </p>
@@ -379,13 +398,13 @@ export function FootprintAdvisor({
                 })}
               </Accordion>
 
-              <p className="mt-4 border-t pt-4 text-xs text-muted-foreground">
+              <p className="border-t pt-4 text-xs text-muted-foreground">
                 <ShowingCompanies
-                  shown={companyInsights.length}
+                  shown={orderedCompanies.length}
                   total={report.totals.organizations}
                 />
               </p>
-              <CompanyBoundaryNote className="mt-3 border-t pt-4" />
+              <CompanyBoundaryNote className="border-t pt-4" />
             </>
           )}
         </CardContent>
@@ -396,14 +415,17 @@ export function FootprintAdvisor({
           <div className="min-w-0 space-y-1.5">
             <CardTitle className="flex items-center gap-2">
               <TriangleAlert
-                className={cn("h-5 w-5", getIndicatorTextColor("warning"))}
+                className={cn(
+                  "h-5 w-5",
+                  attentionSites.length > 0
+                    ? getIndicatorTextColor("warning")
+                    : "text-muted-foreground"
+                )}
                 aria-hidden="true"
               />
               {t("Sites to look into")}
             </CardTitle>
-            <CardDescription>
-              {t("These sites have a warning sign. Open one to see why, decide whether to allow it, and look for a way to limit what it keeps.")}
-            </CardDescription>
+            <CardDescription>{attentionSummary}</CardDescription>
           </div>
           {ledger.length > 0 && (
             <Button
