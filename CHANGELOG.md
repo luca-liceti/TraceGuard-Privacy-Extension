@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.30.0
+
+**What's new**
+
+- Add Your privacy plan to the Explorer prototype (prototype A) on the Your Footprint preview page. It shows up to four recorded browsing patterns, then gives up to four matching steps that name one behavior each. Plan style switches between small habit changes and deeper tool setup, and each style keeps its own progress. Tools you already use, including a content blocker, password manager, masked card, or email alias, skip matching steps. Each step can be opened in the explorer, marked done, or hidden and restored. The plan saves progress, hidden steps, and choices on this device and has a Reset plan control. It keeps a quiet progress count and does not use popups, streaks, or reminders.
+
 ## v1.29.6
 
 **What's new**

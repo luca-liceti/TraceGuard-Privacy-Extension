@@ -260,6 +260,205 @@ export function companyAdviceText(insight: CompanyInsight, t: (key: string) => s
   return t("Review the sites' privacy settings and decline optional cookies.")
 }
 
+export type PlanStyle = "small" | "deeper"
+export type PlanTool = "contentBlocker" | "passwordManager" | "maskedCard" | "emailAlias"
+export type PlanTopic = "card" | "forgotten" | "tracking" | "passwords" | "email"
+export type PlanVariant = "habit" | "setup"
+
+interface PlanStepBase {
+  variant: PlanVariant
+  /** Domains the step points at, for inline site links. */
+  sites: string[]
+}
+
+export interface CardPlanStep extends PlanStepBase {
+  topic: "card"
+  cardSites: number
+  lowScoreSites: string[]
+  threshold: number
+  action: { kind: "open-site"; domain: string }
+}
+
+export interface ForgottenPlanStep extends PlanStepBase {
+  topic: "forgotten"
+  variant: "habit"
+  action: { kind: "review-sites" }
+}
+
+export interface TrackingPlanStep extends PlanStepBase {
+  topic: "tracking"
+  organization: string
+  siteCount: number
+  sitesVisited: number
+  categories: string[]
+  action: { kind: "open-company"; organization: string }
+}
+
+export interface PasswordsPlanStep extends PlanStepBase {
+  topic: "passwords"
+  siteCount: number
+  flaggedSites: string[]
+  action: { kind: "show-field"; fieldType: "password" }
+}
+
+export interface EmailPlanStep extends PlanStepBase {
+  topic: "email"
+  siteCount: number
+  flaggedSites: string[]
+  action: { kind: "show-field"; fieldType: "email" }
+}
+
+export type PlanStep =
+  | CardPlanStep
+  | ForgottenPlanStep
+  | TrackingPlanStep
+  | PasswordsPlanStep
+  | EmailPlanStep
+
+export interface PrivacyPlan {
+  steps: PlanStep[]
+}
+
+/**
+ * Build the short privacy plan from recorded browsing facts. The plan is
+ * derived only from the footprint data and the user's chosen style and tools,
+ * so the same inputs always produce the same steps. At most four steps are
+ * returned so the plan stays a short set of actions, not an endless checklist.
+ */
+export function buildPrivacyPlan({
+  report,
+  ledger,
+  style,
+  tools,
+}: {
+  report: ExposureReport
+  ledger: SiteLedgerEntry[]
+  style: PlanStyle
+  tools: PlanTool[]
+}): PrivacyPlan {
+  const toolSet = new Set(tools)
+  const variant: PlanVariant = style === "deeper" ? "setup" : "habit"
+  const normalizeField = (fieldType: string) => fieldType.toLowerCase().replace(/\s+/g, "")
+  const hasField = (site: SiteLedgerEntry, names: string[]) =>
+    site.fields.some(field => names.includes(normalizeField(field)))
+  const candidates: Array<{ priority: number; step: PlanStep }> = []
+
+  const cardFieldNames = ["creditcard", "card", "cvv"]
+  const cardSites = ledger.filter(site => hasField(site, cardFieldNames))
+  const cardDomains = new Set(cardSites.map(site => site.domain))
+  // The card group carries reasons for the card handover itself. A low-trust
+  // reason on another field at the same site must not make this claim.
+  const lowScoreCardSites = [
+    ...new Set(
+      report.handedOver
+        .filter(group => cardFieldNames.includes(normalizeField(group.fieldType)))
+        .flatMap(group => group.sites)
+        .filter(site => site.reasons.includes("low-trust"))
+        .map(site => site.domain)
+    ),
+  ].filter(domain => cardDomains.has(domain))
+  if (lowScoreCardSites.length > 0 && !toolSet.has("maskedCard")) {
+    candidates.push({
+      priority: 100,
+      step: {
+        topic: "card",
+        variant,
+        cardSites: cardSites.length,
+        lowScoreSites: lowScoreCardSites,
+        threshold: LOW_TRUST_WSS,
+        sites: [],
+        action: { kind: "open-site", domain: lowScoreCardSites[0] },
+      },
+    })
+  }
+
+  const forgottenReasons = new Set<SurpriseReason>([
+    "single-visit",
+    "dormant",
+    "not-recently-visited",
+  ])
+  const forgottenSites = ledger
+    .filter(site => site.reasons.some(reason => forgottenReasons.has(reason)))
+    .map(site => site.domain)
+  if (forgottenSites.length > 0) {
+    candidates.push({
+      priority: 95,
+      step: {
+        topic: "forgotten",
+        variant: "habit",
+        sites: forgottenSites,
+        action: { kind: "review-sites" },
+      },
+    })
+  }
+
+  const sitesVisited = report.totals.sitesVisited
+  const topCompany = topCompanyToLookInto(
+    buildCompanyInsights(report.watchers, ledger, sitesVisited)
+  )
+  if (
+    topCompany &&
+    sitesVisited >= 2 &&
+    topCompany.watcher.siteCount >= 2 &&
+    topCompany.watcher.siteCount * 2 >= sitesVisited &&
+    !toolSet.has("contentBlocker")
+  ) {
+    candidates.push({
+      priority: 90,
+      step: {
+        topic: "tracking",
+        variant,
+        organization: topCompany.watcher.organization,
+        siteCount: topCompany.watcher.siteCount,
+        sitesVisited,
+        categories: topCompany.watcher.categories,
+        sites: [],
+        action: {
+          kind: "open-company",
+          organization: topCompany.watcher.organization,
+        },
+      },
+    })
+  }
+
+  const passwordSites = ledger.filter(site => hasField(site, ["password"]))
+  const flaggedPasswordSites = passwordSites
+    .filter(siteNeedsAttention)
+    .map(site => site.domain)
+  if (passwordSites.length >= 2 && !toolSet.has("passwordManager")) {
+    candidates.push({
+      priority: 85,
+      step: {
+        topic: "passwords",
+        variant,
+        siteCount: passwordSites.length,
+        flaggedSites: flaggedPasswordSites,
+        sites: flaggedPasswordSites,
+        action: { kind: "show-field", fieldType: "password" },
+      },
+    })
+  }
+
+  const emailSites = ledger.filter(site => hasField(site, ["email"]))
+  const flaggedEmailSites = emailSites.filter(siteNeedsAttention).map(site => site.domain)
+  if (emailSites.length >= 3 && !toolSet.has("emailAlias")) {
+    candidates.push({
+      priority: 75,
+      step: {
+        topic: "email",
+        variant,
+        siteCount: emailSites.length,
+        flaggedSites: flaggedEmailSites,
+        sites: flaggedEmailSites,
+        action: { kind: "show-field", fieldType: "email" },
+      },
+    })
+  }
+
+  candidates.sort((a, b) => b.priority - a.priority)
+  return { steps: candidates.slice(0, 4).map(candidate => candidate.step) }
+}
+
 export function filterLedgerSites({
   ledger,
   query,

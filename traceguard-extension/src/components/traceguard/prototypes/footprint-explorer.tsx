@@ -47,6 +47,7 @@ import {
   warningSiteCount,
   type CompanyOrder,
 } from "./footprint-insights"
+import { PrivacyPlanCard } from "./footprint-plan"
 import {
   AllowNote,
   FieldChipList,
@@ -212,7 +213,8 @@ function DataTypeOption({
  * PROTOTYPE A: FOOTPRINT EXPLORER
  *
  * A call-to-action page that starts with the findings worth acting on, then
- * shows the weekly digest with its seven-day handover chart, then keeps the
+ * shows the weekly digest with its seven-day handover chart, then a short
+ * privacy plan drawn from the recorded browsing patterns, then keeps the
  * data-type explorer: one picker beside the sites that hold the selected kind
  * of data. Each data type shows a warning bar, and companies are ranked with
  * the warning signs seen on the user's own sites.
@@ -346,6 +348,12 @@ export function FootprintExplorer({
 
   const showAllSites = () => {
     clearFilters()
+    scrollToExplorer()
+  }
+
+  const showDataField = (fieldType: string) => {
+    clearFilters()
+    setFieldFilter(fieldType)
     scrollToExplorer()
   }
 
@@ -643,6 +651,15 @@ export function FootprintExplorer({
           </CardContent>
         </Card>
       )}
+
+      <PrivacyPlanCard
+        report={report}
+        ledger={ledger}
+        onOpenSite={onOpenSite}
+        onReviewSites={showReview}
+        onShowField={showDataField}
+        onShowCompany={openCompany}
+      />
 
       <Card ref={explorerRef} className="min-w-0 scroll-mt-28 sm:scroll-mt-24">
         <CardHeader className="flex flex-col gap-3 space-y-0 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-6">

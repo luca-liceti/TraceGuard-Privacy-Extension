@@ -5,6 +5,7 @@ import type { PIIDetectionEvent } from "@/lib/types"
 import {
   buildCompanyInsights,
   buildDataTypeInsights,
+  buildPrivacyPlan,
   buildSiteInsights,
   buildWeekActivity,
   filterLedgerSites,
@@ -327,5 +328,201 @@ describe("company insights", () => {
       sortCompanyInsights(insights, "warnings").map(entry => entry.watcher.organization)
     ).toEqual(["Risky", "Wide"])
     expect(warningSiteCount(insights.find(entry => entry.watcher.organization === "Risky")!)).toBe(2)
+  })
+})
+
+describe("privacy plan", () => {
+  const report = {
+    handedOver: [
+      {
+        fieldType: "credit card",
+        siteCount: 2,
+        surprisingCount: 1,
+        sites: [
+          {
+            domain: "shop.example",
+            firstSeen: 1000,
+            lastSeen: 1000,
+            visitCount: 4,
+            wss: 42,
+            surprising: true,
+            reasons: ["low-trust"],
+          },
+          {
+            domain: "travel.example",
+            firstSeen: 1000,
+            lastSeen: 1000,
+            visitCount: 4,
+            wss: 75,
+            surprising: false,
+            reasons: [],
+          },
+        ],
+      },
+    ],
+    watchers: [watcher("Google", [
+      "shop.example",
+      "travel.example",
+      "old.example",
+      "once.example",
+      "notes.example",
+    ], 5)],
+    totals: {
+      fieldTypes: 2,
+      domains: 5,
+      organizations: 1,
+      trackers: 5,
+      sitesVisited: 5,
+      surprising: 3,
+      highTrustShare: 40,
+    },
+    hasData: true,
+  } as ExposureReport
+  const ledger = [
+    site("shop.example", {
+      fields: ["email", "credit card"],
+      wss: 42,
+      surprising: true,
+      reasons: ["low-trust"],
+    }),
+    site("travel.example", { fields: ["email", "credit card"], wss: 75, visitCount: 4 }),
+    site("old.example", {
+      fields: ["email"],
+      wss: 80,
+      surprising: true,
+      reasons: ["dormant"],
+    }),
+    site("once.example", {
+      fields: ["email", "password"],
+      wss: 70,
+      visitCount: 1,
+      surprising: true,
+      reasons: ["single-visit"],
+    }),
+    site("notes.example", { fields: ["email", "password"], wss: 88, visitCount: 9 }),
+  ]
+
+  it("builds up to four steps from the strongest patterns", () => {
+    const { steps } = buildPrivacyPlan({ report, ledger, style: "small", tools: [] })
+    expect(steps.map(step => step.topic)).toEqual([
+      "card",
+      "forgotten",
+      "tracking",
+      "passwords",
+    ])
+    expect(steps[0]).toMatchObject({
+      variant: "habit",
+      cardSites: 2,
+      lowScoreSites: ["shop.example"],
+      threshold: 50,
+      action: { kind: "open-site", domain: "shop.example" },
+    })
+    expect(steps[1]).toMatchObject({
+      sites: ["old.example", "once.example"],
+      action: { kind: "review-sites" },
+    })
+    expect(steps[2]).toMatchObject({
+      organization: "Google",
+      siteCount: 5,
+      sitesVisited: 5,
+      action: { kind: "open-company", organization: "Google" },
+    })
+    expect(steps[3]).toMatchObject({
+      siteCount: 2,
+      flaggedSites: ["once.example"],
+      action: { kind: "show-field", fieldType: "password" },
+    })
+  })
+
+  it("skips steps for tools the user already uses", () => {
+    const topicsFor = (tools: Parameters<typeof buildPrivacyPlan>[0]["tools"]) =>
+      buildPrivacyPlan({ report, ledger, style: "small", tools }).steps.map(step => step.topic)
+
+    expect(topicsFor(["contentBlocker"])).toEqual(["card", "forgotten", "passwords", "email"])
+    expect(topicsFor(["passwordManager"])).toEqual(["card", "forgotten", "tracking", "email"])
+    expect(topicsFor(["maskedCard"])).toEqual(["forgotten", "tracking", "passwords", "email"])
+    expect(topicsFor(["maskedCard", "emailAlias"])).toEqual([
+      "forgotten",
+      "tracking",
+      "passwords",
+    ])
+    expect(topicsFor(["contentBlocker", "passwordManager", "maskedCard", "emailAlias"])).toEqual([
+      "forgotten",
+    ])
+  })
+
+  it("uses card-handover reasons for the card claim, not another field's warning", () => {
+    const reportWithoutCardWarning = {
+      ...report,
+      handedOver: [
+        {
+          fieldType: "credit card",
+          siteCount: 2,
+          surprisingCount: 0,
+          sites: [
+            {
+              domain: "shop.example",
+              firstSeen: 1000,
+              lastSeen: 1000,
+              visitCount: 4,
+              wss: 42,
+              surprising: false,
+              reasons: [],
+            },
+            {
+              domain: "travel.example",
+              firstSeen: 1000,
+              lastSeen: 1000,
+              visitCount: 4,
+              wss: 75,
+              surprising: false,
+              reasons: [],
+            },
+          ],
+        },
+      ],
+    } as ExposureReport
+    const { steps } = buildPrivacyPlan({
+      report: reportWithoutCardWarning,
+      ledger,
+      style: "small",
+      tools: [],
+    })
+    expect(steps.some(step => step.topic === "card")).toBe(false)
+  })
+
+  it("switches setup steps on and keeps forgotten-sites cleanup a habit", () => {
+    const { steps } = buildPrivacyPlan({ report, ledger, style: "deeper", tools: [] })
+    expect(steps.map(step => `${step.topic}:${step.variant}`)).toEqual([
+      "card:setup",
+      "forgotten:habit",
+      "tracking:setup",
+      "passwords:setup",
+    ])
+  })
+
+  it("returns no steps when there is no plan-worthy pattern", () => {
+    const plain = {
+      handedOver: [],
+      watchers: [],
+      totals: {
+        fieldTypes: 1,
+        domains: 1,
+        organizations: 0,
+        trackers: 0,
+        sitesVisited: 1,
+        surprising: 0,
+        highTrustShare: null,
+      },
+      hasData: true,
+    } as ExposureReport
+    expect(
+      buildPrivacyPlan({
+        report: plain,
+        ledger: [site("plain.example", { fields: ["name"] })],
+        style: "small",
+        tools: [],
+      }).steps
+    ).toEqual([])
   })
 })
