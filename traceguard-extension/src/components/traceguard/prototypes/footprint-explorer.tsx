@@ -212,10 +212,10 @@ function DataTypeOption({
  * PROTOTYPE A: FOOTPRINT EXPLORER
  *
  * A call-to-action page that starts with the findings worth acting on, then
- * keeps the data-type explorer: one picker beside the sites that hold the
- * selected kind of data. Each data type shows a warning bar, companies are
- * ranked with the warning signs seen on the user's own sites, and the weekly
- * digest with its seven-day handover chart sits at the end as context.
+ * shows the weekly digest with its seven-day handover chart, then keeps the
+ * data-type explorer: one picker beside the sites that hold the selected kind
+ * of data. Each data type shows a warning bar, and companies are ranked with
+ * the warning signs seen on the user's own sites.
  */
 export function FootprintExplorer({
   report,
@@ -563,6 +563,86 @@ export function FootprintExplorer({
           </div>
         </CardContent>
       </Card>
+
+      {digest.hasActivity && (
+        <Card>
+          <CardHeader className="p-4 sm:p-6">
+            <CardTitle>
+              <h2 className="flex items-center gap-2">
+                <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                {t("Last 7 days")}
+              </h2>
+            </CardTitle>
+            <CardDescription>
+              {digest.handovers === 0
+                ? t("No personal information entered this week. The weekly score line is below {{threshold}}.", {
+                    threshold: digest.threshold,
+                  })
+                : t("{{handovers}} on {{sites}} since {{date}}. The weekly score line is below {{threshold}}.", {
+                    handovers:
+                      digest.handovers === 1
+                        ? t("1 handover")
+                        : t("{{count}} handovers", { count: digest.handovers }),
+                    sites:
+                      digest.handoverSites === 1
+                        ? t("1 site")
+                        : t("{{count}} sites", { count: digest.handoverSites }),
+                    date: weeklySince,
+                    threshold: digest.threshold,
+                  })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 p-4 pt-0 sm:p-6 sm:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)] lg:gap-6">
+            <div className="min-w-0">
+              {weekDays.some(day => day.total > 0) ? (
+                <WeeklyHandoverChart
+                  days={weekDays}
+                  threshold={digest.threshold}
+                  className="h-44"
+                />
+              ) : (
+                <p className="flex h-44 items-center justify-center text-sm text-muted-foreground">
+                  {t("No personal-data handovers were recorded in the last 7 days.")}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-3">
+              <div className="rounded-md border bg-muted/30 p-3">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t("Sites below {{threshold}} this week", { threshold: digest.threshold })}
+                </p>
+                {digest.lowScoreSites === 0 ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t("No site scored below {{threshold}} this week.", {
+                      threshold: digest.threshold,
+                    })}
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {digest.lowScoreSiteList.map(site => (
+                        <Button
+                          key={site.domain}
+                          variant="outline"
+                          size="sm"
+                          className="h-8"
+                          onClick={() => onOpenSite?.(site.domain)}
+                          title={`${t("View details")}: ${site.domain} (${site.wss})`}
+                        >
+                          {site.domain} ({site.wss})
+                        </Button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {t("Open a site to see why it scored low and what loaded there.")}
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card ref={explorerRef} className="min-w-0 scroll-mt-28 sm:scroll-mt-24">
         <CardHeader className="flex flex-col gap-3 space-y-0 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-6">
@@ -915,86 +995,6 @@ export function FootprintExplorer({
           )}
         </CardContent>
       </Card>
-
-      {digest.hasActivity && (
-        <Card>
-          <CardHeader className="p-4 sm:p-6">
-            <CardTitle>
-              <h2 className="flex items-center gap-2">
-                <CalendarDays className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                {t("Last 7 days")}
-              </h2>
-            </CardTitle>
-            <CardDescription>
-              {digest.handovers === 0
-                ? t("No personal information entered this week. The weekly score line is below {{threshold}}.", {
-                    threshold: digest.threshold,
-                  })
-                : t("{{handovers}} on {{sites}} since {{date}}. The weekly score line is below {{threshold}}.", {
-                    handovers:
-                      digest.handovers === 1
-                        ? t("1 handover")
-                        : t("{{count}} handovers", { count: digest.handovers }),
-                    sites:
-                      digest.handoverSites === 1
-                        ? t("1 site")
-                        : t("{{count}} sites", { count: digest.handoverSites }),
-                    date: weeklySince,
-                    threshold: digest.threshold,
-                  })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4 p-4 pt-0 sm:p-6 sm:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)] lg:gap-6">
-            <div className="min-w-0">
-              {weekDays.some(day => day.total > 0) ? (
-                <WeeklyHandoverChart
-                  days={weekDays}
-                  threshold={digest.threshold}
-                  className="h-44"
-                />
-              ) : (
-                <p className="flex h-44 items-center justify-center text-sm text-muted-foreground">
-                  {t("No personal-data handovers were recorded in the last 7 days.")}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-col gap-3">
-              <div className="rounded-md border bg-muted/30 p-3">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("Sites below {{threshold}} this week", { threshold: digest.threshold })}
-                </p>
-                {digest.lowScoreSites === 0 ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t("No site scored below {{threshold}} this week.", {
-                      threshold: digest.threshold,
-                    })}
-                  </p>
-                ) : (
-                  <>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {digest.lowScoreSiteList.map(site => (
-                        <Button
-                          key={site.domain}
-                          variant="outline"
-                          size="sm"
-                          className="h-8"
-                          onClick={() => onOpenSite?.(site.domain)}
-                          title={`${t("View details")}: ${site.domain} (${site.wss})`}
-                        >
-                          {site.domain} ({site.wss})
-                        </Button>
-                      ))}
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      {t("Open a site to see why it scored low and what loaded there.")}
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </>
   )
 }

@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.6
+
+**What's new**
+
+- Move Last 7 days directly below Start here in the Explorer (prototype A) on the Your Footprint preview page, so the weekly handover chart appears before the data-type explorer and the company list.
+
 ## v1.29.5
 
 **What's new**
