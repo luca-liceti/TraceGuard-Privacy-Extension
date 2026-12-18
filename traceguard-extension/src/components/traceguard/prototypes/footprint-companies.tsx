@@ -25,16 +25,19 @@ import {
 export function CompanyOrderSelect({
   value,
   onChange,
+  labelledBy,
 }: {
   value: CompanyOrder
   onChange: (value: CompanyOrder) => void
+  labelledBy?: string
 }) {
   const { t } = useTranslation()
   return (
     <Select value={value} onValueChange={next => onChange(next as CompanyOrder)}>
       <SelectTrigger
         className="h-9 min-w-0 flex-1 sm:w-52 sm:flex-none"
-        aria-label={t("Order companies")}
+        aria-label={labelledBy ? undefined : t("Order companies")}
+        aria-labelledby={labelledBy}
       >
         <SelectValue />
       </SelectTrigger>
@@ -159,7 +162,7 @@ export function CompanyFactorBadges({
         <span
           className={cn(
             badgeVariants({ variant: "outline" }),
-            "whitespace-nowrap font-medium shadow-none"
+            "max-w-full whitespace-normal text-left font-medium shadow-none"
           )}
         >
           {sensitive === 1
@@ -244,7 +247,7 @@ export function CompanySites({
             onClick={() => onOpenSite?.(domain)}
             title={t("View details")}
             aria-label={`${t("View details")}: ${domain}`}
-            className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="min-h-6 rounded-md border border-border bg-background px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {domain}
           </button>
@@ -334,7 +337,7 @@ export function CompanyBoundaryNote({ className }: { className?: string }) {
   const { t } = useTranslation()
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
-      {t("TraceGuard records the companies that loaded on your sites. It cannot remove them from those sites. The steps above are actions you take in your browser and on the sites themselves.")}
+      {t("TraceGuard records the companies that loaded on your sites. It cannot remove them from those sites. Each company's advice lists actions you take in your browser and on the sites themselves.")}
     </p>
   )
 }

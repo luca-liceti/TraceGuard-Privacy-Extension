@@ -2,6 +2,21 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.5
+
+**What's new**
+
+- Improve the Explorer (prototype A) on the Your Footprint preview page (`footprint-preview.html`, served by `npm run dev`). Start here now uses accurate review wording: flagged sites are called Sites to review, the count shows the total, and the top site appears only in the Site to look into column. The weekly digest moves below the explorer and companies, and its header names the weekly score line so it is not confused with the below-50 warning sign line.
+- On phones and tablets, the Explorer picker is a compact data type menu, so the site list starts near the top of the card. On desktop, the picker is a single-choice list with a clear selected state and stays in view while you scroll the site list.
+- Filter summaries and site counts follow the active search, data type, and filters. The Flagged to review badge shows how many sites match the other active filters. Company rows align their evidence and coverage columns, and each Show sites button names its company.
+
+**What's fixed**
+
+- The Explorer's card titles and company names are headings, company rows form an ordered list with proper expand controls, and jump actions move focus to the results heading instead of leaving it off screen.
+- The page header now states both the sites that hold personal data and the sites analyzed on this device, so the two counts no longer look contradictory.
+- Start here no longer overflows at tablet widths. Allow controls explain their effect next to the site list, and the warning bars and weekly chart marks use a darker amber in the light theme for better contrast.
+- Keyboard focus rings are easier to see in the light theme.
+
 ## v1.29.4
 
 **What's new**

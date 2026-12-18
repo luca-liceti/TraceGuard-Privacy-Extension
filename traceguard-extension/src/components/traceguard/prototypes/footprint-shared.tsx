@@ -98,15 +98,40 @@ export function formatFieldLabel(fieldType: string, t: (key: string) => string):
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-export function FootprintPageHeader({ report }: { report: ExposureReport }) {
+export function FootprintPageHeader({
+  report,
+  ledgerCount,
+}: {
+  report: ExposureReport
+  ledgerCount?: number
+}) {
   const { t } = useTranslation()
   const sitesVisited = report.totals.sitesVisited
-  const meta =
-    sitesVisited <= 0
-      ? undefined
-      : sitesVisited === 1
+  const sitesWithData = ledgerCount ?? report.totals.domains
+  let meta: string | undefined
+  if (sitesVisited <= 0) {
+    if (sitesWithData > 0) {
+      meta =
+        sitesWithData === 1
+          ? t("1 site holds personal data.")
+          : t("{{count}} sites hold personal data.", { count: sitesWithData })
+    }
+  } else if (ledgerCount !== undefined && sitesWithData !== sitesVisited) {
+    const holding =
+      sitesWithData === 1
+        ? t("1 site holds personal data")
+        : t("{{count}} sites hold personal data", { count: sitesWithData })
+    const analyzed =
+      sitesVisited === 1
+        ? t("1 site was analyzed on this device")
+        : t("{{count}} sites were analyzed on this device", { count: sitesVisited })
+    meta = t("{{holding}}; {{analyzed}}.", { holding, analyzed })
+  } else {
+    meta =
+      sitesVisited === 1
         ? t("Based on one site analyzed on this device.")
         : t("Based on {{count}} sites analyzed on this device.", { count: sitesVisited })
+  }
   return (
     <PageHeader
       title={t("Your Footprint")}
@@ -254,13 +279,13 @@ export function SiteDomainButton({
       type="button"
       onClick={() => onOpenSite?.(domain)}
       title={`${t("View details")}: ${domain}`}
-      aria-label={`${t("View details")}: ${domain}`}
+      aria-label={`${t("Open site details")}: ${domain}`}
       className={cn(
-        "block max-w-full truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "-mx-1 inline-flex min-h-6 max-w-full items-center rounded-md px-1 text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
         className
       )}
     >
-      {domain}
+      <span className="truncate">{domain}</span>
     </button>
   )
 }
@@ -452,6 +477,11 @@ export function AllowControl({
       onPressedChange={() => onToggle(domain)}
       disabled={saving || ready === false}
       aria-label={`${allowed ? t("Remove from allow list") : t("Allow")}: ${domain}`}
+      title={
+        allowed
+          ? t("Remove this site from the allow list. Past entries stay in the list.")
+          : t("Mark this site as allowed so new personal-info entries there get no penalty. Past entries stay in the list.")
+      }
       className={cn(
         "min-w-0 shrink-0 px-3",
         allowed
@@ -469,7 +499,7 @@ export function AllowNote({ className }: { className?: string }) {
   const { t } = useTranslation()
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
-      {t("Allowing a site exempts it from the handover penalty. Nothing is deleted.")}
+      {t("Allow marks a site you trust. New personal-info entries there get no penalty. Nothing is deleted, and past entries stay in this list.")}
     </p>
   )
 }
@@ -524,6 +554,7 @@ export function SiteRow({
             className="h-8"
             onClick={() => onOpenSite?.(site.domain)}
             title={`${t("View details")}: ${site.domain}`}
+            aria-label={`${t("View details")}: ${site.domain}`}
           >
             {t("View details")}
           </Button>
@@ -578,6 +609,19 @@ export function useLedgerFilters({
     [ledger]
   )
 
+  const matchingReviewCount = React.useMemo(
+    () =>
+      filterLedgerSites({
+        ledger,
+        query,
+        fieldType: fieldFilter,
+        reviewOnly: false,
+        allowedOnly,
+        isAllowed,
+      }).filter(site => site.surprising).length,
+    [ledger, query, fieldFilter, allowedOnly, isAllowed]
+  )
+
   const hasFilters =
     query.trim() !== "" || fieldFilter !== "all" || reviewOnly || allowedOnly
 
@@ -601,6 +645,7 @@ export function useLedgerFilters({
     setSortOption,
     sortedSites,
     reviewCount,
+    matchingReviewCount,
     hasFilters,
     clearFilters,
   }
@@ -643,7 +688,7 @@ export function SiteListToolbar({ filters }: { filters: LedgerFilters }) {
     setReviewOnly,
     allowedOnly,
     setAllowedOnly,
-    reviewCount,
+    matchingReviewCount,
     hasFilters,
     clearFilters,
   } = filters
@@ -669,12 +714,12 @@ export function SiteListToolbar({ filters }: { filters: LedgerFilters }) {
         size="sm"
         pressed={reviewOnly}
         onPressedChange={setReviewOnly}
-        aria-label={`${t("Show only sites that might be forgotten")} (${reviewCount})`}
+        aria-label={`${t("Show only sites flagged to review")} (${matchingReviewCount})`}
         className="h-9 px-3 text-sm font-medium"
       >
-        {t("Might be forgotten")}
+        {t("Flagged to review")}
         <span className={cn(badgeVariants({ variant: "secondary" }), "px-1.5 py-0 text-xs")}>
-          {reviewCount}
+          {matchingReviewCount}
         </span>
       </Toggle>
       <Toggle

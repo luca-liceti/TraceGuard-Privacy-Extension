@@ -6,7 +6,7 @@ import { FlaskConical, Layers, Lightbulb, Moon, Sun } from "lucide-react"
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Toaster, toast } from "@/components/ui/toast"
 import { FootprintExplorer } from "@/components/traceguard/prototypes/footprint-explorer"
 import { FootprintAdvisor } from "@/components/traceguard/prototypes/footprint-advisor"
@@ -280,7 +280,7 @@ function PreviewApp() {
       setWhitelist(next)
       toast.add({
         type: "success",
-        title: covering === undefined ? t("Added to allow list") : t("Removed from whitelist"),
+        title: covering === undefined ? t("Added to allow list") : t("Removed from allow list"),
         description: domain,
       })
     },
@@ -329,18 +329,30 @@ function PreviewApp() {
             </div>
           </div>
 
-          <Tabs value={mode} onValueChange={value => setMode(value as PrototypeId)}>
-            <TabsList className="h-9">
-              <TabsTrigger value="explorer" className="gap-1.5 text-xs sm:text-sm">
-                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                A: Explorer
-              </TabsTrigger>
-              <TabsTrigger value="advisor" className="gap-1.5 text-xs sm:text-sm">
-                <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                B: Advisor
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <ToggleGroup
+            type="single"
+            value={mode}
+            onValueChange={value => {
+              if (value) setMode(value as PrototypeId)
+            }}
+            aria-label="Prototype"
+            className="gap-1 rounded-lg bg-muted p-1"
+          >
+            <ToggleGroupItem
+              value="explorer"
+              className="h-8 gap-1.5 rounded-md px-3 text-xs hover:bg-background data-[state=on]:bg-background data-[state=on]:shadow-sm sm:text-sm"
+            >
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+              A: Explorer
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="advisor"
+              className="h-8 gap-1.5 rounded-md px-3 text-xs hover:bg-background data-[state=on]:bg-background data-[state=on]:shadow-sm sm:text-sm"
+            >
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+              B: Advisor
+            </ToggleGroupItem>
+          </ToggleGroup>
 
           <ThemeToggle />
         </div>

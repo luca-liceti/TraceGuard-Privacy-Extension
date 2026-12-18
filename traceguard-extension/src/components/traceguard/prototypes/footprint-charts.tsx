@@ -55,7 +55,7 @@ export function CompanyRiskChart({
     () => ({
       warnings: {
         label: t("Flagged or below {{threshold}}", { threshold: LOW_TRUST_WSS }),
-        color: "var(--warning)",
+        color: "var(--warning-mark)",
       },
       other: {
         label: t("Other sites holding data"),
@@ -130,14 +130,14 @@ export function WeeklyHandoverChart({
   const { t, i18n } = useTranslation()
   const rows = React.useMemo(
     () =>
-      days.map(day => ({
-        day: new Date(day.start).toLocaleDateString(i18n.language, {
-          weekday: "short",
-          day: "numeric",
-        }),
-        risky: day.risky,
-        other: day.total - day.risky,
-      })),
+      days.map(day => {
+        const date = new Date(day.start)
+        return {
+          day: `${date.toLocaleDateString(i18n.language, { weekday: "short" })} ${date.toLocaleDateString(i18n.language, { day: "numeric" })}`,
+          risky: day.risky,
+          other: day.total - day.risky,
+        }
+      }),
     [days, i18n.language]
   )
 
@@ -145,7 +145,7 @@ export function WeeklyHandoverChart({
     () => ({
       risky: {
         label: t("Entered on sites below {{threshold}}", { threshold }),
-        color: "var(--warning)",
+        color: "var(--warning-mark)",
       },
       other: {
         label: t("Other handovers"),
@@ -155,11 +155,33 @@ export function WeeklyHandoverChart({
     [t, threshold]
   )
 
+  const daySummaries = rows.map(row => {
+    const total = row.risky + row.other
+    const handovers =
+      total === 1 ? t("1 handover") : t("{{count}} handovers", { count: total })
+    const risky =
+      row.risky === 0
+        ? t("none on sites below {{threshold}}", { threshold })
+        : row.risky === 1
+          ? t("1 on a site below {{threshold}}", { threshold })
+          : t("{{count}} on sites below {{threshold}}", {
+              count: row.risky,
+              threshold,
+            })
+    return t("{{day}}: {{handovers}}, {{risky}}", {
+      day: row.day,
+      handovers,
+      risky,
+    })
+  })
+
   return (
     <ChartContainer
       config={config}
       role="img"
-      aria-label={t("Personal-data handovers per day in the last 7 days, split by the site score at entry")}
+      aria-label={t("Personal-data handovers per day in the last 7 days: {{days}}.", {
+        days: daySummaries.join(". "),
+      })}
       className={cn("aspect-auto h-52 w-full", className)}
     >
       <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>

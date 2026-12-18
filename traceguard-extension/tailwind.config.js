@@ -83,6 +83,7 @@ module.exports = {
     			},
     			warning: {
     				DEFAULT: 'oklch(var(--warning-ch) / <alpha-value>)',
+    				mark: 'var(--warning-mark)',
     				foreground: 'var(--warning-foreground)'
     			},
     			alert: {
