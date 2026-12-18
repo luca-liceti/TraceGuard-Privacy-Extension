@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.0
+
+**What's new**
+
+- Turn Your privacy plan in the Explorer prototype (prototype A) on the Your Footprint preview page into an automatic setup flow. Apply automatic setup adds low-score card, password, email, and forgotten sites to TraceGuard's Flagged sites list, applies privacy defaults (personal-info checks and alerts on, live rating lookup and local AI off, activity logs kept 7 days), and prepares removal request drafts for forgotten sites, each ready to copy to the clipboard. Each step shows what was applied, the automatic setup panel opens the drafts, and Apply remaining fixes adds any fixes missing after a hidden step is restored. Undo automatic setup reverses the changes. Plan steps are numbered, and site actions now say View details. The prototype saves the applied setup on this device; it does not change browser or extension settings yet.
+
 ## v1.30.0
 
 **What's new**

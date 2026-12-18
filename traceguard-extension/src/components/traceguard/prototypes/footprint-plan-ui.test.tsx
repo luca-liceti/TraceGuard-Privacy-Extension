@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ExposureReport, SiteLedgerEntry } from "@/lib/exposure"
 import { PrivacyPlanCard } from "./footprint-plan"
 import "@/lib/i18n"
+
+const clipboardWrite = vi.hoisted(() => vi.fn())
 
 const LEDGER: SiteLedgerEntry[] = [
   {
@@ -141,6 +143,11 @@ describe("PrivacyPlanCard", () => {
         },
       },
     })
+    clipboardWrite.mockReset()
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: clipboardWrite },
+    })
   })
 
   it("shows patterns and steps, tracks done state, and hides and restores a step", () => {
@@ -203,7 +210,7 @@ describe("PrivacyPlanCard", () => {
   it("runs the matching explorer action from each step", () => {
     const props = renderPlan()
 
-    fireEvent.click(screen.getByRole("button", { name: "Open shop.example" }))
+    fireEvent.click(screen.getByRole("button", { name: "View shop.example details" }))
     expect(props.onOpenSite).toHaveBeenCalledWith("shop.example")
 
     fireEvent.click(screen.getByRole("button", { name: "Review flagged sites" }))
@@ -214,6 +221,112 @@ describe("PrivacyPlanCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show password sites" }))
     expect(props.onShowField).toHaveBeenCalledWith("password")
+  })
+
+  it("applies automatic setup, drafts removal requests, copies one, and undoes it", async () => {
+    renderPlan()
+
+    expect(screen.getByRole("heading", { name: "Automatic setup" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Apply automatic setup" }))
+
+    const appliedHeading = screen.getByRole("heading", { name: "Automatic setup applied" })
+    expect(appliedHeading).toHaveFocus()
+    const summaryId = appliedHeading.getAttribute("aria-describedby")
+    expect(summaryId).toBeTruthy()
+    expect(document.getElementById(summaryId!)).toHaveTextContent(
+      "1 low-score site added to Flagged sites: shop.example"
+    )
+    expect(
+      screen.getByText(
+        "Preview: these choices are saved in this prototype only and do not change extension settings yet."
+      )
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Privacy defaults set: personal-info checks and alerts on, live rating lookup and local AI off, activity logs kept 7 days."
+      )
+    ).toBeInTheDocument()
+    expect(screen.getAllByText("2 removal drafts prepared.")).toHaveLength(2)
+    expect(screen.getByText("Added to Flagged sites: shop.example")).toBeInTheDocument()
+    const draftButton = screen.getByRole("button", { name: "Open removal drafts" })
+    fireEvent.click(draftButton)
+    expect(
+      await screen.findByRole("heading", { name: "Removal requests" })
+    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "old.example" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "once.example" })).toBeInTheDocument()
+
+    clipboardWrite.mockResolvedValueOnce(undefined)
+    fireEvent.click(screen.getByRole("button", { name: "Copy removal request for old.example" }))
+    await waitFor(() =>
+      expect(clipboardWrite).toHaveBeenCalledWith(
+        expect.stringContaining("Subject: Request to delete my personal data")
+      )
+    )
+    expect(clipboardWrite.mock.calls[0][0]).toContain("old.example")
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Copied removal request for old.example."
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Removal requests" })).not.toBeInTheDocument()
+    )
+    await waitFor(() => expect(draftButton).toHaveFocus())
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo automatic setup" }))
+    expect(screen.getByRole("heading", { name: "Automatic setup" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Apply automatic setup" })).toHaveFocus()
+    expect(screen.queryByText("Added to Flagged sites: shop.example")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Open removal drafts" })
+    ).not.toBeInTheDocument()
+  })
+
+  it("applies the missing fixes after a hidden step is restored", () => {
+    renderPlan()
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Hide step: Remove your data from sites you no longer use",
+      })
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Apply automatic setup" }))
+    expect(
+      screen.getByText("1 low-score site added to Flagged sites: shop.example")
+    ).toBeInTheDocument()
+    expect(screen.queryByText("2 removal drafts prepared.")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Open removal drafts" })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: "Apply remaining fixes" })
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Show hidden step" }))
+    expect(screen.getByRole("button", { name: "Apply remaining fixes" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Apply remaining fixes" }))
+
+    expect(
+      screen.queryByRole("button", { name: "Apply remaining fixes" })
+    ).not.toBeInTheDocument()
+    expect(screen.getAllByText("2 removal drafts prepared.")).toHaveLength(2)
+    expect(screen.getByRole("button", { name: "Open removal drafts" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Automatic setup applied" })).toHaveFocus()
+  })
+
+  it("reports a copy failure without hiding the request text", async () => {
+    renderPlan()
+    fireEvent.click(screen.getByRole("button", { name: "Apply automatic setup" }))
+    fireEvent.click(screen.getByRole("button", { name: "Open removal drafts" }))
+
+    clipboardWrite.mockRejectedValueOnce(new Error("denied"))
+    fireEvent.click(screen.getByRole("button", { name: "Copy removal request for old.example" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not copy. Select the message text and copy it by hand."
+    )
+    expect(screen.getAllByText(/I would like to delete my account/)).toHaveLength(2)
   })
 
   it("switches to setup steps and skips steps for tools already in use", () => {
@@ -291,5 +404,51 @@ describe("PrivacyPlanCard", () => {
         name: "Remove your data from sites you no longer use",
       })
     ).toBeInTheDocument()
+  })
+
+  it("saves automatic setup and clears it on reset, and reads the earlier storage key", async () => {
+    const props = {
+      report: REPORT,
+      ledger: LEDGER,
+      onOpenSite: vi.fn(),
+      onReviewSites: vi.fn(),
+      onShowField: vi.fn(),
+      onShowCompany: vi.fn(),
+    }
+    window.localStorage.setItem(
+      "traceguard-footprint-plan-v1",
+      JSON.stringify({
+        version: 1,
+        style: "small",
+        tools: [],
+        doneKeys: ["card:habit"],
+        hiddenTopics: [],
+      })
+    )
+    const view = render(<PrivacyPlanCard {...props} />)
+    expect(screen.getByText("1 of 4 done")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply automatic setup" }))
+    view.unmount()
+
+    render(<PrivacyPlanCard {...props} />)
+    expect(
+      screen.getByRole("heading", { name: "Automatic setup applied" })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText("1 low-score site added to Flagged sites: shop.example")
+    ).toBeInTheDocument()
+
+    const saved = JSON.parse(window.localStorage.getItem("traceguard-footprint-plan-v2") || "null")
+    expect(saved).toMatchObject({
+      version: 2,
+      flaggedSites: ["shop.example"],
+      preparedRequests: ["old.example", "once.example"],
+      autoConfig: true,
+    })
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset plan" }))
+    expect(screen.getByRole("heading", { name: "Automatic setup" })).toBeInTheDocument()
+    expect(screen.queryByText("Added to Flagged sites: shop.example")).not.toBeInTheDocument()
   })
 })

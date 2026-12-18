@@ -1,7 +1,7 @@
 import { categoryLabelKey, LOW_TRUST_WSS } from "@/lib/exposure"
 import type { ExposureReport, SiteLedgerEntry, SurpriseReason, Watcher } from "@/lib/exposure"
 import { getBasePenalty } from "@/lib/pii"
-import type { PIIDetectionEvent } from "@/lib/types"
+import type { PIIDetectionEvent, UserSettings } from "@/lib/types"
 
 /**
  * Pure aggregation and advice helpers for the Your Footprint prototypes.
@@ -265,10 +265,27 @@ export type PlanTool = "contentBlocker" | "passwordManager" | "maskedCard" | "em
 export type PlanTopic = "card" | "forgotten" | "tracking" | "passwords" | "email"
 export type PlanVariant = "habit" | "setup"
 
+/**
+ * TraceGuard settings that the plan's automatic setup maps to in the
+ * extension. The preview saves the applied choice locally; dashboard wiring
+ * should write these keys through storage.updateSettings and restore saved
+ * values on undo.
+ */
+export const PLAN_PRIVACY_DEFAULTS: Readonly<Partial<UserSettings>> = {
+  enablePIIDetection: true,
+  notifications: true,
+  enableCloudTosdr: false,
+  enableLocalSummaries: false,
+  enableLocalPolicyReports: false,
+  logRetentionDays: 7,
+}
+
 interface PlanStepBase {
   variant: PlanVariant
   /** Domains the step points at, for inline site links. */
   sites: string[]
+  /** Low-score domains the plan can add to TraceGuard's Flagged sites list. */
+  guardSites: string[]
 }
 
 export interface CardPlanStep extends PlanStepBase {
@@ -319,6 +336,42 @@ export interface PrivacyPlan {
   steps: PlanStep[]
 }
 
+export interface PlanAutoSetupWork {
+  guardSites: string[]
+  draftSites: string[]
+}
+
+/** Sites and drafts that automatic setup can produce for the visible steps. */
+export function planAutoSetupWork(steps: PlanStep[]): PlanAutoSetupWork {
+  return {
+    guardSites: Array.from(new Set(steps.flatMap(step => step.guardSites))),
+    draftSites: Array.from(
+      new Set(
+        steps
+          .filter(step => step.topic === "forgotten")
+          .flatMap(step => step.sites)
+      )
+    ),
+  }
+}
+
+export interface PendingPlanAutoSetup extends PlanAutoSetupWork {
+  settings: boolean
+}
+
+/** Automatic fixes that are still missing for the visible steps. */
+export function pendingPlanAutoSetup(
+  steps: PlanStep[],
+  state: { flaggedSites: string[]; preparedRequests: string[]; autoConfig: boolean }
+): PendingPlanAutoSetup {
+  const work = planAutoSetupWork(steps)
+  return {
+    guardSites: work.guardSites.filter(domain => !state.flaggedSites.includes(domain)),
+    draftSites: work.draftSites.filter(domain => !state.preparedRequests.includes(domain)),
+    settings: !state.autoConfig,
+  }
+}
+
 /**
  * Build the short privacy plan from recorded browsing facts. The plan is
  * derived only from the footprint data and the user's chosen style and tools,
@@ -367,6 +420,7 @@ export function buildPrivacyPlan({
         lowScoreSites: lowScoreCardSites,
         threshold: LOW_TRUST_WSS,
         sites: [],
+        guardSites: lowScoreCardSites,
         action: { kind: "open-site", domain: lowScoreCardSites[0] },
       },
     })
@@ -377,9 +431,10 @@ export function buildPrivacyPlan({
     "dormant",
     "not-recently-visited",
   ])
-  const forgottenSites = ledger
-    .filter(site => site.reasons.some(reason => forgottenReasons.has(reason)))
-    .map(site => site.domain)
+  const forgottenLedgerSites = ledger.filter(site =>
+    site.reasons.some(reason => forgottenReasons.has(reason))
+  )
+  const forgottenSites = forgottenLedgerSites.map(site => site.domain)
   if (forgottenSites.length > 0) {
     candidates.push({
       priority: 95,
@@ -387,6 +442,7 @@ export function buildPrivacyPlan({
         topic: "forgotten",
         variant: "habit",
         sites: forgottenSites,
+        guardSites: forgottenLedgerSites.filter(isLowScore).map(site => site.domain),
         action: { kind: "review-sites" },
       },
     })
@@ -413,6 +469,7 @@ export function buildPrivacyPlan({
         sitesVisited,
         categories: topCompany.watcher.categories,
         sites: [],
+        guardSites: [],
         action: {
           kind: "open-company",
           organization: topCompany.watcher.organization,
@@ -434,6 +491,7 @@ export function buildPrivacyPlan({
         siteCount: passwordSites.length,
         flaggedSites: flaggedPasswordSites,
         sites: flaggedPasswordSites,
+        guardSites: passwordSites.filter(isLowScore).map(site => site.domain),
         action: { kind: "show-field", fieldType: "password" },
       },
     })
@@ -450,6 +508,7 @@ export function buildPrivacyPlan({
         siteCount: emailSites.length,
         flaggedSites: flaggedEmailSites,
         sites: flaggedEmailSites,
+        guardSites: emailSites.filter(isLowScore).map(site => site.domain),
         action: { kind: "show-field", fieldType: "email" },
       },
     })

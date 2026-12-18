@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { ExposureReport, SiteLedgerEntry, Watcher } from "@/lib/exposure"
 import type { PIIDetectionEvent } from "@/lib/types"
 import {
+  PLAN_PRIVACY_DEFAULTS,
   buildCompanyInsights,
   buildDataTypeInsights,
   buildPrivacyPlan,
@@ -11,6 +12,8 @@ import {
   filterLedgerSites,
   isLowScore,
   isSensitiveField,
+  pendingPlanAutoSetup,
+  planAutoSetupWork,
   siteAdviceKey,
   sortCompanyInsights,
   sortLedgerSites,
@@ -414,23 +417,118 @@ describe("privacy plan", () => {
       variant: "habit",
       cardSites: 2,
       lowScoreSites: ["shop.example"],
+      guardSites: ["shop.example"],
       threshold: 50,
       action: { kind: "open-site", domain: "shop.example" },
     })
     expect(steps[1]).toMatchObject({
       sites: ["old.example", "once.example"],
+      guardSites: [],
       action: { kind: "review-sites" },
     })
     expect(steps[2]).toMatchObject({
       organization: "Google",
       siteCount: 5,
       sitesVisited: 5,
+      guardSites: [],
       action: { kind: "open-company", organization: "Google" },
     })
     expect(steps[3]).toMatchObject({
       siteCount: 2,
       flaggedSites: ["once.example"],
+      guardSites: [],
       action: { kind: "show-field", fieldType: "password" },
+    })
+  })
+
+  it("lists only low-score sites for automatic Flagged sites setup", () => {
+    const ledgerWithLow = [
+      ...ledger,
+      site("low-notes.example", {
+        fields: ["email", "password"],
+        wss: 42,
+        surprising: true,
+        reasons: ["dormant"],
+      }),
+    ]
+    const { steps } = buildPrivacyPlan({
+      report,
+      ledger: ledgerWithLow,
+      style: "small",
+      tools: ["contentBlocker"],
+    })
+    expect(steps.map(step => step.topic)).toEqual([
+      "card",
+      "forgotten",
+      "passwords",
+      "email",
+    ])
+    expect(steps.find(step => step.topic === "card")?.guardSites).toEqual([
+      "shop.example",
+    ])
+    expect(steps.find(step => step.topic === "forgotten")?.guardSites).toEqual([
+      "low-notes.example",
+    ])
+    expect(steps.find(step => step.topic === "passwords")?.guardSites).toEqual([
+      "low-notes.example",
+    ])
+    expect(steps.find(step => step.topic === "email")?.guardSites).toEqual([
+      "shop.example",
+      "low-notes.example",
+    ])
+  })
+
+  it("collects guard sites and drafts and reports pending automatic fixes", () => {
+    const steps = buildPrivacyPlan({ report, ledger, style: "small", tools: [] }).steps
+    expect(planAutoSetupWork(steps)).toEqual({
+      guardSites: ["shop.example"],
+      draftSites: ["old.example", "once.example"],
+    })
+    expect(
+      planAutoSetupWork(steps.filter(step => step.topic !== "forgotten"))
+    ).toEqual({
+      guardSites: ["shop.example"],
+      draftSites: [],
+    })
+    expect(
+      pendingPlanAutoSetup(steps, {
+        flaggedSites: [],
+        preparedRequests: [],
+        autoConfig: false,
+      })
+    ).toEqual({
+      guardSites: ["shop.example"],
+      draftSites: ["old.example", "once.example"],
+      settings: true,
+    })
+    expect(
+      pendingPlanAutoSetup(steps, {
+        flaggedSites: ["shop.example"],
+        preparedRequests: [],
+        autoConfig: true,
+      })
+    ).toEqual({
+      guardSites: [],
+      draftSites: ["old.example", "once.example"],
+      settings: false,
+    })
+    expect(
+      pendingPlanAutoSetup(steps, {
+        flaggedSites: ["shop.example"],
+        preparedRequests: ["old.example", "once.example"],
+        autoConfig: true,
+      })
+    ).toEqual({ guardSites: [], draftSites: [], settings: false })
+  })
+
+  it("maps automatic privacy defaults to TraceGuard settings keys", () => {
+    expect(PLAN_PRIVACY_DEFAULTS).toEqual({
+      enablePIIDetection: true,
+      notifications: true,
+      enableCloudTosdr: false,
+      enableLocalSummaries: false,
+      enableLocalPolicyReports: false,
+      logRetentionDays: 7,
     })
   })
 

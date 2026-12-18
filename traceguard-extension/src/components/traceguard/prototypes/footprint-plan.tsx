@@ -10,6 +10,8 @@ import {
   KeyRound,
   ListChecks,
   Mail,
+  Sparkles,
+  Undo2,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -24,11 +26,14 @@ import { getIndicatorTextColor } from "@/lib/theme-utils"
 import { cn } from "@/lib/utils"
 import {
   buildPrivacyPlan,
+  pendingPlanAutoSetup,
+  planAutoSetupWork,
   type PlanStyle,
   type PlanStep,
   type PlanTool,
   type PlanTopic,
 } from "./footprint-insights"
+import { RemovalDraftsDialog } from "./footprint-plan-drafts"
 import { SiteDomainButton } from "./footprint-shared"
 
 export interface PrivacyPlanCardProps {
@@ -49,7 +54,8 @@ const PLAN_TOPIC_ICONS: Record<PlanTopic, LucideIcon> = {
   email: Mail,
 }
 
-const PLAN_STORAGE_KEY = "traceguard-footprint-plan-v1"
+const PLAN_STORAGE_KEY = "traceguard-footprint-plan-v2"
+const LEGACY_PLAN_STORAGE_KEY = "traceguard-footprint-plan-v1"
 const PLAN_TOOL_VALUES: readonly PlanTool[] = [
   "contentBlocker",
   "passwordManager",
@@ -65,11 +71,23 @@ const PLAN_TOPIC_VALUES: readonly PlanTopic[] = [
 ]
 
 interface StoredPlanState {
-  version: 1
+  version: 2
   style: PlanStyle
   tools: PlanTool[]
   doneKeys: string[]
   hiddenTopics: PlanTopic[]
+  flaggedSites: string[]
+  preparedRequests: string[]
+  autoConfig: boolean
+}
+
+type PersistedPlanState = Omit<StoredPlanState, "version"> & { version?: number }
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return Array.from(
+    new Set(value.filter((item): item is string => typeof item === "string"))
+  )
 }
 
 // Expected storage failures (private windows, full storage) fall back to
@@ -77,10 +95,19 @@ interface StoredPlanState {
 function readStoredPlan(): StoredPlanState | null {
   if (typeof window === "undefined") return null
   try {
-    const raw = window.localStorage.getItem(PLAN_STORAGE_KEY)
+    // Read the older key too so saved plan choices survive the schema change.
+    const raw =
+      window.localStorage.getItem(PLAN_STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_PLAN_STORAGE_KEY)
     if (!raw) return null
-    const parsed = JSON.parse(raw) as Partial<StoredPlanState> | null
-    if (!parsed || typeof parsed !== "object" || parsed.version !== 1) return null
+    const parsed = JSON.parse(raw) as Partial<PersistedPlanState> | null
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      (parsed.version !== 1 && parsed.version !== 2)
+    ) {
+      return null
+    }
     const tools = Array.isArray(parsed.tools)
       ? parsed.tools.filter((value): value is PlanTool =>
           PLAN_TOOL_VALUES.includes(value as PlanTool)
@@ -91,15 +118,15 @@ function readStoredPlan(): StoredPlanState | null {
           PLAN_TOPIC_VALUES.includes(value as PlanTopic)
         )
       : []
-    const doneKeys = Array.isArray(parsed.doneKeys)
-      ? parsed.doneKeys.filter((value): value is string => typeof value === "string")
-      : []
     return {
-      version: 1,
+      version: 2,
       style: parsed.style === "deeper" ? "deeper" : "small",
       tools: Array.from(new Set(tools)),
-      doneKeys: Array.from(new Set(doneKeys)),
+      doneKeys: stringList(parsed.doneKeys),
       hiddenTopics: Array.from(new Set(hiddenTopics)),
+      flaggedSites: stringList(parsed.flaggedSites),
+      preparedRequests: stringList(parsed.preparedRequests),
+      autoConfig: parsed.autoConfig === true,
     }
   } catch (error) {
     logEvent(
@@ -135,15 +162,32 @@ function writeStoredPlan(state: StoredPlanState): void {
  * - Plan steps are Persuasion. Each names one behaviour and appears on the
  *   dashboard, so it informs a decision made later on the site. It does not
  *   interrupt the risky action itself.
- * - Done, hide, plan style, and tool controls are Entitlement: the user can
- *   steer the plan and undo every choice.
+ * - Automatic setup and its controls are Entitlement: adding low-score sites
+ *   to Flagged sites, applying privacy defaults, drafting removal requests,
+ *   and undoing all of it happen only after the user selects the action. The
+ *   effect stays visible and reversible. Automatic setup does not change
+ *   browser settings, install tools, or contact a site for the user.
+ * - Done, hide, plan style, and tool controls are Entitlement too.
  *
  * The plan is capped at four steps. It uses no streaks, popups, or reminders,
  * and a hidden step stays out of the plan until the user brings it back.
- * Progress is saved locally on this device and can be reset in one click.
+ * Progress and automatic setup choices are saved locally on this device and
+ * can be reset in one click.
  */
 function planStepKey(step: PlanStep): string {
   return `${step.topic}:${step.variant}`
+}
+
+function PlanStatusItem({ children }: { children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-2">
+      <CircleCheck
+        className={cn("mt-0.5 h-4 w-4 shrink-0", getIndicatorTextColor("success"))}
+        aria-hidden="true"
+      />
+      <span>{children}</span>
+    </li>
+  )
 }
 
 export function PrivacyPlanCard({
@@ -161,6 +205,8 @@ export function PrivacyPlanCard({
   const toolsLabelId = `${idPrefix}-tools`
   const patternsHeadingId = `${idPrefix}-patterns`
   const stepsHeadingId = `${idPrefix}-steps`
+  const autoHeadingId = `${idPrefix}-auto`
+  const autoSummaryId = `${idPrefix}-auto-summary`
 
   const [initialPlan] = React.useState<StoredPlanState | null>(() => readStoredPlan())
   const [style, setStyle] = React.useState<PlanStyle>(initialPlan?.style ?? "small")
@@ -171,11 +217,26 @@ export function PrivacyPlanCard({
   const [hiddenTopics, setHiddenTopics] = React.useState<Set<PlanTopic>>(
     () => new Set(initialPlan?.hiddenTopics ?? [])
   )
+  const [flaggedSites, setFlaggedSites] = React.useState<string[]>(
+    () => initialPlan?.flaggedSites ?? []
+  )
+  const [preparedRequests, setPreparedRequests] = React.useState<string[]>(
+    () => initialPlan?.preparedRequests ?? []
+  )
+  const [autoConfig, setAutoConfig] = React.useState<boolean>(
+    () => initialPlan?.autoConfig ?? false
+  )
+  const [draftDialogOpen, setDraftDialogOpen] = React.useState(false)
+  const [autoFocusRequest, setAutoFocusRequest] = React.useState(0)
 
   const doneToggleRefs = React.useRef(new Map<string, HTMLButtonElement>())
   const showHiddenRef = React.useRef<HTMLButtonElement>(null)
+  const autoHeadingRef = React.useRef<HTMLHeadingElement>(null)
+  const autoApplyRef = React.useRef<HTMLButtonElement>(null)
+  const draftOpenerRef = React.useRef<HTMLElement | null>(null)
   const pendingHiddenFocusRef = React.useRef(false)
   const pendingRestoreKeyRef = React.useRef<string | null>(null)
+  const pendingUndoFocusRef = React.useRef(false)
 
   const plan = React.useMemo(
     () => buildPrivacyPlan({ report, ledger, style, tools }),
@@ -187,16 +248,48 @@ export function PrivacyPlanCard({
   const doneCount = visibleSteps.filter(step => doneKeys.has(planStepKey(step))).length
   const progressValue =
     visibleSteps.length > 0 ? Math.round((doneCount / visibleSteps.length) * 100) : 0
+  const autoApplied = autoConfig || flaggedSites.length > 0 || preparedRequests.length > 0
+  const pendingAuto = pendingPlanAutoSetup(visibleSteps, {
+    flaggedSites,
+    preparedRequests,
+    autoConfig,
+  })
+  const hasPendingAuto =
+    pendingAuto.settings ||
+    pendingAuto.guardSites.length > 0 ||
+    pendingAuto.draftSites.length > 0
+  const preparedDraftSites = React.useMemo(() => {
+    const forgottenSites = plan.steps
+      .filter(step => step.topic === "forgotten")
+      .flatMap(step => step.sites)
+    const ordered = forgottenSites.filter(domain => preparedRequests.includes(domain))
+    const extras = preparedRequests.filter(domain => !ordered.includes(domain))
+    return [...ordered, ...extras]
+  }, [plan.steps, preparedRequests])
 
   React.useEffect(() => {
     writeStoredPlan({
-      version: 1,
+      version: 2,
       style,
       tools,
       doneKeys: Array.from(doneKeys),
       hiddenTopics: Array.from(hiddenTopics),
+      flaggedSites,
+      preparedRequests,
+      autoConfig,
     })
-  }, [style, tools, doneKeys, hiddenTopics])
+  }, [style, tools, doneKeys, hiddenTopics, flaggedSites, preparedRequests, autoConfig])
+
+  React.useEffect(() => {
+    if (autoFocusRequest === 0) return
+    autoHeadingRef.current?.focus({ preventScroll: true })
+  }, [autoFocusRequest])
+
+  React.useEffect(() => {
+    if (!pendingUndoFocusRef.current || autoApplied) return
+    pendingUndoFocusRef.current = false
+    autoApplyRef.current?.focus()
+  }, [autoApplied])
 
   React.useEffect(() => {
     if (!pendingHiddenFocusRef.current || hiddenCount === 0) return
@@ -248,6 +341,42 @@ export function PrivacyPlanCard({
     setTools([])
     setDoneKeys(new Set())
     setHiddenTopics(new Set())
+    setFlaggedSites([])
+    setPreparedRequests([])
+    setAutoConfig(false)
+    setDraftDialogOpen(false)
+    pendingUndoFocusRef.current = false
+  }
+
+  const formatDomains = (domains: string[]) => {
+    const shown = domains.slice(0, 3).join(", ")
+    const extra = domains.length - 3
+    return extra > 0 ? `${shown} ${t("+{{count}} more", { count: extra })}` : shown
+  }
+
+  const runAutoSetup = () => {
+    const { guardSites, draftSites } = planAutoSetupWork(visibleSteps)
+    // In the extension this maps to TraceGuard's Flagged sites list and the
+    // privacy defaults in PLAN_PRIVACY_DEFAULTS. The preview saves the applied
+    // state locally so every change can be undone and tested.
+    setFlaggedSites(previous => Array.from(new Set([...previous, ...guardSites])))
+    setPreparedRequests(previous => Array.from(new Set([...previous, ...draftSites])))
+    setAutoConfig(true)
+    setAutoFocusRequest(previous => previous + 1)
+  }
+
+  const undoAutoSetup = () => {
+    pendingUndoFocusRef.current = true
+    setFlaggedSites([])
+    setPreparedRequests([])
+    setAutoConfig(false)
+    setDraftDialogOpen(false)
+  }
+
+  const openDrafts = (opener?: HTMLElement | null) => {
+    draftOpenerRef.current =
+      opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    setDraftDialogOpen(true)
   }
 
   const runStepAction = (step: PlanStep) => {
@@ -417,7 +546,7 @@ export function PrivacyPlanCard({
   const actionLabel = (step: PlanStep): string => {
     switch (step.action.kind) {
       case "open-site":
-        return t("Open {{domain}}", { domain: step.action.domain })
+        return t("View {{domain}} details", { domain: step.action.domain })
       case "review-sites":
         return t("Review flagged sites")
       case "open-company":
@@ -430,8 +559,12 @@ export function PrivacyPlanCard({
   }
 
   const allDone = visibleSteps.length > 0 && doneCount === visibleSteps.length
+  const previewOnlyNote = t(
+    "Preview: these choices are saved in this prototype only and do not change extension settings yet."
+  )
 
   return (
+    <>
     <Card className={cn("min-w-0", className)}>
       <CardHeader className="flex flex-col gap-3 space-y-0 p-4 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="min-w-0 space-y-1.5">
@@ -443,7 +576,7 @@ export function PrivacyPlanCard({
           </CardTitle>
           <CardDescription>
             {t(
-              "What your browsing shows, and a short plan to lower your exposure. Take one step at a time, or hide what does not fit."
+              "What your browsing shows, and a short plan to lower your exposure. Apply the automatic setup, or take one step at a time."
             )}
           </CardDescription>
         </div>
@@ -483,6 +616,110 @@ export function PrivacyPlanCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
+        {visibleSteps.length > 0 && (
+          <section
+            aria-labelledby={autoHeadingId}
+            className="rounded-lg border bg-muted/30 p-4"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <h3
+                  id={autoHeadingId}
+                  ref={autoHeadingRef}
+                  tabIndex={-1}
+                  aria-describedby={autoApplied ? autoSummaryId : undefined}
+                  className="flex items-center gap-2 rounded-md text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                >
+                  <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+                  {autoApplied ? t("Automatic setup applied") : t("Automatic setup")}
+                </h3>
+                {!autoApplied && (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        "TraceGuard can add low-score sites to its Flagged sites list, apply its privacy defaults, and draft removal requests for you. You can undo this later."
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{previewOnlyNote}</p>
+                  </>
+                )}
+              </div>
+              {!autoApplied && (
+                <Button
+                  ref={autoApplyRef}
+                  size="sm"
+                  className="h-9 shrink-0 self-start"
+                  onClick={runAutoSetup}
+                >
+                  {t("Apply automatic setup")}
+                </Button>
+              )}
+            </div>
+            {autoApplied && (
+              <div className="mt-3 space-y-3">
+                <div id={autoSummaryId} className="space-y-1.5">
+                  <ul className="space-y-1.5 text-sm text-muted-foreground">
+                    {flaggedSites.length > 0 && (
+                      <PlanStatusItem>
+                        {flaggedSites.length === 1
+                          ? t("1 low-score site added to Flagged sites: {{sites}}", {
+                              sites: formatDomains(flaggedSites),
+                            })
+                          : t("{{count}} low-score sites added to Flagged sites: {{sites}}", {
+                              count: flaggedSites.length,
+                              sites: formatDomains(flaggedSites),
+                            })}
+                      </PlanStatusItem>
+                    )}
+                    {autoConfig && (
+                      <PlanStatusItem>
+                        {t(
+                          "Privacy defaults set: personal-info checks and alerts on, live rating lookup and local AI off, activity logs kept 7 days."
+                        )}
+                      </PlanStatusItem>
+                    )}
+                    {preparedRequests.length > 0 && (
+                      <PlanStatusItem>
+                        {preparedRequests.length === 1
+                          ? t("1 removal draft prepared.")
+                          : t("{{count}} removal drafts prepared.", {
+                              count: preparedRequests.length,
+                            })}
+                      </PlanStatusItem>
+                    )}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">{previewOnlyNote}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasPendingAuto && (
+                    <Button size="sm" className="h-9" onClick={runAutoSetup}>
+                      {t("Apply remaining fixes")}
+                    </Button>
+                  )}
+                  {preparedRequests.length > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9"
+                      onClick={event => openDrafts(event.currentTarget)}
+                    >
+                      {t("Open removal drafts")}
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 px-2 text-muted-foreground"
+                    onClick={undoAutoSetup}
+                  >
+                    <Undo2 className="h-4 w-4" aria-hidden="true" />
+                    {t("Undo automatic setup")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
         {visibleSteps.length > 0 && (
           <section aria-labelledby={patternsHeadingId} className="space-y-3">
             <h3 id={patternsHeadingId} className="text-sm font-semibold">
@@ -555,10 +792,17 @@ export function PrivacyPlanCard({
           )}
           {visibleSteps.length > 0 ? (
             <ol className="grid gap-3 md:grid-cols-2">
-              {visibleSteps.map(step => {
+              {visibleSteps.map((step, index) => {
                 const key = planStepKey(step)
                 const done = doneKeys.has(key)
                 const copy = stepCopy(step)
+                const guardedSites = step.guardSites.filter(domain =>
+                  flaggedSites.includes(domain)
+                )
+                const draftCount =
+                  step.topic === "forgotten"
+                    ? step.sites.filter(domain => preparedRequests.includes(domain)).length
+                    : 0
                 return (
                   <li
                     key={key}
@@ -568,9 +812,35 @@ export function PrivacyPlanCard({
                     )}
                   >
                     <div className="space-y-1.5">
-                      <h4 className="text-sm font-semibold leading-snug">{copy.title}</h4>
+                      <h4 className="flex items-start gap-2 text-sm font-semibold leading-snug">
+                        <span
+                          className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium tabular-nums text-muted-foreground"
+                          aria-hidden="true"
+                        >
+                          {index + 1}
+                        </span>
+                        <span>{copy.title}</span>
+                      </h4>
                       <p className="text-sm text-muted-foreground">{copy.tip}</p>
                     </div>
+                    {(guardedSites.length > 0 || draftCount > 0) && (
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        {guardedSites.length > 0 && (
+                          <PlanStatusItem>
+                            {t("Added to Flagged sites: {{sites}}", {
+                              sites: formatDomains(guardedSites),
+                            })}
+                          </PlanStatusItem>
+                        )}
+                        {draftCount > 0 && (
+                          <PlanStatusItem>
+                            {draftCount === 1
+                              ? t("1 removal draft prepared.")
+                              : t("{{count}} removal drafts prepared.", { count: draftCount })}
+                          </PlanStatusItem>
+                        )}
+                      </ul>
+                    )}
                     {step.sites.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <span>{t("Open:")}</span>
@@ -749,5 +1019,12 @@ export function PrivacyPlanCard({
         </div>
       </CardContent>
     </Card>
+    <RemovalDraftsDialog
+      open={draftDialogOpen && preparedDraftSites.length > 0}
+      onOpenChange={setDraftDialogOpen}
+      sites={preparedDraftSites}
+      returnFocusTo={() => draftOpenerRef.current}
+    />
+    </>
   )
 }
