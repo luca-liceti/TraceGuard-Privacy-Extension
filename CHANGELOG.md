@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.29.4
+
+**What's new**
+
+- Improve the Explorer (prototype A) on the Your Footprint preview page (`footprint-preview.html`, served by `npm run dev`). Start here is now one card with three equal columns, each with a heading, its own action button, and, for forgotten sites, the reason each site is listed. The Last 7 days card is shorter, the data-type picker uses full-width rows on phones, the Order by control stays on one line on phones, and company rows put the coverage bar and Show sites button in one right-hand column.
+
 ## v1.29.3
 
 **What's new**

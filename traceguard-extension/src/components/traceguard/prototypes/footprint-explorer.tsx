@@ -4,17 +4,18 @@ import {
   Building2,
   CalendarDays,
   ChevronDown,
+  CircleCheck,
   Layers,
   ListChecks,
   ShieldAlert,
   TriangleAlert,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Toggle } from "@/components/ui/toggle"
 import { EmptyFilterState } from "@/components/traceguard/empty-state"
-import { PageSectionHeading } from "@/components/traceguard/page-header"
 import { ScoreBadge } from "@/components/traceguard/site-display"
 import { WEEKLY_DIGEST_WINDOW_MS } from "@/lib/digest"
 import { LOW_TRUST_WSS } from "@/lib/exposure"
@@ -36,6 +37,7 @@ import {
   buildDataTypeInsights,
   buildSiteInsights,
   buildWeekActivity,
+  reasonLabelKey,
   sortCompanyInsights,
   topCompanyToLookInto,
   warningSiteCount,
@@ -86,6 +88,38 @@ function WarningBar({
   )
 }
 
+function PriorityColumn({
+  icon: Icon,
+  iconClassName,
+  title,
+  description,
+  aside,
+  children,
+}: {
+  icon: LucideIcon
+  iconClassName?: string
+  title: string
+  description: string
+  aside?: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-3 p-4 sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <h3 className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight">
+            <Icon className={cn("h-5 w-5 shrink-0", iconClassName)} aria-hidden="true" />
+            {title}
+          </h3>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        {aside}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 /**
  * PROTOTYPE A: FOOTPRINT EXPLORER
  *
@@ -131,11 +165,11 @@ export function FootprintExplorer({
     clearFilters,
   } = filters
 
-  const reviewSites = React.useMemo(
-    () => ledger.filter(site => site.surprising),
-    [ledger]
-  )
   const siteInsights = React.useMemo(() => buildSiteInsights(ledger), [ledger])
+  const reviewSites = React.useMemo(
+    () => siteInsights.filter(insight => insight.site.surprising).map(insight => insight.site),
+    [siteInsights]
+  )
   const attentionSites = React.useMemo(
     () => siteInsights.filter(insight => insight.needsAttention),
     [siteInsights]
@@ -259,99 +293,97 @@ export function FootprintExplorer({
     <>
       <FootprintPageHeader report={report} />
 
-      <section className="space-y-4">
-        <PageSectionHeading
-          icon={ListChecks}
-          title={t("Start here")}
-          description={t("The findings worth acting on first. Each card opens the site, company, or review list.")}
-        />
-
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(270px,1fr))] gap-4 lg:gap-6">
-          <Card className="flex flex-col">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-2">
-                  <TriangleAlert
-                    className={cn(
-                      "h-5 w-5",
-                      reviewCount > 0
-                        ? getIndicatorTextColor("warning")
-                        : "text-muted-foreground"
-                    )}
-                    aria-hidden="true"
-                  />
-                  {t("Sites that might be forgotten")}
-                </CardTitle>
-                <span className="text-2xl font-semibold tabular-nums">{reviewCount}</span>
-              </div>
-              <CardDescription>
-                {reviewCount === 0
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="flex items-center gap-2">
+              <ListChecks className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              {t("Start here")}
+            </h2>
+          </CardTitle>
+          <CardDescription>
+            {t("The findings worth acting on first. Each column names the priority and the action to take.")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="grid divide-y border-t md:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] md:divide-y-0 md:divide-x">
+            <PriorityColumn
+              icon={TriangleAlert}
+              iconClassName={
+                reviewCount > 0
+                  ? getIndicatorTextColor("warning")
+                  : "text-muted-foreground"
+              }
+              title={t("Sites that might be forgotten")}
+              description={
+                reviewCount === 0
                   ? t("No handovers look forgotten right now.")
-                  : reviewCount === 1
-                    ? t("One site might be forgotten.")
-                    : t("{{count}} sites might be forgotten.", { count: reviewCount })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-1 flex-col gap-3">
+                  : t("Review them to see what they still hold, and remove data you no longer need.")
+              }
+              aside={
+                <span className="shrink-0 text-2xl font-semibold tabular-nums">
+                  {reviewCount}
+                </span>
+              }
+            >
               {reviewCount > 0 ? (
                 <>
                   <WarningBar total={ledger.length} warned={reviewCount} />
-                  <div className="flex flex-wrap gap-1.5">
+                  <ul className="space-y-2">
                     {reviewSites.slice(0, 3).map(site => (
-                      <button
-                        key={site.domain}
-                        type="button"
-                        onClick={() => onOpenSite?.(site.domain)}
-                        title={t("View details")}
-                        aria-label={`${t("View details")}: ${site.domain}`}
-                        className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      >
-                        {site.domain}
-                      </button>
+                      <li key={site.domain} className="min-w-0">
+                        <SiteDomainButton domain={site.domain} onOpenSite={onOpenSite} />
+                        <p className="truncate text-xs text-muted-foreground">
+                          {site.reasons[0]
+                            ? t(reasonLabelKey(site.reasons[0]))
+                            : t("Needs a look")}
+                        </p>
+                      </li>
                     ))}
-                    {reviewCount > 3 && (
-                      <span className="self-center text-xs text-muted-foreground">
-                        {t("+{{count}} more", { count: reviewCount - 3 })}
-                      </span>
-                    )}
-                  </div>
-                  <Button className="mt-auto w-fit" onClick={showReview}>
+                  </ul>
+                  {reviewCount > 3 && (
+                    <p className="text-xs text-muted-foreground">
+                      {t("+{{count}} more", { count: reviewCount - 3 })}
+                    </p>
+                  )}
+                  <Button className="mt-auto w-full" onClick={showReview}>
                     {t("Review these sites")}
                   </Button>
                 </>
               ) : (
                 <>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     {t("Check the companies below for repeat tracking, or browse the sites by data type.")}
                   </p>
-                  <Button variant="outline" className="mt-auto w-fit" onClick={showAllSites}>
+                  <Button variant="outline" className="mt-auto w-full" onClick={showAllSites}>
                     {t("Browse all sites")}
                   </Button>
                 </>
               )}
-            </CardContent>
-          </Card>
+            </PriorityColumn>
 
-          {leadSite && (
-            <Card className="flex flex-col">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  {t("Site to look into")}
-                </CardTitle>
-                <CardDescription>
-                  {leadSite.lowScore
+            {leadSite && (
+              <PriorityColumn
+                icon={ShieldAlert}
+                iconClassName="text-muted-foreground"
+                title={t("Site to look into")}
+                description={
+                  leadSite.lowScore
                     ? t("It scored below {{threshold}} and holds personal data.", {
                         threshold: LOW_TRUST_WSS,
                       })
                     : leadSite.site.surprising
                       ? t("It matches a forgotten-data rule.")
-                      : t("It has the lowest score among the sites holding your data.")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col gap-3">
+                      : t("It has the lowest score among the sites holding your data.")
+                }
+              >
                 <div className="flex flex-wrap items-center gap-2">
-                  <SiteDomainButton domain={leadSite.site.domain} onOpenSite={onOpenSite} />
+                  <SiteDomainButton
+                    domain={leadSite.site.domain}
+                    onOpenSite={onOpenSite}
+                    className="text-base font-semibold"
+                  />
                   <ScoreBadge wss={leadSite.site.wss} />
                 </div>
                 <ScoreTrack wss={leadSite.site.wss} />
@@ -360,34 +392,30 @@ export function FootprintExplorer({
                 <SiteAdvice site={leadSite.site} />
                 <Button
                   variant="outline"
-                  className="mt-auto w-fit"
+                  className="mt-auto w-full"
                   onClick={() => onOpenSite?.(leadSite.site.domain)}
                 >
                   {t("Open site details")}
                 </Button>
-              </CardContent>
-            </Card>
-          )}
+              </PriorityColumn>
+            )}
 
-          {topCompany && (
-            <Card className="flex flex-col">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  {t("Company to look into")}
-                </CardTitle>
-                <CardDescription>
-                  {topWarningSites > 0
+            {topCompany && (
+              <PriorityColumn
+                icon={Building2}
+                iconClassName="text-muted-foreground"
+                title={t("Company to look into")}
+                description={
+                  topWarningSites > 0
                     ? t("{{company}} has the most warning-sign sites ({{count}}) among the companies on your sites.", {
                         company: topCompany.watcher.organization,
                         count: topWarningSites,
                       })
                     : t("{{company}} loaded on the most sites you visited.", {
                         company: topCompany.watcher.organization,
-                      })}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-1 flex-col gap-3">
+                      })
+                }
+              >
                 <CompanyCoverage
                   insight={topCompany}
                   sitesVisited={report.totals.sitesVisited}
@@ -396,16 +424,16 @@ export function FootprintExplorer({
                 <CompanyFactorBadges insight={topCompany} />
                 <Button
                   variant="outline"
-                  className="mt-auto w-fit"
+                  className="mt-auto w-full"
                   onClick={() => openCompany(topCompany.watcher.organization)}
                 >
                   {t("See its sites")}
                 </Button>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </section>
+              </PriorityColumn>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {digest.hasActivity && (
         <Card>
@@ -417,7 +445,7 @@ export function FootprintExplorer({
             <CardDescription>
               {digest.handovers === 0
                 ? t("No personal information entered this week.")
-                : t("{{handovers}} on {{sites}} in the last 7 days.", {
+                : t("{{handovers}} on {{sites}}.", {
                     handovers:
                       digest.handovers === 1
                         ? t("1 handover")
@@ -429,18 +457,22 @@ export function FootprintExplorer({
                   })}
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+          <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)] lg:gap-6">
             <div className="min-w-0">
               {weekDays.some(day => day.total > 0) ? (
-                <WeeklyHandoverChart days={weekDays} threshold={digest.threshold} />
+                <WeeklyHandoverChart
+                  days={weekDays}
+                  threshold={digest.threshold}
+                  className="h-44"
+                />
               ) : (
-                <p className="flex h-52 items-center justify-center text-sm text-muted-foreground">
+                <p className="flex h-44 items-center justify-center text-sm text-muted-foreground">
                   {t("No personal-data handovers were recorded in the last 7 days.")}
                 </p>
               )}
             </div>
-            <div className="flex flex-col gap-4">
-              <div className="rounded-lg border bg-muted/30 p-4">
+            <div className="flex flex-col gap-3">
+              <div className="rounded-md border bg-muted/30 p-3">
                 <p className="text-xs font-medium text-muted-foreground">
                   {t("Sites below {{threshold}} this week", { threshold: digest.threshold })}
                 </p>
@@ -488,7 +520,10 @@ export function FootprintExplorer({
       <Card ref={explorerRef} className="min-w-0 scroll-mt-24">
         <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1.5">
-            <CardTitle>{t("Explore by data type")}</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+              {t("Explore by data type")}
+            </CardTitle>
             <CardDescription>
               {t("Pick a data type to see the sites that hold it. The bar marks sites flagged to review or scoring below {{threshold}}.", {
                 threshold: LOW_TRUST_WSS,
@@ -512,13 +547,13 @@ export function FootprintExplorer({
               <div
                 role="group"
                 aria-labelledby="explorer-data-types"
-                className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1"
+                className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-1"
               >
                 <Toggle
                   pressed={fieldFilter === "all"}
                   onPressedChange={() => setFieldFilter("all")}
                   title={t("Show every site")}
-                  className="col-span-2 h-auto w-full min-w-0 justify-start gap-3 px-3 py-2 text-left sm:col-span-3 lg:col-span-1"
+                  className="h-auto w-full min-w-0 justify-start gap-3 px-3 py-2 text-left sm:col-span-2 lg:col-span-1"
                 >
                   <Layers className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
@@ -687,8 +722,10 @@ export function FootprintExplorer({
               {t("Ranked by the warning signs on your sites or by how many sites loaded each company. Open one to see its sites and what you can do.")}
             </CardDescription>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="text-xs text-muted-foreground">{t("Order by")}</span>
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0">
+            <span className="whitespace-nowrap text-xs text-muted-foreground">
+              {t("Order by")}
+            </span>
             <CompanyOrderSelect value={companyOrder} onChange={setCompanyOrder} />
           </div>
         </CardHeader>
@@ -699,13 +736,6 @@ export function FootprintExplorer({
             </p>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">
-                {companyOrder === "warnings"
-                  ? t("Warning signs first: sites that might be forgotten or scored below {{threshold}}.", {
-                      threshold: LOW_TRUST_WSS,
-                    })
-                  : t("Coverage first: how many of your sites loaded each company.")}
-              </p>
               <div className="space-y-3">
                 {visibleCompanies.map((insight, index) => {
                   const { watcher } = insight
@@ -722,7 +752,7 @@ export function FootprintExplorer({
                             >
                               {index + 1}
                             </span>
-                            <p className="text-sm font-medium">{watcher.organization}</p>
+                            <p className="text-sm font-semibold">{watcher.organization}</p>
                             {index === 0 && (
                               <CompanyHighlightBadge order={companyOrder} insight={insight} />
                             )}
@@ -730,32 +760,34 @@ export function FootprintExplorer({
                           <CompanyCategories insight={insight} />
                           <CompanyFactorBadges insight={insight} />
                         </div>
-                        <CompanyCoverage
-                          insight={insight}
-                          sitesVisited={report.totals.sitesVisited}
-                          className="w-full shrink-0 sm:w-48"
-                        />
-                      </div>
-                      <div className="mt-3 flex justify-end border-t pt-3">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8"
-                          aria-expanded={isOpen}
-                          aria-controls={isOpen ? panelId : undefined}
-                          onClick={() =>
-                            setExpandedCompany(isOpen ? null : watcher.organization)
-                          }
-                        >
-                          {isOpen ? t("Hide sites") : t("Show sites")}
-                          <ChevronDown
-                            className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}
-                            aria-hidden="true"
+                        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-52">
+                          <CompanyCoverage
+                            insight={insight}
+                            sitesVisited={report.totals.sitesVisited}
                           />
-                        </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 w-full justify-between"
+                            aria-expanded={isOpen}
+                            aria-controls={isOpen ? panelId : undefined}
+                            onClick={() =>
+                              setExpandedCompany(isOpen ? null : watcher.organization)
+                            }
+                          >
+                            {isOpen ? t("Hide sites") : t("Show sites")}
+                            <ChevronDown
+                              className={cn(
+                                "h-4 w-4 transition-transform",
+                                isOpen && "rotate-180"
+                              )}
+                              aria-hidden="true"
+                            />
+                          </Button>
+                        </div>
                       </div>
                       {isOpen && (
-                        <div id={panelId} className="mt-3 space-y-4 border-t pt-4">
+                        <div id={panelId} className="mt-4 space-y-4 border-t pt-4">
                           <CompanySites insight={insight} onOpenSite={onOpenSite} />
                           <CompanyAdvice insight={insight} />
                         </div>

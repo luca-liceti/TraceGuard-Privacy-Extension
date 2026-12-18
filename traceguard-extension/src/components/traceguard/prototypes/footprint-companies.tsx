@@ -32,7 +32,10 @@ export function CompanyOrderSelect({
   const { t } = useTranslation()
   return (
     <Select value={value} onValueChange={next => onChange(next as CompanyOrder)}>
-      <SelectTrigger className="h-9 w-full sm:w-52" aria-label={t("Order companies")}>
+      <SelectTrigger
+        className="h-9 min-w-0 flex-1 sm:w-52 sm:flex-none"
+        aria-label={t("Order companies")}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
