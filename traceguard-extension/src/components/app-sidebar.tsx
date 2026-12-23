@@ -75,14 +75,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <ShieldUser className="size-6 text-foreground" />
                 </div>
                 <div className="flex min-w-0 flex-1 items-center text-left text-sm leading-tight">
-                  {/* One truncation point for the whole title: long translations
-                      such as "Tableau de bord" used to be cut mid-word. */}
-                  {/* 16px, not 18px: the 15rem sidebar gives the title about
-                      183px, and the wider fallback face used when Inter is not
-                      installed pushed 18px past that, so the last letters were
-                      ellipsized. Tight tracking keeps extra room. */}
+                  {/* Let the title wrap when a translation is wider than the
+                      240px sidebar instead of cutting it off with an ellipsis.
+                      The title attribute still exposes the full text on hover. */}
                   <span
-                    className="truncate font-semibold text-base tracking-tight text-foreground"
+                    className="min-w-0 break-words font-semibold text-base tracking-tight text-foreground"
                     title={`${t("TraceGuard")} ${t("Dashboard")}`}
                   >
                     {t("TraceGuard")} <span className="text-muted-foreground">{t("Dashboard")}</span>

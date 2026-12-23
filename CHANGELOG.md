@@ -2,6 +2,15 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.32.2
+
+**What was fixed**
+
+- Buttons, tabs, dropdowns, toggles, and sidebar labels now wrap onto more lines and grow instead of cutting off translated text or overflowing their boxes. The sidebar stays 240px wide.
+- Dialogs, the command palette, notifications, settings, rankings, Your Footprint, and the history chart now fit narrow and short windows. Fixed-width controls became minimum widths, the rankings layout switches to two columns only when the main area has room, and dialog content stays scrollable when the window is short.
+- The in-page personal-info card and toast no longer overflow narrow screens.
+- Dates and times in activity logs, rankings, Your Footprint, site details, the history chart, and the account deletion dialog follow the selected language instead of English formats.
+
 ## v1.32.1
 
 **What was fixed**

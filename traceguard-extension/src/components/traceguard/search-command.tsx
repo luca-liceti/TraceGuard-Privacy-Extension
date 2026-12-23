@@ -237,11 +237,11 @@ export function SearchCommand() {
       {/* Trigger button */}
       <Button
         variant="outline"
-        className="relative h-8 w-full justify-start bg-background text-sm font-normal text-muted-foreground shadow-none sm:pr-12 md:w-40 lg:w-64"
+        className="relative h-8 w-full min-w-0 justify-start overflow-hidden whitespace-nowrap bg-background text-sm font-normal text-muted-foreground shadow-none sm:pr-12"
         onClick={() => setOpen(true)}
       >
-        <span className="hidden lg:inline-flex">{t("Search data or settings...")}</span>
-        <span className="inline-flex lg:hidden">{t("Search...")}</span>
+        <span className="hidden min-w-0 truncate lg:inline-block">{t("Search data or settings...")}</span>
+        <span className="inline-flex min-w-0 truncate lg:hidden">{t("Search...")}</span>
         <kbd className="pointer-events-none absolute right-[0.3rem] top-[0.3rem] hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 sm:flex">
           <span className="text-xs">⌘</span>K
         </kbd>

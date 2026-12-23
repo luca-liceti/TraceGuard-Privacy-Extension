@@ -260,7 +260,7 @@ function DetectorBreakdown({
                         key={site.domain}
                         type="button"
                         onClick={() => onOpenSite(site.domain)}
-                        title={t("View details")}
+                        title={`${t("View details")}: ${site.domain}`}
                         aria-label={`${t("View details")}: ${site.domain} (${label} ${site.score})`}
                         className="max-w-full truncate rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       >
@@ -292,7 +292,7 @@ function DetectorBreakdown({
 }
 
 export default function RankingsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { openSiteDetails } = useSiteDetails()
   const { report, siteCache, isLoading } = useExposureReport()
   const rawLogs = useDetectorLogs()
@@ -456,7 +456,7 @@ export default function RankingsPage() {
             threshold={threshold}
           />
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+          <div className="grid grid-cols-1 gap-4 @[1180px]/main:grid-cols-[minmax(0,1fr)_320px] @[1180px]/main:gap-6">
             <Card ref={tableCardRef} className="min-w-0">
               <CardHeader>
                 <CardTitle>{t("Sites ranked by safety")}</CardTitle>
@@ -485,7 +485,7 @@ export default function RankingsPage() {
                     value={bandFilter}
                     onValueChange={value => setBandFilter(value as SafetyBand | "all")}
                   >
-                    <SelectTrigger className="h-9 sm:w-44" aria-label={t("Filter by safety band")}>
+                    <SelectTrigger className="sm:w-auto sm:min-w-44" aria-label={t("Filter by safety band")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -501,7 +501,7 @@ export default function RankingsPage() {
                     value={driverFilter}
                     onValueChange={value => selectDriver(value as RankingDetectorKey | "all")}
                   >
-                    <SelectTrigger className="h-9 sm:w-48" aria-label={t("Filter by score driver")}>
+                    <SelectTrigger className="sm:w-auto sm:min-w-48" aria-label={t("Filter by score driver")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -512,7 +512,7 @@ export default function RankingsPage() {
                     </SelectContent>
                   </Select>
                   {hasFilters && sortedSites.length > 0 && (
-                    <Button variant="ghost" size="sm" className="h-9 sm:ml-auto" onClick={clearFilters}>
+                    <Button variant="ghost" size="sm" className="min-h-9 sm:ml-auto" onClick={clearFilters}>
                       {t("Clear filters")}
                     </Button>
                   )}
@@ -567,7 +567,7 @@ export default function RankingsPage() {
                       <TableBody>
                         {visibleSites.map((site, index) => {
                           const subtitle = siteSubtitle(site)
-                          const exactDate = formatDisplayDate(site.lastAnalyzed)
+                          const exactDate = formatDisplayDate(site.lastAnalyzed, i18n.language)
                           const driverScore = driverFilter === "all" ? null : driverScoreForSite(site, driverFilter)
                           return (
                             <TableRow key={site.domain}>
@@ -578,7 +578,7 @@ export default function RankingsPage() {
                                 <button
                                   type="button"
                                   onClick={() => openSiteDetails(site.domain)}
-                                  title={t("View details")}
+                                  title={`${t("View details")}: ${site.domain}`}
                                   aria-label={`${t("View details")}: ${site.domain}`}
                                   className="block max-w-[220px] truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                 >

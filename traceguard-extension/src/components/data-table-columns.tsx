@@ -3,7 +3,6 @@
 import type { TFunction } from "i18next"
 import { ColumnDef } from "@tanstack/react-table"
 import { MoreVerticalIcon } from "lucide-react"
-import { format } from "date-fns"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,6 +17,7 @@ import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor, getStatusBadge
 import { getSafetyLabel } from "@/lib/risk-utils"
 // Type-only import, so this does not create a runtime cycle with data-table.tsx.
 import type { SiteVisit } from "./data-table"
+import { formatDateTime } from "@/components/traceguard/site-display"
 
 /**
  * Extra callbacks the DataTable passes through `table.options.meta`. Typed here
@@ -30,7 +30,7 @@ export interface DataTableMeta {
 }
 
 // ── Column definitions (shared for both parent and child rows) ───────────────
-export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
+export const getColumns = (t: TFunction, language: string): ColumnDef<SiteVisit>[] => [
   {
     accessorKey: "domain",
     header: t("Domain"),
@@ -42,7 +42,7 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
     cell: ({ row }) => {
       return (
         <div className="text-muted-foreground">
-          {format(new Date(row.getValue("timestamp")), "MMM d, yyyy HH:mm:ss")}
+          {formatDateTime(row.getValue("timestamp") as number, language)}
         </div>
       )
     },
@@ -128,7 +128,7 @@ export const getColumns = (t: TFunction): ColumnDef<SiteVisit>[] => [
               <span className="sr-only">{t("Open menu")}</span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-32">
+          <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => meta?.onViewDetails?.(row.original)}>
               {t("View details")}
             </DropdownMenuItem>

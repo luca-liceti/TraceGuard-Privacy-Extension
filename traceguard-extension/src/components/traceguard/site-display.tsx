@@ -85,11 +85,23 @@ export function SortHeader<K extends string>({
 }
 
 /** Locale-aware short date for a timestamp, or null when there is no valid date. */
-export function formatDisplayDate(ts: number | null): string | null {
+export function formatDisplayDate(ts: number | null, language?: string): string | null {
     // A null or non-finite timestamp has no date to show. `toLocaleDateString`
     // returns the string "Invalid Date" instead of throwing, so this guard is
     // what keeps that text out of the UI. No catch is needed, and a silent one
     // would have hidden a bad timestamp rather than showing nothing.
     if (ts === null || !Number.isFinite(ts)) return null
-    return new Date(ts).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    return new Date(ts).toLocaleDateString(language || undefined, { year: "numeric", month: "short", day: "numeric" })
+}
+
+/** Locale-aware date and time for a timestamp, following the selected language. */
+export function formatDateTime(ts: number, language?: string): string {
+    return new Date(ts).toLocaleString(language || undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+    })
 }

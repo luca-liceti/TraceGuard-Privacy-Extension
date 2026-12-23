@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { format } from "date-fns"
+import { formatDisplayDate } from "@/components/traceguard/site-display"
 import {
   AlertTriangle,
   Check,
@@ -122,7 +122,7 @@ export function AccountDeletionDialog({
   policyUrl = null,
   returnFocusTo,
 }: AccountDeletionDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { copiedDomain, failed, copy, reset } = useRemovalRequestCopy()
   const copied = copiedDomain !== null && copiedDomain === domain
 
@@ -215,7 +215,7 @@ export function AccountDeletionDialog({
 
           <div className="flex flex-wrap items-center gap-2">
             {guide && safeUrl && (
-              <Button asChild size="sm" className="h-9">
+              <Button asChild size="sm" className="min-h-9">
                 <a
                   href={safeUrl}
                   target="_blank"
@@ -228,7 +228,7 @@ export function AccountDeletionDialog({
               </Button>
             )}
             {guide?.email && mailto && (
-              <Button asChild variant="outline" size="sm" className="h-9">
+              <Button asChild variant="outline" size="sm" className="min-h-9">
                 <a href={mailto} title={emailLabel} aria-label={emailLabel}>
                   <Mail className="h-4 w-4" aria-hidden="true" />
                   {t("Email the request")}
@@ -236,7 +236,7 @@ export function AccountDeletionDialog({
               </Button>
             )}
             {!guide && safePolicyUrl && (
-              <Button asChild variant="outline" size="sm" className="h-9">
+              <Button asChild variant="outline" size="sm" className="min-h-9">
                 <a
                   href={safePolicyUrl}
                   target="_blank"
@@ -265,7 +265,7 @@ export function AccountDeletionDialog({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-9"
+                className="min-h-9"
                 title={copyLabel}
                 onClick={() => void copy(domain)}
               >
@@ -322,7 +322,7 @@ export function AccountDeletionDialog({
               </a>
               {directoryCapturedAt
                 ? `. ${t("Directory data from {{date}}.", {
-                    date: format(new Date(directoryCapturedAt), "MMM d, yyyy"),
+                    date: formatDisplayDate(directoryCapturedAt, i18n.language) ?? "",
                   })}`
                 : "."}
             </p>

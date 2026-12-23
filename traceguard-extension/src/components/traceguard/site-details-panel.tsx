@@ -35,7 +35,6 @@ import {
 } from "@/lib/types"
 import { sanitizeURL } from "@/lib/sanitize"
 import { isStoppedBeforeLoading, stoppedCount } from "@/lib/tracker-status"
-import { format } from "date-fns"
 import {
     CircleCheck, XCircle, AlertTriangle, ThumbsDown, Info, Globe, Server,
     ShieldUser, OctagonAlert, Network, Activity, Cookie, Key,
@@ -55,6 +54,7 @@ import type { PolicyReportResult } from "@/lib/ai/policy-report"
 import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { SectionTitle, SectionDescription, SummaryStat, InsightRow } from "./site-details-helpers";
+import { formatDisplayDate } from "./site-display";
 
 // =============================================================================
 // TYPE HELPERS
@@ -299,8 +299,8 @@ export function SiteDetailsPanel({
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent className="w-full sm:max-w-[700px] flex flex-col gap-0 p-0">
                 {/* ─── Fixed Header ────────────────────────────────── */}
-                <SheetHeader className="px-6 py-4 border-b">
-                    <SheetTitle className="truncate">{domain}</SheetTitle>
+                <SheetHeader className="border-b px-6 py-4 pr-12">
+                    <SheetTitle className="break-words">{domain}</SheetTitle>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="flex items-center gap-1.5">
                             <span className="text-sm text-muted-foreground">{t("Safety score")}</span>
@@ -310,7 +310,7 @@ export function SiteDetailsPanel({
                             </Badge>
                         </span>
                         <span className="text-sm text-muted-foreground">{t("Higher scores are safer")}</span>
-                        <span className="text-sm">{timestamp ? format(new Date(timestamp), "MMM d, yyyy · HH:mm") : t("Recent visit")}</span>
+                        <span className="text-sm">{timestamp ? new Date(timestamp).toLocaleString(i18n.language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : t("Recent visit")}</span>
                     </div>
                 </SheetHeader>
 
@@ -941,7 +941,7 @@ export function SiteDetailsPanel({
                                         </div>
                                         {policyLegacy.points && policyLegacy.points.length > 0 && (
                                             <Select value={policyFilter} onValueChange={(value) => setPolicyFilter(value as PolicyPointFilter)}>
-                                                <SelectTrigger className="h-9 w-[140px] text-xs">
+                                                <SelectTrigger className="min-h-9 w-auto min-w-[140px] text-xs">
                                                     <SelectValue placeholder={t("Filter points")} />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -957,7 +957,7 @@ export function SiteDetailsPanel({
 
                                     {Number.isFinite(policyLegacy.capturedAt) && (
                                         <p className="text-xs text-muted-foreground">
-                                            {t("Ratings data from {{date}}", { date: format(new Date(policyLegacy.capturedAt), "MMM d, yyyy") })}
+                                            {t("Ratings data from {{date}}", { date: formatDisplayDate(policyLegacy.capturedAt, i18n.language) ?? "" })}
                                         </p>
                                     )}
                                     {policyLegacy.source === 'local-model' && localPolicyReport && (

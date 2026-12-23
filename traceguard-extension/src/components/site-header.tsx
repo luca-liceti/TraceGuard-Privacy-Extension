@@ -13,7 +13,7 @@ export function SiteHeader() {
           orientation="vertical"
           className="mx-2 data-[orientation=vertical]:h-4"
         />
-        <div className="hidden sm:block"><SearchCommand /></div>
+        <div className="hidden min-w-0 flex-1 sm:block sm:max-w-md"><SearchCommand /></div>
         <div className="ml-auto flex items-center gap-2">
           <NotificationDropdown />
           <ThemeToggle />

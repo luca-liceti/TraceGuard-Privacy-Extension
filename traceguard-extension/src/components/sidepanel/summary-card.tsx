@@ -9,7 +9,7 @@ import { summarizeWithOllama, type OllamaSummaryError } from '@/lib/ai/ollama'
 import type { SummaryRequest, SummaryResult } from '@/lib/ai/types'
 
 export function SummaryCard({ request, compact = false }: { request: SummaryRequest | null; compact?: boolean }) {
-    const { t } = useTranslation()
+    const { t, i18n } = useTranslation()
     const settings = useSettings()
     const [summary, setSummary] = useState<SummaryResult | null>(null)
     const [busy, setBusy] = useState(false)
@@ -53,7 +53,7 @@ export function SummaryCard({ request, compact = false }: { request: SummaryRequ
                         <p className="mt-2 text-xs text-muted-foreground">
                             {t('Model: {{model}} · {{time}}', {
                                 model: summary.model,
-                                time: new Date(summary.generatedAt).toLocaleTimeString(),
+                                time: new Date(summary.generatedAt).toLocaleTimeString(i18n.language),
                             })}
                         </p>
                     </div>

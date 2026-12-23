@@ -61,7 +61,7 @@ function formatTimeAgo(timestamp: number): string {
     if (minutes < 60) return i18n.t('{{m}}m ago', { m: minutes })
     if (hours < 24) return i18n.t('{{h}}h ago', { h: hours })
     if (days < 7) return i18n.t('{{d}}d ago', { d: days })
-    return new Date(timestamp).toLocaleDateString()
+    return new Date(timestamp).toLocaleDateString(i18n.language)
 }
 
 function getSeverityIcon(severity: NotificationEvent['severity']) {
@@ -142,8 +142,8 @@ export function NotificationDropdown() {
                     )}
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-                <div className="flex items-center justify-between pr-2">
+            <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw_-_2rem))]">
+                <div className="flex flex-wrap items-center justify-between gap-1 pr-2">
                     <DropdownMenuLabel className="py-2">{t("Notifications")}</DropdownMenuLabel>
                     {unreadCount > 0 && (
                         <DropdownMenuItem
@@ -176,7 +176,7 @@ export function NotificationDropdown() {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2">
                                         <p className={cn(
-                                            "text-sm truncate",
+                                            "min-w-0 break-words text-sm",
                                             !notification.read && "font-medium"
                                         )}>
                                             {localizeNotification(notification, t).title}
@@ -188,7 +188,7 @@ export function NotificationDropdown() {
                                             )} />
                                         )}
                                     </div>
-                                    <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+                                    <p className="mt-1 break-words text-xs text-muted-foreground">
                                         {localizeNotification(notification, t).message}
                                     </p>
                                     <p className="text-xs text-muted-foreground mt-1.5">

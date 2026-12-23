@@ -107,7 +107,7 @@ interface SiteDetailsProps {
 }
 
 export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const settings = useSettings();
     const [policyReport, setPolicyReport] = React.useState<PolicyReportResult | null>(null);
     const [policyReportDomain, setPolicyReportDomain] = React.useState('');
@@ -537,7 +537,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                         <p className="pt-1 text-[10px] text-muted-foreground">
                                                                             {t('No ToS;DR rating. Generated on this device by {{model}} · {{date}}.', {
                                                                                 model: visiblePolicyReport.model,
-                                                                                date: new Date(visiblePolicyReport.generatedAt).toLocaleDateString(),
+                                                                                date: new Date(visiblePolicyReport.generatedAt).toLocaleDateString(i18n.language),
                                                                             })}
                                                                         </p>
                                                                     </div>

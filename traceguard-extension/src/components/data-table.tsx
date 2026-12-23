@@ -17,7 +17,6 @@ import {
   ChevronsUpDownIcon,
 } from "lucide-react"
 import { z } from "zod"
-import { format } from "date-fns"
 import { toast } from "@/components/ui/toast"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
@@ -60,6 +59,7 @@ import {
 } from "@/components/ui/table"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { getColumns } from "./data-table-columns"
+import { formatDateTime } from "@/components/traceguard/site-display"
 import { SiteRiskData } from "@/lib/types"
 import { DomainGroup } from "@/lib/types"
 
@@ -235,6 +235,7 @@ interface GroupedTableBodyProps {
   onExportLog: (visit: SiteVisit) => void
   onDeleteLog: (visit: SiteVisit) => void
   t: (key: string, opts?: any) => string
+  language: string
 }
 
 function GroupedTableBody({
@@ -246,6 +247,7 @@ function GroupedTableBody({
   onExportLog,
   onDeleteLog,
   t,
+  language,
 }: GroupedTableBodyProps) {
   const colCount = columns.length
 
@@ -325,7 +327,7 @@ function GroupedTableBody({
               {/* Visit Time: most recent */}
               <TableCell>
                 <div className="text-muted-foreground text-xs">
-                  {format(new Date(s.timestamp), "MMM d, yyyy HH:mm:ss")}
+                  {formatDateTime(s.timestamp, language)}
                 </div>
               </TableCell>
 
@@ -430,7 +432,7 @@ function GroupedTableBody({
                       <span className="sr-only">{t("Open menu")}</span>
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-32">
+                  <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => onViewDetails(s)}>
                       {t("View details")}
                     </DropdownMenuItem>
@@ -478,7 +480,7 @@ function GroupedTableBody({
                 {/* Visit time */}
                 <TableCell>
                   <div className="text-muted-foreground text-xs">
-                    {format(new Date(visit.timestamp), "MMM d, yyyy HH:mm:ss")}
+                    {formatDateTime(visit.timestamp, language)}
                   </div>
                 </TableCell>
 
@@ -573,7 +575,7 @@ function GroupedTableBody({
                         <span className="sr-only">{t("Open menu")}</span>
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-32">
+                    <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => onViewDetails(visit)}>
                         {t("View details")}
                       </DropdownMenuItem>
@@ -611,8 +613,8 @@ export function DataTable({
   /** Pre-built domain groups. If omitted, groups are built from `data`. */
   domainGroups?: DomainGroup[]
 }) {
-  const { t } = useTranslation()
-  const columns = React.useMemo(() => getColumns(t), [t])
+  const { t, i18n } = useTranslation()
+  const columns = React.useMemo(() => getColumns(t, i18n.language), [t, i18n.language])
 
   // Build groups if not provided
   const groups = React.useMemo<DomainGroup[]>(() => {
@@ -749,7 +751,7 @@ export function DataTable({
               variant="outline"
               size="sm"
               onClick={toggleAll}
-              className="h-9 gap-1.5 text-xs"
+              className="min-h-9 gap-1.5 text-xs"
               aria-label={allExpanded ? t("Collapse All") : t("Expand All")}
               title={allExpanded ? t("Collapse All") : t("Expand All")}
             >
@@ -764,7 +766,7 @@ export function DataTable({
           <Button
             variant="outline"
             size="sm"
-            className="h-9"
+            className="min-h-9"
             aria-label={t("Export")}
             title={t("Export")}
             onClick={() => setExportDataOpen(true)}
@@ -821,6 +823,7 @@ export function DataTable({
               onExportLog={handleExportSingleLog}
               onDeleteLog={handleDeleteLog}
               t={t}
+              language={i18n.language}
             />
           </TableBody>
         </Table>
@@ -843,7 +846,7 @@ export function DataTable({
               value={`${pageSize}`}
               onValueChange={(value) => setPageSize(Number(value))}
             >
-              <SelectTrigger className="w-20 h-9" id="rows-per-page">
+              <SelectTrigger className="w-20" id="rows-per-page">
                 <SelectValue placeholder={pageSize} />
               </SelectTrigger>
               <SelectContent side="top">

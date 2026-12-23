@@ -59,8 +59,9 @@ function buildToast(data: ToastData, theme: ContentThemeName): HTMLElement {
             bottom: 20px;
             right: 20px;
             z-index: 2147483647;
-            max-width: 360px;
+            max-width: min(360px, calc(100vw - 40px));
             box-sizing: border-box;
+            overflow-wrap: break-word;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: ${p.card};
             color: ${p.cardForeground};

@@ -48,7 +48,7 @@ import { EmptyStateBody } from "@/components/traceguard/empty-state"
 // Stable reference so chart memos don't recompute while history is loading.
 const EMPTY_HISTORY: ScoreHistoryLike[] = []
 
-const RANGE_SELECT_TRIGGER_CLASS = "flex w-full @[400px]/card:w-40"
+const RANGE_SELECT_TRIGGER_CLASS = "w-full max-w-full @[400px]/card:w-auto @[400px]/card:min-w-40"
 
 // ... (in imports at top)
 
@@ -117,7 +117,7 @@ export function ChartAreaInteractive({
             </span>
           </CardDescription>
         </div>
-        <div className="flex shrink-0">
+        <div className="flex max-w-full">
           <ToggleGroup
             type="single"
             value={timeRange}
@@ -126,13 +126,13 @@ export function ChartAreaInteractive({
             ref={rangeToggleGroupRef}
             className={rangeSelectOpen ? "hidden" : "@[767px]/card:flex hidden"}
           >
-            <ToggleGroupItem value="1d" className="h-9 px-3">
+            <ToggleGroupItem value="1d" className="min-h-9 px-3">
               {t("Today")}
             </ToggleGroupItem>
-            <ToggleGroupItem value="7d" className="h-9 px-3">
+            <ToggleGroupItem value="7d" className="min-h-9 px-3">
               {t("Last 7 days")}
             </ToggleGroupItem>
-            <ToggleGroupItem value="30d" className="h-9 px-3">
+            <ToggleGroupItem value="30d" className="min-h-9 px-3">
               {t("Last 30 days")}
             </ToggleGroupItem>
           </ToggleGroup>
@@ -242,14 +242,14 @@ export function ChartAreaInteractive({
                   <ChartTooltipContent
                     labelFormatter={(value) => {
                       if (timeRange === '1d') {
-                        return new Date(value).toLocaleTimeString("en-US", {
+                        return new Date(value).toLocaleTimeString(i18n.language, {
                           hour: "numeric",
                           minute: "2-digit"
                         })
                       }
                       const [y, m, d] = value.split('T')[0].split('-');
                       const localDate = new Date(Number(y), Number(m) - 1, Number(d));
-                      return localDate.toLocaleDateString("en-US", {
+                      return localDate.toLocaleDateString(i18n.language, {
                         month: "short",
                         day: "numeric",
                       })

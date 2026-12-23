@@ -91,8 +91,9 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
             top: 16px;
             right: 16px;
             z-index: 2147483647;
-            width: 340px;
+            width: min(340px, calc(100vw - 32px));
             box-sizing: border-box;
+            overflow-wrap: break-word;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: ${p.card};
             color: ${p.cardForeground};
@@ -159,12 +160,15 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
         }
         .tg-actions {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             justify-content: flex-end;
         }
         .tg-btn {
+            max-width: 100%;
             font-size: 12.5px;
             font-weight: 500;
+            white-space: normal;
             border: 1px solid transparent;
             border-radius: 0.5rem;
             padding: 7px 12px;

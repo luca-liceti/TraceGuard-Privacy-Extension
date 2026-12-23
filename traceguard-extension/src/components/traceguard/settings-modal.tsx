@@ -165,7 +165,7 @@ function SettingItem({
                 {labelNode}
                 {detailsNode}
             </div>
-            <div className={`flex [&>*]:max-w-full${stacked ? ' w-full' : ' w-full flex-shrink-0 sm:w-auto'}`}>
+            <div className={`flex max-w-full [&>*]:max-w-full${stacked ? ' w-full' : ' w-full flex-shrink-0 sm:w-auto'}`}>
                 {children}
             </div>
         </div>
@@ -173,7 +173,7 @@ function SettingItem({
 }
 
 export function SettingsModal() {
-    const { t } = useTranslation()
+    const { t, i18n } = useTranslation()
     const state = useAppState()
     const settings = useSettings()
     const { setTheme: applyTheme } = useTheme()
@@ -521,27 +521,27 @@ export function SettingsModal() {
                         </div>
                         <div className="hidden sm:block">
                             <TabsList className="flex h-auto w-full flex-col items-stretch justify-start gap-0 bg-transparent p-3 pt-0 sm:space-y-1">
-                                <TabsTrigger value="appearance" aria-label={t("Appearance")} className="w-full justify-start gap-2 px-3 py-2 data-[state=active]:bg-muted">
+                                <TabsTrigger value="appearance" aria-label={t("Appearance")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
                                     <Palette aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Appearance")}</span>
                                 </TabsTrigger>
-                                <TabsTrigger value="privacy" aria-label={t("Privacy")} className="w-full justify-start gap-2 px-3 py-2 data-[state=active]:bg-muted">
+                                <TabsTrigger value="privacy" aria-label={t("Privacy")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
                                     <ShieldUser aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Privacy")}</span>
                                 </TabsTrigger>
-                                <TabsTrigger value="notifications" aria-label={t("Notifications")} className="w-full justify-start gap-2 px-3 py-2 data-[state=active]:bg-muted">
+                                <TabsTrigger value="notifications" aria-label={t("Notifications")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
                                     <Bell aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Notifications")}</span>
                                 </TabsTrigger>
-                                <TabsTrigger value="domain-lists" aria-label={t("Allowed and flagged")} className="w-full justify-start gap-2 px-3 py-2 data-[state=active]:bg-muted">
+                                <TabsTrigger value="domain-lists" aria-label={t("Allowed and flagged")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
                                     <OctagonAlert aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Allowed and flagged")}</span>
                                 </TabsTrigger>
-                                <TabsTrigger value="data" aria-label={t("Data")} className="w-full justify-start gap-2 px-3 py-2 data-[state=active]:bg-muted">
+                                <TabsTrigger value="data" aria-label={t("Data")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
                                     <Database aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Data")}</span>
                                 </TabsTrigger>
-                                <TabsTrigger value="about" aria-label={t("About")} className="w-full justify-start gap-2 px-3 py-2 data-[state=active]:bg-muted">
+                                <TabsTrigger value="about" aria-label={t("About")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
                                     <Info aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("About")}</span>
                                 </TabsTrigger>
@@ -592,7 +592,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -614,7 +614,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -770,7 +770,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -810,7 +810,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[180px]">
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -832,7 +832,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[220px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[220px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {!THRESHOLD_OPTIONS.includes(wssThreshold) && (
                                         <SelectItem value={String(wssThreshold)}>{t("Custom")} ({wssThreshold})</SelectItem>
@@ -910,8 +910,8 @@ export function SettingsModal() {
                                 ) : (
                                     <ul className="divide-y">
                                         {whitelist.map(domain => (
-                                            <li key={domain} className="flex items-center justify-between p-2 px-3 text-sm">
-                                                <span>{domain}</span>
+                                            <li key={domain} className="flex items-center justify-between gap-2 p-2 px-3 text-sm">
+                                                <span className="min-w-0 break-words">{domain}</span>
                                                 <Button variant="ghost" size="icon" aria-label={`${t("Delete")}: ${domain}`} title={`${t("Delete")}: ${domain}`} className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => {
                                                     setWhitelist(whitelist.filter(d => d !== domain));
                                                     handleChange();
@@ -965,8 +965,8 @@ export function SettingsModal() {
                                 ) : (
                                     <ul className="divide-y">
                                         {blacklist.map(domain => (
-                                            <li key={domain} className="flex items-center justify-between p-2 px-3 text-sm">
-                                                <span>{domain}</span>
+                                            <li key={domain} className="flex items-center justify-between gap-2 p-2 px-3 text-sm">
+                                                <span className="min-w-0 break-words">{domain}</span>
                                                 <Button variant="ghost" size="icon" aria-label={`${t("Delete")}: ${domain}`} title={`${t("Delete")}: ${domain}`} className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => {
                                                     setBlacklist(blacklist.filter(d => d !== domain));
                                                     handleChange();
@@ -1002,7 +1002,7 @@ export function SettingsModal() {
                                     handleChange()
                                 }}
                             >
-                                <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {!RETENTION_OPTIONS.includes(logRetentionDays) && (
                                         <SelectItem value={String(logRetentionDays)}>{t("Custom")} ({logRetentionDays})</SelectItem>
@@ -1025,7 +1025,7 @@ export function SettingsModal() {
                                 setDatabaseRefreshDays(Number(value) as 0 | 1 | 3 | 7 | 14 | 30)
                                 handleChange()
                             }}>
-                                <SelectTrigger className="w-full sm:w-[180px]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="w-full sm:w-auto sm:min-w-[180px]"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="0">{t("Off")}</SelectItem>
                                     <SelectItem value="1">{t("1 day")}</SelectItem>
@@ -1240,7 +1240,7 @@ export function SettingsModal() {
                                     <div role="region" aria-label={t("Recorded errors")} className="max-h-64 divide-y overflow-y-auto rounded-md border">
                                         {[...errorLog].reverse().map((entry, i) => (
                                             <div key={i} className="space-y-1 p-3 text-xs">
-                                                <time dateTime={new Date(entry.timestamp).toISOString()} className="text-muted-foreground">{new Date(entry.timestamp).toLocaleString()}</time>
+                                                <time dateTime={new Date(entry.timestamp).toISOString()} className="text-muted-foreground">{new Date(entry.timestamp).toLocaleString(i18n.language)}</time>
                                                 <p className="break-all font-medium">{entry.message}</p>
                                                 {entry.context && <p className="break-all text-muted-foreground">{entry.context}</p>}
                                             </div>

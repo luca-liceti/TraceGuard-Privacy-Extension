@@ -308,7 +308,7 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
                                         <button
                                             key={site.domain}
                                             type="button"
-                                            title={t("View details")}
+                                            title={`${t("View details")}: ${site.domain}`}
                                             aria-label={`${t("View details")}: ${site.domain} (${site.wss})`}
                                             onClick={() => openSiteDetails(site.domain)}
                                             className="rounded-md hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -352,7 +352,7 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
 }
 
 export default function ExposurePage() {
-    const { t } = useTranslation()
+    const { t, i18n } = useTranslation()
     const { report, siteCache, piiEvents, isLoading } = useExposureReport()
     const reasonLabel = useReasonLabel()
     const settings = useSettings()
@@ -484,7 +484,7 @@ export default function ExposurePage() {
                     <Button
                         variant="outline"
                         size="sm"
-                        className="h-9 self-start sm:self-auto"
+                        className="min-h-9 self-start sm:self-auto"
                         onClick={retryDeletionDirectory}
                     >
                         {t("Try again")}
@@ -519,7 +519,7 @@ export default function ExposurePage() {
                                             : t("Ranked by how many sites you visited loaded each company.")}
                                     </CardDescription>
                                 </div>
-                                <TabsList>
+                                <TabsList className="w-full flex-wrap sm:w-auto">
                                     <TabsTrigger value="sites">{t("Sites")} ({siteLedger.length})</TabsTrigger>
                                     <TabsTrigger value="trackers">{t("Tracker companies")} ({report.totals.organizations})</TabsTrigger>
                                 </TabsList>
@@ -541,7 +541,7 @@ export default function ExposurePage() {
                                             />
                                         </div>
                                         <Select value={activeFieldFilter} onValueChange={setFieldFilter}>
-                                            <SelectTrigger className="h-9 lg:w-44" aria-label={t("Filter by data type")}>
+                                            <SelectTrigger className="lg:w-auto lg:min-w-44" aria-label={t("Filter by data type")}>
                                                 <SelectValue />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -560,7 +560,7 @@ export default function ExposurePage() {
                                                 pressed={forgottenOnly}
                                                 onPressedChange={setForgottenOnly}
                                                 aria-label={`${t("Show only sites that might be forgotten")} (${surprisingSitesCount})`}
-                                                className="h-9 px-3 text-sm font-medium"
+                                                className="min-h-9 px-3 text-sm font-medium"
                                             >
                                                 {t("Might be forgotten")}
                                                 <Badge variant="secondary" className="px-1.5 py-0 text-xs">
@@ -573,7 +573,7 @@ export default function ExposurePage() {
                                                 pressed={allowedOnly}
                                                 onPressedChange={setAllowedOnly}
                                                 aria-label={t("Show only allowed sites")}
-                                                className="h-9 px-3 text-sm font-medium"
+                                                className="min-h-9 px-3 text-sm font-medium"
                                             >
                                                 {t("Allowed")}
                                             </Toggle>
@@ -640,7 +640,7 @@ export default function ExposurePage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => openSiteDetails(site.domain)}
-                                                                title={t("View details")}
+                                                                title={`${t("View details")}: ${site.domain}`}
                                                                 aria-label={`${t("View details")}: ${site.domain}`}
                                                                 className="block max-w-[220px] truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                                             >
@@ -675,7 +675,7 @@ export default function ExposurePage() {
                                                             )}
                                                         </TableCell>
                                                         <TableCell className="whitespace-nowrap py-3 text-sm text-muted-foreground">
-                                                            {formatDisplayDate(site.lastSeen) ?? t("Unknown")}
+                                                            {formatDisplayDate(site.lastSeen, i18n.language) ?? t("Unknown")}
                                                         </TableCell>
                                                         <TableCell className="py-3 text-right">
                                                             <ScoreBadge wss={site.wss} />
@@ -840,7 +840,7 @@ export default function ExposurePage() {
                                                                                     key={domain}
                                                                                     type="button"
                                                                                     onClick={() => openSiteDetails(domain)}
-                                                                                    title={t("View details")}
+                                                                                    title={`${t("View details")}: ${domain}`}
                                                                                     aria-label={`${t("View details")}: ${domain}`}
                                                                                     className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                                                                 >

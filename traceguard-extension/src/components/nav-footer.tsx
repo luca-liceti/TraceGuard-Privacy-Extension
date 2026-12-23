@@ -72,11 +72,11 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
                   {user.name.substring(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight ml-2">
-                <span className="truncate font-semibold">{user.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+              <div className="ml-2 grid min-w-0 flex-1 text-left text-sm leading-tight">
+                <span className="min-w-0 break-words font-semibold">{user.name}</span>
+                <span className="min-w-0 break-words text-xs text-muted-foreground">{user.email}</span>
               </div>
-              <ChevronsUpDown className="ml-auto size-4" />
+              <ChevronsUpDown className="ml-auto size-4 shrink-0" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
