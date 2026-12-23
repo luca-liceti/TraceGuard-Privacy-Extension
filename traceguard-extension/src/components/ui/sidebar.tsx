@@ -28,8 +28,9 @@ import {
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
+// The docked sidebar and the narrow-window overlay share one width so the
+// overlay covers less of the page and both keep the same header alignment.
+const SIDEBAR_WIDTH = "15rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
@@ -206,13 +207,22 @@ const Sidebar = React.forwardRef<
           <SheetContent
             data-sidebar="sidebar"
             data-mobile="true"
-            className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+            className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground outline-none [&>button]:hidden"
             style={
               {
-                "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+                "--sidebar-width": SIDEBAR_WIDTH,
               } as React.CSSProperties
             }
             side={side}
+            // Radix skips links when it picks the first focus target, so with
+            // the brand row no longer a button it would land on the account
+            // menu. Keep focus on the sidebar panel instead.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault()
+              if (event.currentTarget instanceof HTMLElement) {
+                event.currentTarget.focus()
+              }
+            }}
           >
             <SheetHeader className="sr-only">
               <SheetTitle>{t("Sidebar")}</SheetTitle>

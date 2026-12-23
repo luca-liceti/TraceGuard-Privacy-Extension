@@ -63,22 +63,31 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" className="pointer-events-none">
-              <div className="flex aspect-square size-8 items-center justify-center group-data-[state=expanded]:-ml-2 group-data-[state=expanded]:-mr-2">
-                <ShieldUser className="size-6 text-foreground" />
-              </div>
-              <div className="flex min-w-0 flex-1 items-center text-left text-sm leading-tight">
-                {/* One truncation point for the whole title: long translations
-                    such as "Tableau de bord" used to be cut mid-word. */}
-                {/* 16px, not 18px: the sidebar gives the title about 200px, and
-                    the wider fallback face used when Inter is not installed
-                    pushed 18px past that, so the last letters were ellipsized. */}
-                <span
-                  className="truncate font-semibold text-base text-foreground"
-                  title={`${t("TraceGuard")} ${t("Dashboard")}`}
-                >
-                  {t("TraceGuard")} <span className="text-muted-foreground">{t("Dashboard")}</span>
-                </span>
+            {/* Static brand row: a div keeps it out of the tab order and stops
+                the mobile sheet from focusing a control that does nothing. */}
+            <SidebarMenuButton size="lg" className="pointer-events-none" asChild>
+              <div>
+                {/* Negative margins apply in the docked and overlay sides
+                    alike, so the logo centers on the nav icons and the title
+                    starts on the same line as the nav labels. The collapsed
+                    rail restores normal margins to center the icon. */}
+                <div className="flex aspect-square size-8 items-center justify-center -mx-2 group-data-[collapsible=icon]:mx-0">
+                  <ShieldUser className="size-6 text-foreground" />
+                </div>
+                <div className="flex min-w-0 flex-1 items-center text-left text-sm leading-tight">
+                  {/* One truncation point for the whole title: long translations
+                      such as "Tableau de bord" used to be cut mid-word. */}
+                  {/* 16px, not 18px: the 15rem sidebar gives the title about
+                      183px, and the wider fallback face used when Inter is not
+                      installed pushed 18px past that, so the last letters were
+                      ellipsized. Tight tracking keeps extra room. */}
+                  <span
+                    className="truncate font-semibold text-base tracking-tight text-foreground"
+                    title={`${t("TraceGuard")} ${t("Dashboard")}`}
+                  >
+                    {t("TraceGuard")} <span className="text-muted-foreground">{t("Dashboard")}</span>
+                  </span>
+                </div>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

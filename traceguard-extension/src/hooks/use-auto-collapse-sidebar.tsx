@@ -21,7 +21,7 @@
  */
 import * as React from "react"
 
-// Below this width the expanded sidebar (256px) leaves too little room for
+// Below this width the expanded sidebar (240px) leaves too little room for
 // content, so it collapses to icon mode (48px).
 export const SIDEBAR_AUTO_COLLAPSE_BREAKPOINT = 1024
 

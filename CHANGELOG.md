@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.32.1
+
+**What was fixed**
+
+- The dashboard sidebar is now 240px wide in a normal window instead of 256px, and the overlay in a narrow window is also 240px instead of 288px. It covers less of the page and keeps room for the full title.
+- The TraceGuard logo and Dashboard title in the narrow overlay now line up with the navigation icons and labels below them. The logo centers on the navigation icons, the title starts on the same line as the navigation labels, and opening the overlay keeps focus on the sidebar panel instead of a control that does nothing.
+
 ## v1.32.0
 
 **What's new**
