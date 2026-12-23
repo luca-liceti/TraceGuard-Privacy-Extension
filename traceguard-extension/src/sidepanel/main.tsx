@@ -10,10 +10,12 @@ import { redirectToDashboardIfFirstRun } from '@/lib/first-run'
 import '@/styles/globals.css'
 import '@/lib/i18n'
 import { captureError, installGlobalErrorHandlers, logEvent, setDiagnosticContext, syncDevModeFromSettings } from '@/lib/diagnostics'
+import { applySavedThemeClass, THEME_STORAGE_KEY } from '@/lib/theme-init'
 
 // Capture uncaught errors thrown anywhere in the side panel context.
 installGlobalErrorHandlers()
 setDiagnosticContext('sidepanel')
+applySavedThemeClass()
 void syncDevModeFromSettings()
 
 /**
@@ -42,6 +44,7 @@ function Root() {
             attribute="class"
             defaultTheme={settings?.theme || "system"}
             enableSystem={true}
+            storageKey={THEME_STORAGE_KEY}
             disableTransitionOnChange
         >
             <AuthProvider>

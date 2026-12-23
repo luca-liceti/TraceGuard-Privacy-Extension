@@ -5,10 +5,12 @@ import App from './App'
 import '@/styles/globals.css'
 import '@/lib/i18n'
 import { installGlobalErrorHandlers, setDiagnosticContext, syncDevModeFromSettings } from '@/lib/diagnostics'
+import { applySavedThemeClass } from '@/lib/theme-init'
 
 // Capture uncaught errors thrown anywhere in the dashboard context.
 installGlobalErrorHandlers()
 setDiagnosticContext('dashboard')
+applySavedThemeClass()
 void syncDevModeFromSettings()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

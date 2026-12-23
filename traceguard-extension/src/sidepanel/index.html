@@ -7,12 +7,15 @@
     <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' http://localhost:11434 https://api.tosdr.org https://raw.githubusercontent.com http://localhost:5173 ws://localhost:5173; object-src 'none'; base-uri 'self'; form-action 'none';">
     <title>TraceGuard Side Panel</title>
+    <script src="/early-theme.js"></script>
     <style>
         html, body {
             min-height: 100%;
             margin: 0;
-            background: #fff;
-            color: #262626;
+            /* Fallbacks cover the frame before globals.css loads; once the
+               tokens exist they follow the theme class on <html>. */
+            background: var(--background, #fff);
+            color: var(--foreground, #0a0a0a);
             font: 14px Inter, system-ui, sans-serif;
         }
 
@@ -36,8 +39,8 @@
 
         @media (prefers-color-scheme: dark) {
             html, body {
-                background: #252525;
-                color: #f5f5f5;
+                background: var(--background, #0a0a0a);
+                color: var(--foreground, #fafafa);
             }
         }
 

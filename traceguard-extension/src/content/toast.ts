@@ -13,6 +13,8 @@
  * =============================================================================
  */
 
+import { CONTENT_THEME_PALETTES, resolveContentTheme, type ContentThemeName, type ContentThemePalette } from './theme';
+
 export type ToastVariant = 'info' | 'warning' | 'error';
 
 export interface ToastData {
@@ -23,57 +25,27 @@ export interface ToastData {
 
 const HOST_ID = 'traceguard-toast-host';
 
-type ThemeName = 'light' | 'dark';
-
-const PALETTES: Record<ThemeName, { bg: string; fg: string; border: string; accent: string }> = {
-    light: {
-        bg: 'oklch(1 0 0)',
-        fg: 'oklch(0.145 0 0)',
-        border: 'oklch(0.922 0 0)',
-        accent: 'oklch(0.795 0.184 86.047)', // --warning
-    },
-    dark: {
-        bg: 'oklch(0.205 0 0)',
-        fg: 'oklch(0.985 0 0)',
-        border: 'oklch(1 0 0 / 10%)',
-        accent: 'oklch(0.852 0.199 91.936)', // --warning
-    },
+const TOAST_SHADOWS: Record<ContentThemeName, string> = {
+    light: '0 6px 24px rgba(0, 0, 0, 0.18)',
+    dark: '0 6px 24px rgba(0, 0, 0, 0.5)',
 };
 
-/** Resolves the active theme the same way the dashboard does. */
-async function resolveTheme(): Promise<ThemeName> {
-    try {
-        const { settings } = await chrome.storage.local.get('settings') as { settings?: { theme?: string } };
-        const theme = settings?.theme || 'system';
-        if (theme === 'light') return 'light';
-        if (theme === 'dark') return 'dark';
-    } catch {
-        // fall through to OS preference
-    }
-    try {
-        return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light';
-    } catch {
-        return 'light';
-    }
-}
-
-function accentFor(variant: ToastVariant | undefined, p: { accent: string; fg: string }): string {
+function accentFor(variant: ToastVariant | undefined, p: ContentThemePalette): string {
     switch (variant) {
         case 'error':
-            return 'oklch(0.637 0.237 25.331)'; // --destructive
+            return p.destructive;
         case 'info':
-            return 'oklch(0.546 0.245 262.881)'; // --primary-ish blue
+            return p.info;
         case 'warning':
         default:
-            return p.accent;
+            return p.warning;
     }
 }
 
-function buildToast(data: ToastData, theme: ThemeName): HTMLElement {
-    const p = PALETTES[theme];
+function buildToast(data: ToastData, theme: ContentThemeName): HTMLElement {
+    const p = CONTENT_THEME_PALETTES[theme];
     const accent = accentFor(data.variant, p);
+    const toastShadow = TOAST_SHADOWS[theme];
 
     const host = document.createElement('div');
     host.id = HOST_ID;
@@ -90,12 +62,12 @@ function buildToast(data: ToastData, theme: ThemeName): HTMLElement {
             max-width: 360px;
             box-sizing: border-box;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: ${p.bg};
-            color: ${p.fg};
+            background: ${p.card};
+            color: ${p.cardForeground};
             border: 1px solid ${p.border};
             border-left: 4px solid ${accent};
             border-radius: 0.625rem;
-            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+            box-shadow: ${toastShadow};
             padding: 12px 16px;
             animation: tg-fade-in 0.18s ease-out;
         }
@@ -113,7 +85,7 @@ function buildToast(data: ToastData, theme: ThemeName): HTMLElement {
             font-size: 12.5px;
             line-height: 1.45;
             margin: 0;
-            color: ${p.fg};
+            color: ${p.cardForeground};
             opacity: 0.82;
         }
     `;
@@ -138,7 +110,7 @@ function buildToast(data: ToastData, theme: ThemeName): HTMLElement {
 /** Shows a toast, replacing any existing one and auto-dismissing after 6s. */
 export async function showToast(data: ToastData): Promise<void> {
     hideToast();
-    const theme = await resolveTheme();
+    const theme = await resolveContentTheme();
     const host = buildToast(data, theme);
     document.body.appendChild(host);
     setTimeout(() => {

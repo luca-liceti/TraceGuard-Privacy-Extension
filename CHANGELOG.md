@@ -2,6 +2,15 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.1
+
+**What was fixed**
+
+- The startup splash, loading screens, and page backgrounds now follow the saved light or dark theme instead of the operating system theme, using the shared theme tokens.
+- Opacity styles that produced no CSS now apply across the interface: the Settings unsaved changes bar has its background again, unread notifications are tinted, active Rankings filters show their ring, secondary buttons and badges show their hover color, and the remaining faded labels, borders, and chart tooltips render as designed. The light and dark color values are unchanged.
+- The in-page toast now uses the dark error color in dark mode and a dedicated light or dark info color, and the toast and personal-info card share one theme palette.
+- The sidebar outline button style shows its border again, dialog and sheet scrims use a shared overlay token, and the toolbar badge colors match the theme tokens.
+
 ## v1.31.0
 
 **What's new**

@@ -7,15 +7,17 @@
  * color-coded Website Safety Score (WSS) on the extension toolbar icon for
  * each tab individually.
  *
- * Color palette mirrors the thresholds and oklch values in globals.css,
- * expressed as sRGB hex because the badge API accepts CSS color strings:
+ * Color palette uses the light theme token values from globals.css,
+ * expressed as sRGB hex because the badge API accepts CSS color strings.
+ * Toolbar chrome is not themed by the extension, so the badge uses the light
+ * values in both themes:
  *
- *   Excellent (80-100): #22c55e  -- matches --success
- *   Good      (60-79):  #22c55e  -- same green
- *   Fair      (40-59):  #eab308  -- matches --warning
- *   Poor      (20-39):  #f97316  -- matches --alert
- *   Critical   (0-19):  #ef4444  -- matches --destructive
- *   Unknown  (no data): #6b7280  -- neutral grey, shown while a page loads
+ *   Excellent (80-100): #00bc7d  (matches --success)
+ *   Good      (60-79):  #00bc7d  (same green)
+ *   Fair      (40-59):  #f0b100  (matches --warning)
+ *   Poor      (20-39):  #ff6900  (matches --alert)
+ *   Critical   (0-19):  #fb2c36  (matches --destructive)
+ *   Unknown  (no data): #737373  (matches --muted-foreground, shown while a page loads)
  *
  * The badge text shows the raw WSS integer so the user can read the exact
  * score at a glance without opening the popup.
@@ -29,15 +31,15 @@ const tabWssCache = new Map<number, number>();
 
 /** sRGB hex colors keyed by WSS safety level, derived from globals.css. */
 const BADGE_COLORS = {
-    excellent: '#22c55e',
-    good:      '#22c55e',
-    fair:      '#eab308',
-    poor:      '#f97316',
-    critical:  '#ef4444',
-    unknown:   '#6b7280',
+    excellent: '#00bc7d',
+    good:      '#00bc7d',
+    fair:      '#f0b100',
+    poor:      '#ff6900',
+    critical:  '#fb2c36',
+    unknown:   '#737373',
 } as const;
 
-/** White badge text is readable on all badge background colors above. */
+/** White badge text follows the toolbar convention. */
 const BADGE_TEXT_COLOR = '#ffffff';
 
 function safetyLevelForWss(wss: number): keyof typeof BADGE_COLORS {

@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect } from 'react'
 import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
+import { THEME_STORAGE_KEY } from "@/lib/theme-init"
 import { Toaster } from "@/components/ui/toast"
 import { WeeklyDigestToast } from "@/components/traceguard/weekly-digest-toast"
 import Layout from "@/components/traceguard/layout"
@@ -137,6 +138,7 @@ function App() {
             attribute="class"
             defaultTheme={settings?.theme || "system"}
             enableSystem={true}
+            storageKey={THEME_STORAGE_KEY}
             disableTransitionOnChange
         >
             <ThemeSync theme={settings?.theme} />

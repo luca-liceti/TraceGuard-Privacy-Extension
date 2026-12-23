@@ -23,6 +23,7 @@
  */
 
 import { logEvent } from '../lib/diagnostics';
+import { CONTENT_THEME_PALETTES, resolveContentTheme, type ContentThemeName } from './theme';
 
 export interface PIIConfirmData {
     domain: string;
@@ -62,82 +63,18 @@ export interface PIIConfirmData {
 
 const HOST_ID = 'traceguard-pii-confirm-host';
 
-// ---------------------------------------------------------------------------
-// THEME - mirrors the shadcn tokens in src/styles/globals.css
-// ---------------------------------------------------------------------------
-
-type ThemeName = 'light' | 'dark';
-
-interface ThemePalette {
-    cardBg: string;
-    cardFg: string;
-    border: string;
-    mutedBg: string;
-    mutedFg: string;
-    primaryBg: string;
-    primaryFg: string;
-    warning: string;
-    shadow: string;
-}
-
-const PALETTES: Record<ThemeName, ThemePalette> = {
-    // :root tokens (globals.css)
-    light: {
-        cardBg: 'oklch(1 0 0)',
-        cardFg: 'oklch(0.145 0 0)',
-        border: 'oklch(0.922 0 0)',
-        mutedBg: 'oklch(0.97 0 0)',
-        mutedFg: 'oklch(0.556 0 0)',
-        primaryBg: 'oklch(0.205 0 0)',
-        primaryFg: 'oklch(0.985 0 0)',
-        warning: 'oklch(0.795 0.184 86.047)', // --warning
-        shadow: '0 4px 16px rgba(0, 0, 0, 0.1)',
-    },
-    // .dark tokens (globals.css)
-    dark: {
-        cardBg: 'oklch(0.205 0 0)',
-        cardFg: 'oklch(0.985 0 0)',
-        border: 'oklch(1 0 0 / 10%)',
-        mutedBg: 'oklch(0.269 0 0)',
-        mutedFg: 'oklch(0.708 0 0)',
-        primaryBg: 'oklch(0.922 0 0)',
-        primaryFg: 'oklch(0.205 0 0)',
-        warning: 'oklch(0.852 0.199 91.936)', // --warning
-        shadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
-    },
+const CARD_SHADOWS: Record<ContentThemeName, string> = {
+    light: '0 4px 16px rgba(0, 0, 0, 0.1)',
+    dark: '0 4px 20px rgba(0, 0, 0, 0.5)',
 };
-
-/**
- * Resolves the active theme the same way the dashboard does: the user's
- * `settings.theme` (light | dark | system), with `system` following the OS
- * `prefers-color-scheme` preference. Falls back to the OS preference when
- * settings can't be read.
- */
-async function resolveTheme(): Promise<ThemeName> {
-    const prefersDark = () => {
-        try {
-            return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        } catch {
-            return false;
-        }
-    };
-    try {
-        const { settings } = await chrome.storage.local.get('settings') as { settings?: { theme?: string } };
-        const theme = settings?.theme || 'system';
-        if (theme === 'light') return 'light';
-        if (theme === 'dark') return 'dark';
-    } catch {
-        // fall through to OS preference
-    }
-    return prefersDark() ? 'dark' : 'light';
-}
 
 // ---------------------------------------------------------------------------
 // CARD
 // ---------------------------------------------------------------------------
 
-function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
-    const p = PALETTES[theme];
+function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
+    const p = CONTENT_THEME_PALETTES[theme];
+    const cardShadow = CARD_SHADOWS[theme];
     const host = document.createElement('div');
     host.id = HOST_ID;
 
@@ -157,11 +94,11 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
             width: 340px;
             box-sizing: border-box;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: ${p.cardBg};
-            color: ${p.cardFg};
+            background: ${p.card};
+            color: ${p.cardForeground};
             border: 1px solid ${p.border};
             border-radius: 0.625rem;
-            box-shadow: ${p.shadow};
+            box-shadow: ${cardShadow};
             padding: 14px 16px;
             animation: tg-slide-in 0.18s ease-out;
         }
@@ -189,7 +126,7 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
         .tg-close {
             background: none;
             border: none;
-            color: ${p.mutedFg};
+            color: ${p.mutedForeground};
             font-size: 16px;
             line-height: 1;
             cursor: pointer;
@@ -197,27 +134,27 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
             border-radius: 0.375rem;
         }
         .tg-close:hover {
-            color: ${p.cardFg};
-            background: ${p.mutedBg};
+            color: ${p.cardForeground};
+            background: ${p.muted};
         }
         .tg-body {
             font-size: 13px;
             line-height: 1.45;
-            color: ${p.mutedFg};
+            color: ${p.mutedForeground};
             margin: 8px 0 12px;
         }
         .tg-ledger {
             font-size: 12px;
             line-height: 1.4;
-            color: ${p.cardFg};
-            background: ${p.mutedBg};
+            color: ${p.cardForeground};
+            background: ${p.muted};
             border-radius: 0.375rem;
             padding: 8px 10px;
             margin: 0 0 12px;
         }
         .tg-domain {
             font-weight: 600;
-            color: ${p.cardFg};
+            color: ${p.cardForeground};
             word-break: break-all;
         }
         .tg-actions {
@@ -236,19 +173,19 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
         }
         .tg-btn:disabled { opacity: 0.6; cursor: default; }
         .tg-btn-primary {
-            background: ${p.primaryBg};
-            color: ${p.primaryFg};
+            background: ${p.primary};
+            color: ${p.primaryForeground};
         }
         .tg-btn-primary:hover:not(:disabled) { opacity: 0.9; }
         .tg-btn-secondary {
             background: transparent;
-            color: ${p.cardFg};
+            color: ${p.cardForeground};
             border-color: ${p.border};
         }
-        .tg-btn-secondary:hover:not(:disabled) { background: ${p.mutedBg}; }
+        .tg-btn-secondary:hover:not(:disabled) { background: ${p.muted}; }
         .tg-note {
             font-size: 11.5px;
-            color: ${p.mutedFg};
+            color: ${p.mutedForeground};
             margin: 10px 0 0;
             line-height: 1.4;
         }
@@ -416,7 +353,7 @@ function buildCard(data: PIIConfirmData, theme: ThemeName): HTMLElement {
 /** Shows the confirmation card, replacing any existing one. */
 export async function showPIIConfirmCard(data: PIIConfirmData): Promise<void> {
     hidePIIConfirmCard();
-    const theme = await resolveTheme();
+    const theme = await resolveContentTheme();
     document.body.appendChild(buildCard(data, theme));
 }
 
