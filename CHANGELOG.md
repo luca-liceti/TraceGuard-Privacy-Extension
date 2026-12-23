@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.2
+
+**What was fixed**
+
+- Running the extension in development mode (`npm run dev`) no longer logs an internal server error for `/early-theme.js` on each extension page. The dev server now serves the early theme script content to the module loader, and the production build still uses the classic script in each entry HTML.
+
 ## v1.31.1
 
 **What was fixed**

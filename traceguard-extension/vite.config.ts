@@ -24,6 +24,7 @@
  * =============================================================================
  */
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { crx } from '@crxjs/vite-plugin'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
@@ -65,6 +66,28 @@ const tosdrTargets = [
     : null,
 ].filter(Boolean) as { src: string; dest: string }[]
 
+const EARLY_THEME_DEV_URL = '/early-theme.js'
+const earlyThemePath = path.resolve(__dirname, 'public', EARLY_THEME_DEV_URL.slice(1))
+
+// CRXJS dev mode imports every HTML script as a module, including the classic
+// public early theme script. Vite refuses to import files from public/, so
+// return the file content in dev only. The production build keeps the public
+// script as a classic synchronous script in each entry HTML.
+function earlyThemePublicDevPlugin(): Plugin {
+  return {
+    name: 'traceguard:early-theme-public-dev',
+    apply: 'serve',
+    enforce: 'pre',
+    load(id) {
+      if (id === EARLY_THEME_DEV_URL || id.startsWith(`${EARLY_THEME_DEV_URL}?`)) {
+        this.addWatchFile(earlyThemePath)
+        return fs.readFileSync(earlyThemePath, 'utf8')
+      }
+      return null
+    },
+  }
+}
+
 export default defineConfig(({ command }) => {
   const isDev = command === 'serve'
 
@@ -91,6 +114,7 @@ export default defineConfig(({ command }) => {
   return {
     base: './',
     plugins: [
+      earlyThemePublicDevPlugin(),
       react(),
       crx({ manifest }),
       viteStaticCopy({
