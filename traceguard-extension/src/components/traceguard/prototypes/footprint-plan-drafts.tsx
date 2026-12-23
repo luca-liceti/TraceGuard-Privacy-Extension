@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { logEvent } from "@/lib/diagnostics"
 import { removalRequestText as buildRemovalRequestText } from "@/lib/removal-request"
+import { useRemovalRequestCopy } from "../use-removal-request-copy"
 
 export interface RemovalDraftsDialogProps {
   open: boolean
@@ -19,8 +19,6 @@ export interface RemovalDraftsDialogProps {
   sites: string[]
   returnFocusTo?: () => HTMLElement | null
 }
-
-type CopyState = { kind: "copied"; domain: string } | { kind: "error" }
 
 /**
  * Prepared data removal messages for forgotten sites. The user still sends
@@ -34,39 +32,20 @@ export function RemovalDraftsDialog({
   returnFocusTo,
 }: RemovalDraftsDialogProps) {
   const { t } = useTranslation()
-  const [copyState, setCopyState] = React.useState<CopyState | null>(null)
+  const { copiedDomain, failed, copy, reset } = useRemovalRequestCopy()
 
   React.useEffect(() => {
-    if (!open) setCopyState(null)
-  }, [open])
+    if (!open) reset()
+  }, [open, reset])
 
   const removalRequestText = (domain: string) => buildRemovalRequestText(domain, t)
-
-  const copyRemovalRequest = async (domain: string) => {
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable")
-      }
-      await navigator.clipboard.writeText(removalRequestText(domain))
-      setCopyState({ kind: "copied", domain })
-    } catch (error) {
-      logEvent(
-        "ui",
-        "warn",
-        "footprint_plan_copy_failed",
-        "Could not copy the removal request",
-        { error: String(error) }
-      )
-      setCopyState({ kind: "error" })
-    }
-  }
 
   return (
     <Dialog
       open={open}
       onOpenChange={next => {
         onOpenChange(next)
-        if (!next) setCopyState(null)
+        if (!next) reset()
       }}
     >
       <DialogContent
@@ -84,19 +63,19 @@ export function RemovalDraftsDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        {copyState?.kind === "error" && (
+        {failed && (
           <p role="alert" className="text-sm text-destructive">
             {t("Could not copy. Select the message text and copy it by hand.")}
           </p>
         )}
-        {copyState?.kind === "copied" && (
+        {copiedDomain && (
           <p role="status" className="text-sm text-muted-foreground">
-            {t("Copied removal request for {{domain}}.", { domain: copyState.domain })}
+            {t("Copied removal request for {{domain}}.", { domain: copiedDomain })}
           </p>
         )}
         <div className="space-y-4">
           {sites.map(domain => {
-            const copied = copyState?.kind === "copied" && copyState.domain === domain
+            const copied = copiedDomain === domain
             return (
               <div key={domain} className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -116,7 +95,7 @@ export function RemovalDraftsDialog({
                         ? t("Copied removal request for {{domain}}", { domain })
                         : t("Copy removal request for {{domain}}", { domain })
                     }
-                    onClick={() => void copyRemovalRequest(domain)}
+                    onClick={() => void copy(domain)}
                   >
                     {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
                   </Button>

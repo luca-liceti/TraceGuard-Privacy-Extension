@@ -6,7 +6,7 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 
 **What's new**
 
-- Your Footprint can now help you close an account. Each row for a site covered by the bundled JustDeleteMe directory (about 2,690 services) has a Close account button. It opens the directory's difficulty rating, steps, and link to the site's deletion or help page, copies a ready-made request, and opens a prepared email when the directory lists a deletion address. TraceGuard only opens pages and prepares messages: it cannot close the account or check what the site deletes.
+- Your Footprint can now help you close an account. Every site row has a Close account button. For a site covered by the bundled JustDeleteMe directory (about 2,690 services), it opens the directory's difficulty rating, steps, and link to the site's deletion or help page, plus a prepared email when the directory lists a deletion address. For other sites it still prepares a request and links to the privacy policy when one is on record. Every version shows the ready-made message, lets you copy it, and says plainly that TraceGuard cannot close the account or check what the site deletes.
 - The account deletion directory comes from the MIT-licensed jdm-contrib/jdm dataset and is refreshed on each release.
 
 ## v1.31.5

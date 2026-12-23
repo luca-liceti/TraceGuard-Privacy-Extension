@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildDeletionIndex,
   lookupDeletionGuideInIndex,
-  normalizeDeletionHost,
   type DeletionGuide,
 } from './deletion-directory'
 
@@ -24,14 +23,6 @@ function guide(overrides: Partial<DeletionGuide> = {}): DeletionGuide {
 describe('deletion directory lookup', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  it('normalizes hosts and URLs', () => {
-    expect(normalizeDeletionHost('WWW.WhatsApp.com')).toBe('whatsapp.com')
-    expect(normalizeDeletionHost('https://web.whatsapp.com:443/chat')).toBe('web.whatsapp.com')
-    expect(normalizeDeletionHost('example.com.')).toBe('example.com')
-    expect(normalizeDeletionHost('http://')).toBe('')
-    expect(normalizeDeletionHost('   ')).toBe('')
   })
 
   it('matches the longest domain suffix and never a partial label', () => {
@@ -55,6 +46,15 @@ describe('deletion directory lookup', () => {
     expect(lookupDeletionGuideInIndex(index, '')).toBeNull()
   })
 
+  it('normalizes a full URL, uppercase host, port, and trailing dot', () => {
+    const index = buildDeletionIndex([guide({ domains: ['example.com'] })])
+
+    expect(lookupDeletionGuideInIndex(index, 'https://WWW.Example.com:443/account')?.name).toBe('Example')
+    expect(lookupDeletionGuideInIndex(index, 'example.com.')?.name).toBe('Example')
+    expect(lookupDeletionGuideInIndex(index, 'http://')).toBeNull()
+    expect(lookupDeletionGuideInIndex(index, '   ')).toBeNull()
+  })
+
   it('keeps the first service when two entries share a domain', () => {
     const index = buildDeletionIndex([
       guide({ name: 'First', domains: ['shared.com'] }),
@@ -65,11 +65,11 @@ describe('deletion directory lookup', () => {
     expect(lookupDeletionGuideInIndex(index, 'second.com')?.name).toBe('Second')
   })
 
-  it('loads once, drops malformed entries, and retries after a failure', async () => {
+  it('loads once, drops malformed entries, reads the capture date, and retries after a failure', async () => {
     vi.resetModules()
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    const { loadDeletionIndex: load } = await import('./deletion-directory')
+    const { loadDeletionDirectory: load } = await import('./deletion-directory')
 
     fetchMock.mockRejectedValueOnce(new Error('offline'))
     await expect(load()).rejects.toThrow('offline')
@@ -77,6 +77,7 @@ describe('deletion directory lookup', () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({
+        capturedAt: '2026-12-22T00:00:00.000Z',
         entries: [
           { name: 'Bad URL', domains: ['bad.com'], url: 'javascript:alert(1)', difficulty: 'easy' },
           { name: 'Bad difficulty', domains: ['odd.com'], url: 'https://odd.com', difficulty: 'unknown' },
@@ -84,10 +85,11 @@ describe('deletion directory lookup', () => {
         ],
       }),
     })
-    const index = await load()
-    expect(index.get('good.com')?.name).toBe('Good')
-    expect(index.has('bad.com')).toBe(false)
-    expect(index.has('odd.com')).toBe(false)
+    const directory = await load()
+    expect(directory.index.get('good.com')?.name).toBe('Good')
+    expect(directory.index.has('bad.com')).toBe(false)
+    expect(directory.index.has('odd.com')).toBe(false)
+    expect(directory.capturedAt).toBe(Date.parse('2026-12-22T00:00:00.000Z'))
 
     await load()
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -102,6 +104,7 @@ describe('bundled deletion directory', () => {
     source: string
     sourceUrl: string
     license: string
+    capturedAt: string
     entries: { name: string; domains: string[]; url: string; difficulty: string; notes?: string; email?: string }[]
   }
 
@@ -109,6 +112,7 @@ describe('bundled deletion directory', () => {
     expect(raw.source).toBe('jdm-contrib/jdm')
     expect(raw.sourceUrl).toContain('jdm-contrib/jdm')
     expect(raw.license).toBe('MIT')
+    expect(Number.isFinite(Date.parse(raw.capturedAt))).toBe(true)
     expect(raw.entries.length).toBeGreaterThan(2000)
 
     for (const entry of raw.entries) {
@@ -121,7 +125,11 @@ describe('bundled deletion directory', () => {
         expect(domain.startsWith('www.')).toBe(false)
         expect(domain).not.toContain('/')
       }
-      if (entry.email) expect(entry.email).toMatch(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)
+      if (entry.email) {
+        expect(entry.email).toMatch(
+          /^[A-Za-z0-9._'+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/
+        )
+      }
     }
   })
 

@@ -16,9 +16,10 @@
  * =============================================================================
  */
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
+import { buildDeletionIndex, loadDeletionDirectory } from '@/lib/deletion-directory'
 import ExposurePage from './exposure'
 
 const deletionEntries = vi.hoisted(() => ({
@@ -39,8 +40,17 @@ vi.mock('@/lib/deletion-directory', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@/lib/deletion-directory')>()
     return {
         ...actual,
-        loadDeletionIndex: vi.fn(async () => actual.buildDeletionIndex(deletionEntries.entries)),
+        loadDeletionDirectory: vi.fn(),
     }
+})
+
+const deletionCapturedAt = Date.UTC(2026, 11, 22, 12)
+
+beforeEach(() => {
+    vi.mocked(loadDeletionDirectory).mockResolvedValue({
+        index: buildDeletionIndex(deletionEntries.entries),
+        capturedAt: deletionCapturedAt,
+    })
 })
 
 const DAY = 24 * 60 * 60 * 1000
@@ -262,18 +272,25 @@ describe('site-first ledger', () => {
         expect(screen.getByRole('button', { name: 'Hide sites for Google' })).toHaveAttribute('aria-expanded', 'true')
     })
 
-    it('offers a close-account guide only for covered sites and opens it from the row', async () => {
+    it('offers a close-account guide for covered sites and a prepared request for the rest', async () => {
         await seed({
             exposure: { email: ['www.whatsapp.com', 'unlisted.example'] },
             siteCache: {
                 'www.whatsapp.com': site('www.whatsapp.com'),
-                'unlisted.example': site('unlisted.example'),
+                'unlisted.example': site('unlisted.example', {
+                    detectionDetails: {
+                        policy: {
+                            source: 'tosdr',
+                            documents: [{ name: 'Privacy Policy', url: 'https://unlisted.example/privacy' }],
+                        },
+                    },
+                }),
             },
         })
         renderPage()
 
         const close = await screen.findByRole('button', { name: 'Close account: www.whatsapp.com' })
-        expect(screen.queryByRole('button', { name: 'Close account: unlisted.example' })).not.toBeInTheDocument()
+        const unlisted = screen.getByRole('button', { name: 'Close account: unlisted.example' })
         expect(screen.getByRole('columnheader', { name: 'Close account' })).toBeInTheDocument()
 
         fireEvent.click(close)
@@ -286,11 +303,56 @@ describe('site-first ledger', () => {
         expect(
             screen.getByText('From the app: Settings -> Account -> Delete your account.')
         ).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'JustDeleteMe' })).toBeInTheDocument()
 
         fireEvent.click(screen.getByRole('button', { name: 'Close' }))
         await waitFor(() =>
             expect(screen.queryByRole('heading', { name: 'Close your account on WhatsApp' })).not.toBeInTheDocument()
         )
         await waitFor(() => expect(close).toHaveFocus())
+
+        // A site outside the directory still gets the prepared request and its policy link.
+        fireEvent.click(unlisted)
+        expect(
+            await screen.findByRole('heading', { name: 'Close your account on unlisted.example' })
+        ).toBeInTheDocument()
+        expect(
+            screen.getByText("TraceGuard has no deletion guide for this site. You can still prepare a request and send it to the site's privacy contact.")
+        ).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Open privacy policy' })).toHaveAttribute(
+            'href',
+            'https://unlisted.example/privacy'
+        )
+        expect(screen.queryByRole('link', { name: 'Open deletion page' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Copy request' })).toBeInTheDocument()
+    })
+
+    it('shows a retryable notice when the deletion directory fails to load', async () => {
+        vi.mocked(loadDeletionDirectory).mockRejectedValueOnce(new Error('offline'))
+        await seed({
+            exposure: { email: ['once.com'] },
+            siteCache: { 'once.com': site('once.com', { visitCount: 1 }) },
+        })
+        renderPage()
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Account deletion guides could not be loaded. You can still prepare a request from any site row.'
+        )
+        const close = await screen.findByRole('button', { name: 'Close account: once.com' })
+        fireEvent.click(close)
+        expect(
+            await screen.findByText("The account deletion guide could not be loaded. You can still prepare a request and send it to the site's privacy contact.")
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Copy request' })).toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+        await waitFor(() =>
+            expect(screen.queryByRole('heading', { name: 'Close your account on once.com' })).not.toBeInTheDocument()
+        )
+
+        // Retry loads the fixture and removes the notice.
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+        expect(screen.getByRole('button', { name: 'Close account: once.com' })).toBeInTheDocument()
     })
 })

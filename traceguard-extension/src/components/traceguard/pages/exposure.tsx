@@ -25,10 +25,13 @@ import { ScoreBadge, SortHeader, ariaSort, formatDisplayDate } from "@/component
 import { PageHeader } from "@/components/traceguard/page-header"
 import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
 import { AccountDeletionDialog } from "@/components/traceguard/account-deletion-dialog"
+import { useDeletionDirectory } from "@/components/traceguard/use-deletion-directory"
 import { getStatusBadgeClass } from "@/lib/theme-utils"
 import { captureError } from "@/lib/diagnostics"
-import { loadDeletionIndex, lookupDeletionGuideInIndex } from "@/lib/deletion-directory"
+import { lookupDeletionGuideInIndex } from "@/lib/deletion-directory"
 import type { DeletionGuide } from "@/lib/deletion-directory"
+import { documentUrls } from "@/lib/policy-links"
+import { sanitizeURL } from "@/lib/sanitize"
 import { buildWeeklyDigest } from "@/lib/digest"
 import type { WeeklyDigest } from "@/lib/digest"
 import { buildSiteLedger, categoryLabelKey } from "@/lib/exposure"
@@ -378,39 +381,27 @@ export default function ExposurePage() {
     // One allow list for the whole page rather than a subscription per row.
     const { isAllowed, toggleAllow, isSaving, ready } = useAllowList(settings)
 
-    // The deletion directory is loaded once per page open. A row only shows the
-    // close-account control when its site has a guide, so the directory never
-    // adds an action to a site it cannot help with.
-    const [deletionIndex, setDeletionIndex] = React.useState<Map<string, DeletionGuide> | null>(null)
-    const [deletionError, setDeletionError] = React.useState(false)
-    const [deletionTarget, setDeletionTarget] = React.useState<{ domain: string; guide: DeletionGuide } | null>(null)
+    // The deletion directory is loaded once per page open. Close account is
+    // offered on every row; when the directory has no guide for a site, the
+    // dialog still prepares the request and offers the site's policy link.
+    const { state: deletionState, retry: retryDeletionDirectory } = useDeletionDirectory()
+    const deletionDirectory = deletionState.status === 'ready' ? deletionState.directory : null
+    const deletionFailed = deletionState.status === 'error'
+    const [deletionTarget, setDeletionTarget] = React.useState<{ domain: string; guide: DeletionGuide | null; policyUrl: string | null } | null>(null)
     const [deletionOpen, setDeletionOpen] = React.useState(false)
     const deletionOpenerRef = React.useRef<HTMLElement | null>(null)
 
-    React.useEffect(() => {
-        let active = true
-        loadDeletionIndex()
-            .then(index => {
-                if (active) setDeletionIndex(index)
-            })
-            .catch(error => {
-                captureError('dashboard', error, 'deletion_directory_load_failed')
-                if (active) setDeletionError(true)
-            })
-        return () => {
-            active = false
-        }
-    }, [])
-
     // Classification: Entitlement. The dialog opens from a row the user chose
-    // and makes no claim on behaviour; it only links to the directory entry
-    // and prepares the request for the user to send.
+    // and makes no claim on behaviour; it links to a directory entry when one
+    // exists and prepares the request for the user to send.
     const openDeletion = (event: React.MouseEvent<HTMLButtonElement>, domain: string) => {
-        if (!deletionIndex) return
-        const guide = lookupDeletionGuideInIndex(deletionIndex, domain)
-        if (!guide) return
+        const guide = deletionDirectory
+            ? lookupDeletionGuideInIndex(deletionDirectory.index, domain)
+            : null
+        const docs = siteCache[domain]?.detectionDetails?.policy?.documents
+        const policyUrl = guide ? null : sanitizeURL(documentUrls(docs)[0])
         deletionOpenerRef.current = event.currentTarget
-        setDeletionTarget({ domain, guide })
+        setDeletionTarget({ domain, guide, policyUrl })
         setDeletionOpen(true)
     }
 
@@ -481,6 +472,25 @@ export default function ExposurePage() {
                         : t("Based on {{count}} sites analyzed on this device.", { count: report.totals.sitesVisited }))
                     : undefined}
             />
+
+            {deletionFailed && (
+                <div
+                    role="alert"
+                    className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+                >
+                    <span>
+                        {t("Account deletion guides could not be loaded. You can still prepare a request from any site row.")}
+                    </span>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9 self-start sm:self-auto"
+                        onClick={retryDeletionDirectory}
+                    >
+                        {t("Try again")}
+                    </Button>
+                </div>
+            )}
 
             {!isLoading && digest.hasActivity && <WeeklyDigestStrip digest={digest} />}
 
@@ -623,9 +633,6 @@ export default function ExposurePage() {
                                             </TableHeader>
                                             <TableBody>
                                                 {sortedSites.map(site => {
-                                                    const deletionGuide = deletionIndex
-                                                        ? lookupDeletionGuideInIndex(deletionIndex, site.domain)
-                                                        : null
                                                     const closeLabel = t("Close account: {{domain}}", { domain: site.domain })
                                                     return (
                                                     <TableRow key={site.domain}>
@@ -674,7 +681,7 @@ export default function ExposurePage() {
                                                             <ScoreBadge wss={site.wss} />
                                                         </TableCell>
                                                         <TableCell className="py-3 text-right">
-                                                            {deletionGuide && (
+                                                            {deletionState.status !== 'loading' && (
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="icon"
@@ -702,19 +709,12 @@ export default function ExposurePage() {
                                             </TableBody>
                                         </Table>
                                         <div className="flex flex-col gap-1 border-t px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                                            <div className="flex flex-col gap-1">
-                                                <span>
-                                                    {t("Showing {{shown}} of {{total}} sites", {
-                                                        shown: sortedSites.length,
-                                                        total: siteLedger.length,
-                                                    })}
-                                                </span>
-                                                {deletionError && (
-                                                    <span role="alert" className="text-destructive">
-                                                        {t("Account deletion links could not be loaded.")}
-                                                    </span>
-                                                )}
-                                            </div>
+                                            <span>
+                                                {t("Showing {{shown}} of {{total}} sites", {
+                                                    shown: sortedSites.length,
+                                                    total: siteLedger.length,
+                                                })}
+                                            </span>
                                             <AllowNote />
                                         </div>
                                     </>
@@ -874,6 +874,9 @@ export default function ExposurePage() {
                 onOpenChange={setDeletionOpen}
                 domain={deletionTarget?.domain ?? ''}
                 guide={deletionTarget?.guide ?? null}
+                directoryFailed={deletionFailed}
+                directoryCapturedAt={deletionDirectory?.capturedAt ?? null}
+                policyUrl={deletionTarget?.policyUrl ?? null}
                 returnFocusTo={() => deletionOpenerRef.current}
             />
         </>

@@ -32,8 +32,12 @@ describe('removal request message', () => {
     expect(parsed.searchParams.get('body')).not.toContain('Subject:')
   })
 
-  it('refuses an address that could inject a mail header', () => {
+  it('refuses an address that could inject a header or add query fields', () => {
     expect(removalMailtoUrl('privacy@example.com\r\nBcc: other@example.com', 'old.example', t)).toBeNull()
     expect(removalMailtoUrl('not-an-address', 'old.example', t)).toBeNull()
+    expect(removalMailtoUrl('privacy@example.com&cc=evil.com', 'old.example', t)).toBeNull()
+    expect(removalMailtoUrl('privacy@example.com?subject=other', 'old.example', t)).toBeNull()
+    expect(removalMailtoUrl('privacy@example.com#fragment', 'old.example', t)).toBeNull()
+    expect(removalMailtoUrl('privacy@example.com%0d%0a', 'old.example', t)).toBeNull()
   })
 })

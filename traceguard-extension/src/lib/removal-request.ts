@@ -8,7 +8,12 @@
 
 export type RemovalTranslate = (key: string, options?: Record<string, unknown>) => string
 
-const SAFE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
+/**
+ * A plain address whose local part cannot start a mailto query. Characters
+ * such as ?, &, #, %, /, comma, and semicolon are rejected so the address can
+ * never add query fields or header-like text to the link.
+ */
+const SAFE_EMAIL = /^[A-Za-z0-9._'+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/
 
 export function removalRequestSubject(t: RemovalTranslate): string {
     return t("Request to delete my personal data")
@@ -32,7 +37,7 @@ export function removalRequestText(domain: string, t: RemovalTranslate): string 
 /**
  * A mailto link addressed to the deletion contact with the request prepared.
  * Returns null for an address that is not a plain email, so the link can never
- * carry a header-injecting string.
+ * carry a query or header injection.
  */
 export function removalMailtoUrl(email: string, domain: string, t: RemovalTranslate): string | null {
     if (!SAFE_EMAIL.test(email)) return null

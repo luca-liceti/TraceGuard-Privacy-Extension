@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { format } from "date-fns"
 import {
   AlertTriangle,
   Check,
@@ -21,12 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { logEvent } from "@/lib/diagnostics"
 import type { DeletionDifficulty, DeletionGuide } from "@/lib/deletion-directory"
 import { removalMailtoUrl, removalRequestText } from "@/lib/removal-request"
 import { sanitizeURL } from "@/lib/sanitize"
 import { getIndicatorTextColor, getStatusBadgeClass, type StatusTone } from "@/lib/theme-utils"
 import { cn } from "@/lib/utils"
+import { useRemovalRequestCopy } from "./use-removal-request-copy"
 import { InsightRow } from "./site-details-helpers"
 
 export interface AccountDeletionDialogProps {
@@ -34,7 +35,14 @@ export interface AccountDeletionDialogProps {
   onOpenChange: (open: boolean) => void
   /** The host as the ledger records it, e.g. www.whatsapp.com. */
   domain: string
+  /** Directory entry for the host, or null when none matches or the load failed. */
   guide: DeletionGuide | null
+  /** True when the bundled directory could not be loaded. */
+  directoryFailed?: boolean
+  /** When the bundled directory snapshot was captured (Unix ms). */
+  directoryCapturedAt?: number | null
+  /** The site's privacy policy, when the site record has one, for sites without a guide. */
+  policyUrl?: string | null
   returnFocusTo?: () => HTMLElement | null
 }
 
@@ -98,75 +106,54 @@ function difficultyPresentation(
  * Classification: Entitlement. This is a control over data the user already
  * handed over: a direct link to the site's deletion or help page, a prepared
  * request to copy, and an email link when the directory lists a deletion
- * address. It is opened only from a row on Your Footprint and never prompts.
- * It makes no claim that a site deleted anything; TraceGuard can open a page
- * and write a message, and the user sends it.
+ * address. Every row on Your Footprint can open it, including sites outside
+ * the directory, which still get the prepared request and their policy link
+ * when one is on record. It never prompts, and makes no claim that a site
+ * deleted anything: TraceGuard opens pages and writes messages, and the user
+ * sends them.
  */
 export function AccountDeletionDialog({
   open,
   onOpenChange,
   domain,
   guide,
+  directoryFailed = false,
+  directoryCapturedAt = null,
+  policyUrl = null,
   returnFocusTo,
 }: AccountDeletionDialogProps) {
   const { t } = useTranslation()
-  const [copied, setCopied] = React.useState(false)
-  const [copyFailed, setCopyFailed] = React.useState(false)
+  const { copiedDomain, failed, copy, reset } = useRemovalRequestCopy()
+  const copied = copiedDomain !== null && copiedDomain === domain
 
   React.useEffect(() => {
-    if (!open) {
-      setCopied(false)
-      setCopyFailed(false)
-    }
-  }, [open])
+    if (!open) reset()
+  }, [open, reset])
 
-  if (!guide) return null
-
-  const safeUrl = sanitizeURL(guide.url)
-  const mailto = guide.email ? removalMailtoUrl(guide.email, domain, t) : null
-  const presentation = difficultyPresentation(guide.difficulty, t)
+  const safeUrl = guide ? sanitizeURL(guide.url) : null
+  const mailto = guide?.email ? removalMailtoUrl(guide.email, domain, t) : null
+  const safePolicyUrl = !guide && policyUrl ? sanitizeURL(policyUrl) : null
+  const presentation = guide ? difficultyPresentation(guide.difficulty, t) : null
   const pageLabel =
-    guide.difficulty === "easy" || guide.difficulty === "medium"
+    guide && (guide.difficulty === "easy" || guide.difficulty === "medium")
       ? t("Open deletion page")
       : t("Open help page")
   const copiedLabel = t("Copied removal request for {{domain}}", { domain })
   const copyLabel = copied
     ? copiedLabel
     : t("Copy removal request for {{domain}}", { domain })
-  const emailLabel = guide.email
+  const emailLabel = guide?.email
     ? t("Open a ready-made email to {{email}} in your email app.", { email: guide.email })
     : ""
-
-  const copyRequest = async () => {
-    setCopyFailed(false)
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error("Clipboard API unavailable")
-      }
-      await navigator.clipboard.writeText(removalRequestText(domain, t))
-      setCopied(true)
-    } catch (error) {
-      logEvent(
-        "ui",
-        "warn",
-        "deletion_request_copy_failed",
-        "Could not copy the removal request",
-        { error: String(error) }
-      )
-      setCopied(false)
-      setCopyFailed(true)
-    }
-  }
+  const hasEmail = Boolean(guide?.email && mailto)
+  const message = removalRequestText(domain, t)
 
   return (
     <Dialog
       open={open}
       onOpenChange={next => {
         onOpenChange(next)
-        if (!next) {
-          setCopied(false)
-          setCopyFailed(false)
-        }
+        if (!next) reset()
       }}
     >
       <DialogContent
@@ -177,43 +164,57 @@ export function AccountDeletionDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t("Close your account on {{name}}", { name: guide.name })}</DialogTitle>
+          <DialogTitle>
+            {guide
+              ? t("Close your account on {{name}}", { name: guide.name })
+              : t("Close your account on {{domain}}", { domain })}
+          </DialogTitle>
           <DialogDescription>
-            {t(
-              "If you have an account on {{domain}}, here is what the JustDeleteMe directory lists for closing it.",
-              { domain }
-            )}
+            {guide
+              ? t(
+                  "If you have an account on {{domain}}, here is what the JustDeleteMe directory lists for closing it.",
+                  { domain }
+                )
+              : directoryFailed
+                ? t(
+                    "The account deletion guide could not be loaded. You can still prepare a request and send it to the site's privacy contact."
+                  )
+                : t(
+                    "TraceGuard has no deletion guide for this site. You can still prepare a request and send it to the site's privacy contact."
+                  )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <InsightRow
-            icon={presentation.icon}
-            iconClass={
-              presentation.indicator
-                ? getIndicatorTextColor(presentation.indicator)
-                : "text-muted-foreground"
-            }
-          >
-            <Badge
-              variant="outline"
-              className={cn(
-                "mr-2 align-middle font-medium shadow-none",
-                getStatusBadgeClass(presentation.tone)
-              )}
+          {guide && presentation && (
+            <InsightRow
+              icon={presentation.icon}
+              iconClass={
+                presentation.indicator
+                  ? getIndicatorTextColor(presentation.indicator)
+                  : "text-muted-foreground"
+              }
             >
-              {presentation.label}
-            </Badge>
-            {presentation.description}
-          </InsightRow>
+              <Badge
+                variant="outline"
+                className={cn(
+                  "mr-2 align-middle font-medium shadow-none",
+                  getStatusBadgeClass(presentation.tone)
+                )}
+              >
+                {presentation.label}
+              </Badge>
+              {presentation.description}
+            </InsightRow>
+          )}
 
-          {guide.notes && (
+          {guide?.notes && (
             <p className="whitespace-pre-line break-words rounded-md border bg-muted/30 p-3 text-sm leading-relaxed text-muted-foreground">
               {guide.notes}
             </p>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            {safeUrl && (
+            {guide && safeUrl && (
               <Button asChild size="sm" className="h-9">
                 <a
                   href={safeUrl}
@@ -226,7 +227,7 @@ export function AccountDeletionDialog({
                 </a>
               </Button>
             )}
-            {guide.email && mailto && (
+            {guide?.email && mailto && (
               <Button asChild variant="outline" size="sm" className="h-9">
                 <a href={mailto} title={emailLabel} aria-label={emailLabel}>
                   <Mail className="h-4 w-4" aria-hidden="true" />
@@ -234,53 +235,98 @@ export function AccountDeletionDialog({
                 </a>
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-9 w-9"
-              aria-label={copyLabel}
-              title={copyLabel}
-              onClick={() => void copyRequest()}
-            >
-              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-            </Button>
+            {!guide && safePolicyUrl && (
+              <Button asChild variant="outline" size="sm" className="h-9">
+                <a
+                  href={safePolicyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={t("Opens the privacy policy in a new tab.")}
+                >
+                  {t("Open privacy policy")}
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </Button>
+            )}
+            {hasEmail ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9"
+                aria-label={copyLabel}
+                title={copyLabel}
+                onClick={() => void copy(domain)}
+              >
+                {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                title={copyLabel}
+                onClick={() => void copy(domain)}
+              >
+                {copied ? (
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+                {copied ? t("Copied") : t("Copy request")}
+              </Button>
+            )}
           </div>
+
+          {guide?.email && (
+            <p className="text-xs text-muted-foreground">
+              {t("Send the request to {{email}}.", { email: guide.email })}
+            </p>
+          )}
 
           {copied && (
             <p role="status" className="text-sm text-muted-foreground">
               {copiedLabel}.
             </p>
           )}
-          {copyFailed && (
-            <div role="alert" className="space-y-2 text-sm text-destructive">
-              <p>
-                {t("Could not copy the removal request. You can select the message and copy it by hand.")}
-              </p>
-              <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
-                {removalRequestText(domain, t)}
-              </p>
-            </div>
+          {failed && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("Could not copy the removal request. Select the message below and copy it by hand.")}
+            </p>
           )}
+
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">{t("Request message")}</p>
+            <p className="whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+              {message}
+            </p>
+          </div>
 
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
               "Copy the request and send it yourself from your email or the site's contact form. TraceGuard cannot close the account or check what the site deletes."
             )}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {t("Link and steps from")}{" "}
-            <a
-              href="https://justdeleteme.xyz/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title={t("Opens JustDeleteMe in a new tab.")}
-              className="rounded-md underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              JustDeleteMe
-            </a>
-            .
-          </p>
+          {guide && (
+            <p className="text-xs text-muted-foreground">
+              {t("Link and steps from")}{" "}
+              <a
+                href="https://justdeleteme.xyz/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t("Opens JustDeleteMe in a new tab.")}
+                className="rounded-md underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                JustDeleteMe
+              </a>
+              {directoryCapturedAt
+                ? `. ${t("Directory data from {{date}}.", {
+                    date: format(new Date(directoryCapturedAt), "MMM d, yyyy"),
+                  })}`
+                : "."}
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -26,6 +26,13 @@ export interface DeletionGuide {
     email: string | null
 }
 
+export interface DeletionDirectory {
+    /** Domain to guide. The first entry in source order keeps a shared domain. */
+    index: Map<string, DeletionGuide>
+    /** When the bundled snapshot was captured (Unix ms), or null if unknown. */
+    capturedAt: number | null
+}
+
 const DIFFICULTIES: readonly DeletionDifficulty[] = ['easy', 'medium', 'hard', 'limited', 'impossible']
 const ASSET_PATH = 'assets/deletion-directory.json'
 
@@ -39,14 +46,6 @@ function normalizeHost(value: string): string {
     }
     host = host.split('/')[0].split('?')[0].split('#')[0]
     return host.replace(/:\d+$/, '').replace(/\.$/, '').replace(/^www\./, '')
-}
-
-/**
- * Host without www, port, path, or trailing dot. Accepts a bare hostname or a
- * full URL; returns an empty string when there is nothing usable.
- */
-export function normalizeDeletionHost(value: string): string {
-    return normalizeHost(value)
 }
 
 function parseEntry(raw: unknown): DeletionGuide | null {
@@ -101,13 +100,13 @@ export function lookupDeletionGuideInIndex(index: Map<string, DeletionGuide>, ho
     return null
 }
 
-let indexPromise: Promise<Map<string, DeletionGuide>> | null = null
+let directoryPromise: Promise<DeletionDirectory> | null = null
 
-async function fetchDeletionIndex(): Promise<Map<string, DeletionGuide>> {
+async function fetchDeletionDirectory(): Promise<DeletionDirectory> {
     const url = chrome.runtime.getURL(ASSET_PATH)
     const response = await fetch(url)
     if (!response.ok) throw new Error(`${ASSET_PATH} responded ${response.status}`)
-    const data = await response.json() as { entries?: unknown }
+    const data = await response.json() as { capturedAt?: unknown; entries?: unknown }
     if (!Array.isArray(data?.entries)) throw new Error(`${ASSET_PATH} has no entries`)
     const guides: DeletionGuide[] = []
     for (const raw of data.entries) {
@@ -115,22 +114,20 @@ async function fetchDeletionIndex(): Promise<Map<string, DeletionGuide>> {
         if (guide) guides.push(guide)
     }
     if (guides.length === 0) throw new Error(`${ASSET_PATH} has no valid entries`)
-    return buildDeletionIndex(guides)
+    const parsedCapturedAt = typeof data.capturedAt === 'string' ? Date.parse(data.capturedAt) : NaN
+    return {
+        index: buildDeletionIndex(guides),
+        capturedAt: Number.isFinite(parsedCapturedAt) ? parsedCapturedAt : null,
+    }
 }
 
 /** Load and index the bundled directory once; a rejection is not cached. */
-export function loadDeletionIndex(): Promise<Map<string, DeletionGuide>> {
-    if (!indexPromise) {
-        indexPromise = fetchDeletionIndex().catch(error => {
-            indexPromise = null
+export function loadDeletionDirectory(): Promise<DeletionDirectory> {
+    if (!directoryPromise) {
+        directoryPromise = fetchDeletionDirectory().catch(error => {
+            directoryPromise = null
             throw error
         })
     }
-    return indexPromise
-}
-
-/** Look up a host in the bundled directory. */
-export async function lookupDeletionGuide(host: string): Promise<DeletionGuide | null> {
-    const index = await loadDeletionIndex()
-    return lookupDeletionGuideInIndex(index, host)
+    return directoryPromise
 }

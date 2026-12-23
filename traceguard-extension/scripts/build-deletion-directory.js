@@ -25,7 +25,9 @@ const OUTPUT_FILE = path.join(__dirname, '../src/assets/deletion-directory.json'
 const SOURCE_URL = 'https://raw.githubusercontent.com/jdm-contrib/jdm/master/_data/sites.json';
 const SOURCE_NAME = 'jdm-contrib/jdm';
 const DIFFICULTIES = new Set(['easy', 'medium', 'hard', 'limited', 'impossible']);
-const SAFE_EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+// Same rule as SAFE_EMAIL in src/lib/removal-request.ts: no mailto query or
+// header characters in the address.
+const SAFE_EMAIL = /^[A-Za-z0-9._'+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 function fetchText(url, timeoutMs = 30000) {

@@ -70,7 +70,7 @@ Built at release time by scripts in `traceguard-extension/scripts/` from these p
 - **Disconnect** services list — tracker and service metadata.
 - **OpenPhish** and **phishunt.io** — phishing domains.
 - **ToS;DR** — policy ratings and points, described above.
-- **JustDeleteMe** (jdm-contrib/jdm) — account deletion links and steps, described above.
+- **JustDeleteMe** (jdm-contrib/jdm): account deletion links and steps, described above.
 
 Each source keeps its own terms. The build scripts fetch and transform the data; they do not relicense
 it. See those projects before redistributing a build.
