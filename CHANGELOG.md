@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.4
+
+**What was fixed**
+
+- The Privacy Score History range dropdown no longer jumps to the top-left corner of the page in a small window or when the layout changes while it is open. The dropdown stays attached to its button until it closes.
+
 ## v1.31.3
 
 **What was fixed**

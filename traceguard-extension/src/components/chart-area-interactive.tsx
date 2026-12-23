@@ -48,6 +48,8 @@ import { EmptyStateBody } from "@/components/traceguard/empty-state"
 // Stable reference so chart memos don't recompute while history is loading.
 const EMPTY_HISTORY: ScoreHistoryLike[] = []
 
+const RANGE_SELECT_TRIGGER_CLASS = "flex w-full @[460px]/card:w-40"
+
 // ... (in imports at top)
 
 export function ChartAreaInteractive({
@@ -60,6 +62,12 @@ export function ChartAreaInteractive({
   const { t, i18n } = useTranslation()
   const isMobile = useIsMobile()
   const [internalTimeRange, setInternalTimeRange] = React.useState("1d")
+  // Keep the narrow-layout Select trigger visible while its menu is open.
+  // Hiding it through the container query leaves Radix without an anchor and
+  // moves the open menu to the top-left corner of the page.
+  const [rangeSelectOpen, setRangeSelectOpen] = React.useState(false)
+  const rangeTriggerRef = React.useRef<HTMLButtonElement>(null)
+  const rangeToggleGroupRef = React.useRef<HTMLDivElement>(null)
   
   const timeRange = externalTimeRange !== undefined ? externalTimeRange : internalTimeRange
   const setTimeRange = onTimeRangeChange || setInternalTimeRange
@@ -115,7 +123,8 @@ export function ChartAreaInteractive({
             value={timeRange}
             onValueChange={(val) => val && setTimeRange(val)}
             variant="outline"
-            className="@[767px]/card:flex hidden"
+            ref={rangeToggleGroupRef}
+            className={rangeSelectOpen ? "hidden" : "@[767px]/card:flex hidden"}
           >
             <ToggleGroupItem value="1d" className="h-9 px-3">
               {t("Today")}
@@ -127,14 +136,30 @@ export function ChartAreaInteractive({
               {t("Last 30 days")}
             </ToggleGroupItem>
           </ToggleGroup>
-          <Select value={timeRange} onValueChange={setTimeRange}>
+          <Select value={timeRange} onValueChange={setTimeRange} open={rangeSelectOpen} onOpenChange={setRangeSelectOpen}>
             <SelectTrigger
-              className="@[767px]/card:hidden flex w-full @[460px]/card:w-40"
+              ref={rangeTriggerRef}
+              className={rangeSelectOpen ? RANGE_SELECT_TRIGGER_CLASS : `@[767px]/card:hidden ${RANGE_SELECT_TRIGGER_CLASS}`}
               aria-label={t("Select a value")}
             >
               <SelectValue placeholder={t("Last 30 days")} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent
+              onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                // The container query may hide the trigger once the menu closes
+                // at a wide card width. Move focus to the visible control.
+                const trigger = rangeTriggerRef.current
+                if (trigger && trigger.getClientRects().length > 0) {
+                  trigger.focus({ preventScroll: true })
+                  return
+                }
+                const group = rangeToggleGroupRef.current
+                const target = group?.querySelector<HTMLElement>('[data-state="on"]')
+                  ?? group?.querySelector<HTMLElement>('button')
+                target?.focus({ preventScroll: true })
+              }}
+            >
               <SelectItem value="1d">
                 {t("Today")}
               </SelectItem>
