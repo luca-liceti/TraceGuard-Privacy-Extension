@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.6
+
+**What's new**
+
+- The toolbar icon, side panel, dashboard sidebar, and vault setup and lock screens now use a shield with an eye instead of a shield with a person.
+
 ## v1.31.5
 
 **What was fixed**

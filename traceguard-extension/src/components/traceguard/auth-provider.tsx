@@ -1,7 +1,7 @@
 "use client"
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react"
-import { Key, ShieldUser, AlertCircle } from "lucide-react"
+import { Key, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -23,6 +23,7 @@ import { verifyVaultPassword } from "@/lib/vault-password"
 import { storage } from "@/lib/storage"
 import { captureError } from "@/lib/diagnostics"
 import { LoadingScreen } from "@/components/traceguard/loading-screen"
+import { TraceGuardLogo } from "@/components/traceguard/logo"
 import { PendingLabel } from "@/components/ui/pending"
 
 import PrivacyPolicyPage from "@/components/traceguard/pages/privacy-policy"
@@ -253,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <div className="flex aspect-square size-8 items-center justify-center mx-auto mb-2">
-              <ShieldUser className="size-6 text-foreground" />
+              <TraceGuardLogo className="size-6 text-foreground" />
             </div>
             <CardTitle>{t("Secure Your Vault")}</CardTitle>
             <CardDescription>
@@ -374,7 +375,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         <Card className="w-full max-w-sm">
           <CardHeader className="text-center">
             <div className="flex aspect-square size-8 items-center justify-center mx-auto mb-2">
-              <ShieldUser className="size-6 text-foreground" />
+              <TraceGuardLogo className="size-6 text-foreground" />
             </div>
             <CardTitle>{t("Vault Locked")}</CardTitle>
             <CardDescription>
