@@ -749,7 +749,7 @@ export function DataTable({
               variant="outline"
               size="sm"
               onClick={toggleAll}
-              className="h-9 gap-1.5 text-xs text-muted-foreground"
+              className="h-9 gap-1.5 text-xs"
               aria-label={allExpanded ? t("Collapse All") : t("Expand All")}
               title={allExpanded ? t("Collapse All") : t("Expand All")}
             >

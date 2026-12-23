@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.3
+
+**What was fixed**
+
+- The Expand All button in the Overview activity log now uses the theme's normal button text color, so it matches the Export button and the active light or dark theme.
+
 ## v1.31.2
 
 **What was fixed**
