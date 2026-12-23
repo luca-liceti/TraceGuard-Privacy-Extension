@@ -4,10 +4,10 @@ import {
   LayoutGrid,
   BarChart2,
   Footprints,
+  ShieldUser,
 } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
-import { TraceGuardLogo } from "@/components/traceguard/logo"
 import { NavFooter } from "@/components/nav-footer"
 import { useLocation } from "react-router-dom"
 import { useUserName } from "@/lib/useStorage"
@@ -65,7 +65,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
               <div className="flex aspect-square size-8 items-center justify-center group-data-[state=expanded]:-ml-2 group-data-[state=expanded]:-mr-2">
-                <TraceGuardLogo className="size-6 text-foreground" />
+                <ShieldUser className="size-6 text-foreground" />
               </div>
               <div className="flex min-w-0 flex-1 items-center text-left text-sm leading-tight">
                 {/* One truncation point for the whole title: long translations

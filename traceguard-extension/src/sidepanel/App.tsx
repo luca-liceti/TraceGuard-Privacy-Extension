@@ -1,11 +1,10 @@
-import { Lock } from "lucide-react"
+import { ShieldUser, Lock } from "lucide-react"
 import { useAppState, useCurrentSite } from "@/lib/useStorage"
 import { useAuth } from "@/components/traceguard/auth-provider"
 import { Button } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 import { Toaster } from "@/components/ui/toast"
 import { LoadingSpinner } from "@/components/ui/pending"
-import { TraceGuardLogo } from "@/components/traceguard/logo"
 import { cn } from "@/lib/utils"
 
 import { ScoreRing } from "@/components/sidepanel/score-ring"
@@ -66,7 +65,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
                 {/* Header */}
                 <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-1">
-                        <TraceGuardLogo className="size-6 text-foreground shrink-0" />
+                        <ShieldUser className="size-6 text-foreground shrink-0" />
                         <span className="truncate text-base font-semibold text-foreground">
                             TraceGuard
                         </span>
