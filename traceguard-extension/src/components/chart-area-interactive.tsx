@@ -48,7 +48,7 @@ import { EmptyStateBody } from "@/components/traceguard/empty-state"
 // Stable reference so chart memos don't recompute while history is loading.
 const EMPTY_HISTORY: ScoreHistoryLike[] = []
 
-const RANGE_SELECT_TRIGGER_CLASS = "flex w-full @[460px]/card:w-40"
+const RANGE_SELECT_TRIGGER_CLASS = "flex w-full @[400px]/card:w-40"
 
 // ... (in imports at top)
 
@@ -105,7 +105,7 @@ export function ChartAreaInteractive({
           it on a narrow card. Absolutely positioning it (as the shadcn block
           does) overlapped the title once the card was narrower than the control
           plus the text. */}
-      <CardHeader className="flex flex-col gap-3 space-y-0 @[460px]/card:flex-row @[460px]/card:items-start @[460px]/card:justify-between">
+      <CardHeader className="flex flex-col gap-3 space-y-0 @[400px]/card:flex-row @[400px]/card:items-start @[400px]/card:justify-between">
         <div className="min-w-0 space-y-1.5">
           <CardTitle>{t("Privacy Score History")}</CardTitle>
           <CardDescription>
@@ -175,12 +175,12 @@ export function ChartAreaInteractive({
       </CardHeader>
       <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
         {history === null ? (
-          <div className="flex h-64 w-full items-center justify-center text-sm text-muted-foreground pb-6">
+          <div className="flex h-48 w-full items-center justify-center text-sm text-muted-foreground pb-6 sm:h-52 md:h-64">
             <LoadingSpinner label={t("Loading...")} />
           </div>
         ) : history.length === 0 ? (
           <EmptyStateBody
-            className="h-64 w-full pb-6"
+            className="h-48 w-full pb-6 sm:h-52 md:h-64"
             icon={Activity}
             title={t("No data yet")}
             description={t("Your privacy score history will appear here over time.")}
@@ -190,7 +190,7 @@ export function ChartAreaInteractive({
             config={chartConfig}
             role="img"
             aria-label={t("Privacy Score History")}
-            className="aspect-auto h-64 w-full"
+            className="aspect-auto h-48 w-full sm:h-52 md:h-64"
           >
             <AreaChart data={filteredData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <defs>

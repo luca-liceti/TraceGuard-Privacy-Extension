@@ -81,13 +81,27 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
     .filter(event => event.scoreImpact < 0 && event.timestamp >= targetDate.getTime())
     .sort((a, b) => b.timestamp - a.timestamp)[0]
 
+  const hasHistory = Boolean(history && history.length > 0)
+
   return (
-    <Card className="flex flex-col h-full">
-      <CardHeader className="items-center pb-0">
+    <Card
+      className={hasHistory
+        ? "grid h-full grid-cols-1 min-[480px]:grid-cols-[12rem_minmax(0,1fr)] min-[480px]:content-center md:grid-cols-1 md:grid-rows-[auto_1fr_auto] md:content-normal"
+        : "flex h-full flex-col"}
+    >
+      <CardHeader
+        className={hasHistory
+          ? "items-center p-4 pb-0 text-center min-[480px]:col-start-2 min-[480px]:row-start-1 min-[480px]:items-start min-[480px]:text-left md:col-start-1 md:row-start-1 md:items-center md:p-6 md:pb-0 md:text-center"
+          : "items-center p-6 pb-0"}
+      >
         <CardTitle>{t("Privacy Score")}</CardTitle>
         <CardDescription>{t("From the data you entered and how risky each site was")}</CardDescription>
       </CardHeader>
-      <CardContent className="flex-1 pb-0 flex items-center justify-center">
+      <CardContent
+        className={hasHistory
+          ? "flex items-center justify-center p-4 py-0 min-[480px]:col-start-1 min-[480px]:row-start-1 min-[480px]:row-span-2 min-[480px]:p-4 md:col-start-1 md:row-start-2 md:row-span-1 md:px-6 md:py-0"
+          : "flex flex-1 items-center justify-center px-6 py-0"}
+      >
         {history && history.length === 0 ? (
           <EmptyStateBody
             className="h-full w-full pb-6"
@@ -100,7 +114,9 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
             config={chartConfig}
             role="img"
             aria-label={`${t("Privacy Score")}: ${Math.ceil(currentScore)}/100`}
-            className="mx-auto aspect-square w-full max-w-[250px]"
+            className={hasHistory
+              ? "mx-auto aspect-square w-full max-w-[180px] min-[480px]:max-w-none md:max-w-[250px]"
+              : "mx-auto aspect-square w-full max-w-[250px]"}
           >
             {/*
              * Ring geometry follows the shadcn radial-text block, whose grid ring
@@ -170,15 +186,15 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
           </ChartContainer>
         )}
       </CardContent>
-      {(history && history.length > 0) && (
-        <CardFooter className="flex-col gap-2 text-sm">
-          <div className="flex items-center justify-center gap-2 text-center font-medium leading-none tabular-nums">
+      {hasHistory && (
+        <CardFooter className="flex-col gap-2 p-4 pb-4 pt-0 text-sm min-[480px]:col-start-2 min-[480px]:row-start-2 min-[480px]:items-start min-[480px]:pt-2 min-[480px]:text-left md:col-start-1 md:row-start-3 md:items-center md:p-6 md:pt-0 md:text-center">
+          <div className="flex items-center justify-center gap-2 text-center font-medium leading-none tabular-nums min-[480px]:justify-start min-[480px]:text-left md:justify-center md:text-center">
             {scoreChange === 0 
               ? `${t("Score is stable")} ${timeText}` 
               : `${t("Trending")} ${isUp ? t('up') : t('down')} ${t("by")} ${Math.ceil(Math.abs(scoreChange))} ${t("pts")} ${timeText}`} 
-              {isUp ? <TrendingUp className="h-4 w-4 shrink-0" /> : <TrendingDown className="h-4 w-4 shrink-0" />}
+            {isUp ? <TrendingUp className="h-4 w-4 shrink-0" /> : <TrendingDown className="h-4 w-4 shrink-0" />}
           </div>
-          <div className="leading-none text-muted-foreground text-center">
+          <div className="leading-none text-muted-foreground text-center min-[480px]:text-left md:text-center">
             {lastDrop
               ? t("Last drop: {{points}} pts from {{fieldType}} on {{site}}", {
                   points: Math.abs(lastDrop.scoreImpact),

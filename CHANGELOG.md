@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.31.5
+
+**What was fixed**
+
+- The Privacy Score and Privacy Score History tiles now condense better in small windows. They sit side by side when there is room, the score ring fills its card or moves beside the score details, and the history chart is shorter on small screens.
+
 ## v1.31.4
 
 **What was fixed**

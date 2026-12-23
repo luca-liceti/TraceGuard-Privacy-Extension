@@ -173,11 +173,11 @@ export default function OverviewPage() {
             : t("Based on {{count}} sites analyzed on this device.", { count: sitesAnalyzed }))
           : undefined}
       />
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
-        <div className="lg:col-span-1 h-full">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-6">
+        <div className="md:col-span-1 h-full">
           <RadialChartScore timeRange={timeRange} />
         </div>
-        <div className="lg:col-span-2 h-full">
+        <div className="md:col-span-2 h-full">
           <ChartAreaInteractive timeRange={timeRange} onTimeRangeChange={setTimeRange} />
         </div>
       </div>
