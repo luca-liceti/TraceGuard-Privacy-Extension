@@ -240,6 +240,12 @@ Unblocked on October 14, 2026, when the ledger was kept.
   records that already exist, creates no new activity record, and can be turned off in Settings,
   **Notifications**. It is informing rather than a decision-point warning, so it is not claimed as a
   behaviour change.
+- **Account closing. Shipped in v1.32.0, entitlement.** A row on `/exposure` offers `Close account`
+  when the site is covered by the bundled JustDeleteMe directory (`src/lib/deletion-directory.ts`).
+  The dialog shows the directory's difficulty, English steps, and deletion or help page link, copies
+  a ready-made request (`src/lib/removal-request.ts`), and opens a `mailto:` message when a deletion
+  address is listed. It appears only on a row the user is already reading, never prompts, and makes
+  no claim that a site deleted anything.
 
 **There is deliberately no delete action.** Record [0013](adr/0013-no-forget-action.md) settles it: a
 site does not forget because the user clears a note on their own device, so deleting a record would

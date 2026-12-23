@@ -90,6 +90,10 @@ jobs:
       working-directory: ./traceguard-extension
       run: npm run build:tosdr
 
+    - name: Build account deletion directory
+      working-directory: ./traceguard-extension
+      run: npm run build:deletions
+
     - name: Build extension
       working-directory: ./traceguard-extension
       # Use the npm script so the prebuild version sync runs before packaging.

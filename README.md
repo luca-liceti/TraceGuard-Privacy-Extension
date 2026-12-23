@@ -19,6 +19,7 @@ Unlike traditional blockers that operate silently, TraceGuard provides transpare
 - **Cookie Auditing**: Detects tracking cookies from `Set-Cookie` headers and the DOM, cookie names and metadata only, never values (no `cookies` permission required).
 - **Policy Grading**: Bundled ToS;DR ratings, optional live lookups, and off-by-default local policy reports for unrated sites when no saved report exists and a capable Ollama model is loaded.
 - **Footprint Ledger**: A dashboard page showing what you have handed over, by field type and site, plus which tracker companies covered how much of your browsing. Built entirely from data already stored locally.
+- **Account Closing**: For a site in your footprint that the bundled JustDeleteMe directory covers, its row opens the directory's difficulty rating, English steps, and link to the site's deletion or help page, plus a ready-made request to copy and an email link when a deletion address is listed.
 - **Weekly Privacy Digest**: A once-a-week summary of recent personal-info entries, low-scoring sites, and tracker companies from data already on the device. It appears as an in-app toast, opens Your Footprint where the digest sits at the top, and is also kept in the notification list. Turn it off in Settings, **Notifications**.
 - **Modern Dashboard**: An interactive, responsive control center built with React, Vite, Tailwind CSS, and shadcn/ui.
 - **Local-First**: Core analysis runs on-device, with no accounts or telemetry. Optional AI uses your local Ollama server; optional policy reports fetch policy pages from the sites being checked. Sensitive data is encrypted behind a master password (the "vault").
@@ -28,7 +29,7 @@ Unlike traditional blockers that operate silently, TraceGuard provides transpare
 - **It does not block anything.** TraceGuard observes and scores. It has no blocking permission, and a request recorded as blocked was blocked by your browser or by another extension.
 - **It never sees what you type.** It records the type of field you interacted with, never the value, and it records on the first keystroke, so an abandoned form looks the same as a submitted one.
 - **It has no account, backend, or telemetry.** Optional ToS;DR lookups reveal the requested site domain to ToS;DR. When Local Policy Reports is enabled, TraceGuard requests policy pages directly from those sites; the static fetch omits cookies, but a rendered-tab fallback may use your browser session and send applicable cookies. Policy text and selected summary facts go only to Ollama on your device.
-- **It cannot see what a site did with your data afterwards**, or whether you reuse passwords.
+- **It cannot see what a site did with your data afterwards**, or whether you reuse passwords. It can open an account deletion page and prepare a request, but it cannot close an account or confirm that a site deleted anything.
 
 ## Screenshots
 

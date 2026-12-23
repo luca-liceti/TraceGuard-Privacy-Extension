@@ -1,14 +1,15 @@
 {
   "name": "traceguard-extension",
-  "version": "1.31.5",
+  "version": "1.32.0",
   "description": "Real-time privacy scoring and tracking alerts Chrome extension with WSS/UPS metrics",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
     "prebuild": "node scripts/sync-version.mjs",
     "build": "npm run typecheck && vite build",
-    "data:refresh": "npm run build:phishlist && npm run build:tosdr",
+    "data:refresh": "npm run build:phishlist && npm run build:tosdr && npm run build:deletions",
     "build:phishlist": "node scripts/build-phishlist.js",
+    "build:deletions": "node scripts/build-deletion-directory.js",
     "sign:phishlist": "node scripts/sign-phishlist.js",
     "upload:store": "chrome-webstore-upload --source traceguard-extension-v$npm_package_version.zip",
     "generate:threat-keys": "node scripts/generate-threat-keys.js",

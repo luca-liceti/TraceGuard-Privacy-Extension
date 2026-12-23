@@ -16,10 +16,32 @@
  * =============================================================================
  */
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Toaster } from '@/components/ui/toast'
 import { SiteDetailsProvider } from '@/components/traceguard/site-details-context'
 import ExposurePage from './exposure'
+
+const deletionEntries = vi.hoisted(() => ({
+    entries: [
+        {
+            name: 'WhatsApp',
+            domains: ['whatsapp.com'],
+            url: 'https://faq.whatsapp.com/2138577903196467/',
+            difficulty: 'medium' as const,
+            notes: 'From the app: Settings -> Account -> Delete your account.',
+            email: null,
+        },
+    ],
+}))
+
+// The bundled directory is fetched at runtime; tests use a small fixture.
+vi.mock('@/lib/deletion-directory', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/lib/deletion-directory')>()
+    return {
+        ...actual,
+        loadDeletionIndex: vi.fn(async () => actual.buildDeletionIndex(deletionEntries.entries)),
+    }
+})
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -238,5 +260,37 @@ describe('site-first ledger', () => {
         expect(screen.getByRole('button', { name: 'View details: beta.com' })).toBeInTheDocument()
         expect(document.getElementById('tracker-sites-0')).not.toBeNull()
         expect(screen.getByRole('button', { name: 'Hide sites for Google' })).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('offers a close-account guide only for covered sites and opens it from the row', async () => {
+        await seed({
+            exposure: { email: ['www.whatsapp.com', 'unlisted.example'] },
+            siteCache: {
+                'www.whatsapp.com': site('www.whatsapp.com'),
+                'unlisted.example': site('unlisted.example'),
+            },
+        })
+        renderPage()
+
+        const close = await screen.findByRole('button', { name: 'Close account: www.whatsapp.com' })
+        expect(screen.queryByRole('button', { name: 'Close account: unlisted.example' })).not.toBeInTheDocument()
+        expect(screen.getByRole('columnheader', { name: 'Close account' })).toBeInTheDocument()
+
+        fireEvent.click(close)
+        expect(
+            await screen.findByRole('heading', { name: 'Close your account on WhatsApp' })
+        ).toBeInTheDocument()
+        const link = screen.getByRole('link', { name: 'Open deletion page' })
+        expect(link).toHaveAttribute('href', 'https://faq.whatsapp.com/2138577903196467/')
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+        expect(
+            screen.getByText('From the app: Settings -> Account -> Delete your account.')
+        ).toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+        await waitFor(() =>
+            expect(screen.queryByRole('heading', { name: 'Close your account on WhatsApp' })).not.toBeInTheDocument()
+        )
+        await waitFor(() => expect(close).toHaveFocus())
     })
 })

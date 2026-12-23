@@ -1,0 +1,41 @@
+name: Refresh account deletion directory
+
+# Rebuilds the bundled JustDeleteMe account deletion directory weekly so the
+# extension ships with current deletion links and steps. The build script keeps
+# the committed snapshot when the source cannot be fetched, so a flaky run never
+# reaches this commit with an empty file.
+on:
+  schedule:
+    - cron: '0 4 * * 4' # Thursdays 04:00 UTC (offset from the Monday and Wednesday runs)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '20.x'
+
+      # The build script needs no dependencies, only Node's stdlib.
+      - name: Rebuild deletion directory
+        working-directory: ./traceguard-extension
+        run: npm run build:deletions
+
+      - name: Commit refreshed directory
+        working-directory: ./traceguard-extension
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/assets/deletion-directory.json
+          if git diff --cached --quiet; then
+            echo "Account deletion directory already up to date."
+          else
+            git commit -m "chore: refresh the bundled account deletion directory"
+            git push
+          fi

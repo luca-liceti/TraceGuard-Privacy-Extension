@@ -49,6 +49,18 @@ TraceGuard ships no model weights. It talks to models the user installs in
 Model behavior, output and any local logs are governed by those projects' own terms. TraceGuard
 validates what it receives before showing it.
 
+## JustDeleteMe
+
+- Project: <https://justdeleteme.xyz> · source: <https://github.com/jdm-contrib/jdm> · MIT license.
+- **What we use:** the bundled account deletion directory in
+  `traceguard-extension/src/assets/deletion-directory.json`, built by
+  `traceguard-extension/scripts/build-deletion-directory.js` from the project's `_data/sites.json`:
+  each service's name, domains, deletion (or help) page link, difficulty, English notes, and
+  deletion email address when one is listed. Localized notes, per-language links, and per-service
+  email templates are not bundled.
+- JustDeleteMe has not reviewed or endorsed TraceGuard. A link or set of steps can go out of date,
+  so the dialog names the source, and the user chooses whether to follow it.
+
 ## Bundled data
 
 Built at release time by scripts in `traceguard-extension/scripts/` from these published sources:
@@ -58,6 +70,7 @@ Built at release time by scripts in `traceguard-extension/scripts/` from these p
 - **Disconnect** services list — tracker and service metadata.
 - **OpenPhish** and **phishunt.io** — phishing domains.
 - **ToS;DR** — policy ratings and points, described above.
+- **JustDeleteMe** (jdm-contrib/jdm) — account deletion links and steps, described above.
 
 Each source keeps its own terms. The build scripts fetch and transform the data; they do not relicense
 it. See those projects before redistributing a build.

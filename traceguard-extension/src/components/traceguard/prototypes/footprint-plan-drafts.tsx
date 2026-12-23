@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { logEvent } from "@/lib/diagnostics"
+import { removalRequestText as buildRemovalRequestText } from "@/lib/removal-request"
 
 export interface RemovalDraftsDialogProps {
   open: boolean
@@ -39,19 +40,7 @@ export function RemovalDraftsDialog({
     if (!open) setCopyState(null)
   }, [open])
 
-  const removalRequestText = (domain: string) =>
-    [
-      t("Subject: Request to delete my personal data"),
-      "",
-      t("Hello,"),
-      "",
-      t(
-        "I would like to delete my account and the personal data you hold about me from {{domain}}. Please delete the data you are not required to keep, and tell me when this is done.",
-        { domain }
-      ),
-      "",
-      t("Thank you."),
-    ].join("\n")
+  const removalRequestText = (domain: string) => buildRemovalRequestText(domain, t)
 
   const copyRemovalRequest = async (domain: string) => {
     try {
