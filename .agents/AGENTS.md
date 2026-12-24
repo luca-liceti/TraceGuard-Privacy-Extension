@@ -55,6 +55,7 @@
 - Never credit an AI tool or assistant in this repository, in any commit message, code, comment, doc, changelog, or PR text. Every form of it is forbidden: a `Generated with ...` trailer, a `Co-Authored-By` line naming an assistant, a robot emoji used as a credit marker, and the name of the tool anywhere in a commit message. There are no exceptions, and none of it is optional because a tool produced the text: the credit is not wanted, and it is not an accurate description of work that a person reviewed and owns. This is a standing rule for every agent working in this repository, applied to every commit, without being asked.
 - Include the version bump and the `CHANGELOG.md` entry in the same commit as the change they describe.
 - Pushing stays explicit: commit locally every change, but run `git push` only when the user asks or when releasing (see Releasing). Never force-push and never rewrite history.
+- Before any push, run every CI check locally from `traceguard-extension/`: `npm ci --legacy-peer-deps`, `npm audit --omit=dev --audit-level=high`, `npm run lint`, `npm run test:coverage`, `npm run typecheck`, and `npm run build`. These match the steps in `.github/workflows/ci.yml`. Do not push when any check fails; a targeted test run does not cover the other checks.
 
 ## Diagnostics and failure reporting
 
