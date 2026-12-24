@@ -136,7 +136,7 @@ export function ExportDataDialog({
                         />
                         <p className="break-words text-sm text-muted-foreground">
                             {encrypt
-                                ? t("The backup is encrypted with this password.")
+                                ? t("Use your current vault password. The backup is encrypted with it.")
                                 : t("Required to confirm. A plaintext backup is not encrypted.")}
                         </p>
                     </div>

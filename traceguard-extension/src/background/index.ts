@@ -1236,7 +1236,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -------------------------------------------------------------------------
     if (message.type === 'UNLOCK_VAULT') {
         armAutoLock();
-        flushBufferedTelemetry()
+        // Queue behind any page analysis or PII write still in flight, so a
+        // buffered visit cannot be flushed twice or missed while the vault
+        // unlocks. The UI waits for this response before showing the dashboard.
+        queueTelemetryWrite(() => flushBufferedTelemetry())
             // The vault key is only available now, so a handover left waiting on
             // a card the previous worker took with it is settled from here.
             .then(() => settleAbandonedPIIConfirmations().catch(error => {
@@ -1493,6 +1496,7 @@ async function askForSiteConfirmation(
     ledgerContext?: PIILedgerContext | null,
     handoverGrades?: { dataGrade: number | null; safetyGrade: number | null; trustedForSafety: boolean },
 ): Promise<boolean> {
+    const currentUps = (await storage.getState())?.ups ?? 100;
     return new Promise<boolean>((resolve) => {
         const finish = (safe: boolean) => {
             const pending = pendingPIIConfirms.get(event.site);
@@ -1520,7 +1524,7 @@ async function askForSiteConfirmation(
             bodySuffix: i18n.t('and this site doesn\u2019t meet our security checks. Make sure it\u2019s the real site before entering anything.'),
             confirm: i18n.t('Trust this site'),
             notSure: i18n.t('Keep warning me'),
-            note: i18n.t('Trusting this site adds it to your allow list for safety only. A weak data grade still costs. Closing the account later can clear it.'),
+            note: i18n.t('Trusting this site adds it to your allow list for safety only. A weak data grade still costs. Mark it done in Your Footprint.'),
             added: i18n.t('Added to allow list'),
             addedNote: i18n.t('{{domain}} was added to your allow list. It is trusted for safety only.', { domain: event.site }),
         };
@@ -1528,8 +1532,14 @@ async function askForSiteConfirmation(
         // grades. A site good on both grades adds nothing.
         const grades = handoverGrades ?? { dataGrade: null, safetyGrade: null, trustedForSafety: false };
         const cost = Math.round(handoverBaseWeight(event.fieldType, grades.dataGrade, grades.safetyGrade, grades.trustedForSafety) * 10) / 10;
+        // Turn the handover weight into the score drop the user will see, using
+        // the same curve as lib/ups.ts. The raw weight is an internal unit and
+        // looked unrelated to the UPS change (6 weight was an 11 point drop).
+        const oldCost = currentUps > 0 ? 50 * (100 / currentUps - 1) : 0;
+        const newScore = 5000 / (50 + oldCost + cost);
+        const pointsDrop = cost > 0 ? Math.max(1, Math.round(currentUps - newScore)) : 0;
         const costNote = cost > 0
-            ? i18n.t('Handover cost here: {{cost}}. On a site good on both grades: 0.', { cost })
+            ? i18n.t('This handover may lower your Privacy Score by about {{points}} points. A site good on both grades costs 0.', { points: pointsDrop })
             : i18n.t('This site is good on both grades, so this handover adds no cost.');
         const deliver = (id: number) => {
             chrome.tabs.sendMessage(id, {

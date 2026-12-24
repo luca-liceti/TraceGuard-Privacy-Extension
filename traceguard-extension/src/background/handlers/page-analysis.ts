@@ -10,7 +10,8 @@ import { z } from 'zod';
 import { storage, readBuffer, writeBuffer } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
 import { calculateWSS, calculateSiteGrades, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
-import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry, CookieDetail } from '../../lib/types';
+import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
+import { calculateEnrichedCookieScore, mergeSiteObservation } from '../../lib/site-merge';
 import { checkReputation } from '../services/reputation';
 import { readSiteEntry, writeSiteCacheEntry } from '../../lib/site-cache';
 import { slimSiteData } from '../../lib/site-sync';
@@ -33,19 +34,6 @@ export interface PageAnalysisDeps {
         domain: string,
         key: CryptoKey | null,
     ) => Promise<{ wss: number; reputation: number | undefined }>;
-}
-
-// Cookies seen in network Set-Cookie headers include HttpOnly and third-party
-// cookies the page detector cannot read from document.cookie. Score them with
-// the same logarithmic curve as the cookie detector (K=12) so enriched cookies
-// affect the Cookies score and grades, not only the detail panel.
-function calculateEnrichedCookieScore(cookies: CookieDetail[]): number {
-    const weighted = cookies.reduce((sum, cookie) => {
-        const weight = Number.isFinite(cookie.invasivenessWeight) ? cookie.invasivenessWeight : 0;
-        return sum + Math.max(0, weight);
-    }, 0);
-    if (weighted <= 0) return 100;
-    return Math.max(0, Math.round(100 - 12 * Math.log2(weighted + 1)));
 }
 
 const PageAnalysisSchema = z.object({
@@ -258,6 +246,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         dataGrade: siteGrades.data,                // Respects your data (0-100)
         breakdown: finalScores,                    // Individual scores for each detector
         lastAnalyzed: Date.now(),                  // When we analyzed it (timestamp)
+        secure: scoreContext.secure === true,      // Plain HTTP caps safety at 49
         detectionDetails: message.detectionDetails,// Detailed info about what was detected
         enrichedDetails                            // NEW: Rich per-item analysis
     };
@@ -293,16 +282,22 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     siteData.visitCount = visitCount;
     siteData.lastVisit = now;  // Current time in milliseconds
 
+    // Keep evidence from earlier pages of this site. Without this, a clean
+    // privacy page erased the trackers and form fields seen on the home page,
+    // and the dashboard showed different grades from the side panel.
+    const mergedSiteData = mergeSiteObservation(existingSite, siteData);
+    const siteWss = mergedSiteData.wss;
+
     // Save the updated site data. One shard is encrypted and written; the rest
     // of the cache is not touched. The daily cleanup alarm enforces the total cap.
     if (key) {
-        const written = await writeSiteCacheEntry(siteData, key);
+        const written = await writeSiteCacheEntry(mergedSiteData, key);
         if (!written) {
             captureError('storage', new Error('siteCache shard could not be written'), 'site_cache_write_failed');
         }
     } else {
         const buffered = (await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache')) || {};
-        buffered[domain] = siteData;
+        buffered[domain] = mergedSiteData;
         await writeBuffer('bufferedSiteCache', buffered);
     }
 
@@ -324,14 +319,15 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     await storage.updateState((current) => ({
         sitesAnalyzed: current.sitesAnalyzed + (isUniqueDomain ? 1 : 0),           // Increment the counter only for unique sites today
         trackersDetected: (current.trackersDetected || 0) + (isNewNavigation ? newTrackersCount : 0), // Accumulate once per genuine navigation
-        ...(isActiveTab && tabMatchesDomain ? { currentSite: slimSiteData(siteData) } : {}),
+        ...(isActiveTab && tabMatchesDomain ? { currentSite: slimSiteData(mergedSiteData) } : {}),
     }));
 
     // Update the toolbar badge for this tab now that the final WSS is known.
     // A late analysis for a page the tab already left must not label the new page.
     if (tabId !== undefined && tabMatchesDomain) {
-        await updateTabBadge(tabId, wss);
+        await updateTabBadge(tabId, siteWss);
     }
+    const visitId = `${domain}-${now}-${Math.random().toString(36).slice(2, 8)}`;
 
     // Step 6: Prepare the detector journal for this visit. The journal holds
     // real detector events only; the UPS is derived from handovers elsewhere.
@@ -431,7 +427,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // full (up to 1,000-entry) detector log array per page visit. Only write
     // once per genuine navigation so SPA re-analyses don't spam the journal.
     if (isNewNavigation && detectorLogsToWrite.length > 0) {
-        await storage.addDetectorLogs(detectorLogsToWrite, key);
+        await storage.addDetectorLogs(detectorLogsToWrite.map(log => ({ ...log, visitId })), key);
     }
 
     // Step 8: Create notifications for risky sites
@@ -441,29 +437,53 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // Check if this site is dangerous enough to warn the user
     // WSS is a safety score: lower = more dangerous
 
+    // Notify once per site per day. Repeating the same threshold alert on every
+    // visit made the notification list noisy and hid real new warnings.
+    // While the vault is locked, stored notifications are encrypted and the
+    // pending ones live in the session buffer. Check both so a buffered visit
+    // cannot repeat the same alert.
+    const bufferedNotifications = key
+        ? []
+        : ((await readBuffer<Array<Record<string, any>>>('bufferedNotifications')) ?? []);
+    const recentSiteAlert = isNewNavigation
+        ? [...(await storage.getNotifications(50, key)), ...bufferedNotifications].find(notification =>
+            notification.type === 'high_risk_site'
+            && notification.domain === domain
+            && now - notification.timestamp < 24 * 60 * 60 * 1000)
+        : undefined;
+
     // Notify on each genuine navigation, SPA re-analyses must not spam alerts.
-    if (isNewNavigation && wss <= 20) {
+    if (isNewNavigation && siteWss <= 20 && recentSiteAlert?.severity !== 'critical') {
         // CRITICAL RISK: Score is 20 or below - this site is very dangerous!
         await deps.createNotification({
             type: 'high_risk_site',
             title: 'Critical Risk Site!',
             titleKey: 'Critical Risk Site!',
-            message: `${domain} has been flagged as a critical risk with a safety score of ${wss}`,
+            message: `${domain} has been flagged as a critical risk with a safety score of ${siteWss}`,
             messageKey: '{{domain}} has been flagged as a critical risk with a safety score of {{wss}}',
-            params: { domain, wss },
+            params: { domain, wss: siteWss },
             domain,
             severity: 'critical',
             actionUrl: `/overview?viewSite=${encodeURIComponent(domain)}`
         });
-    } else if (isNewNavigation && wss < threshold) {
-        // WARNING: Site falls below the user's personal safety threshold
+    } else if (isNewNavigation && siteWss > 20 && siteWss < threshold && !recentSiteAlert) {
+        // WARNING: Site falls below the user's personal safety threshold.
+        // Name plain HTTP when it caps the score, so a clean HTTP page does
+        // not look like a false alarm.
+        const insecureNote = scoreContext.secure === false;
+        const warningMessage = insecureNote
+            ? `${domain} scored ${siteWss}. Plain HTTP caps safety at 49.`
+            : `${domain} falls below your safety threshold (Score: ${siteWss})`;
+        const warningMessageKey = insecureNote
+            ? '{{domain}} scored {{wss}}. Plain HTTP caps safety at 49.'
+            : '{{domain}} falls below your safety threshold (Score: {{wss}})';
         await deps.createNotification({
             type: 'high_risk_site',
-            title: 'High Risk Site Detected',
-            titleKey: 'High Risk Site Detected',
-            message: `${domain} falls below your safety threshold (Score: ${wss})`,
-            messageKey: '{{domain}} falls below your safety threshold (Score: {{wss}})',
-            params: { domain, wss },
+            title: 'Site below your safety threshold',
+            titleKey: 'Site below your safety threshold',
+            message: warningMessage,
+            messageKey: warningMessageKey,
+            params: { domain, wss: siteWss },
             domain,
             severity: 'warning',
             actionUrl: `/overview?viewSite=${encodeURIComponent(domain)}`
@@ -476,11 +496,12 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // attaching a debugger. Note that a 100 here can mean a clean page or a
     // detector that threw and fell back to a neutral score.
     const explanation = explainWSS(finalScores, scoreContext);
-    logEvent('scoring', 'debug', 'page_analysis_complete', `${domain} scored ${wss}`, {
+    logEvent('scoring', 'debug', 'page_analysis_complete', `${domain} scored ${siteWss}`, {
         host: domain,
-        wss,
-        safetyGrade: siteGrades.safety,
-        dataGrade: siteGrades.data,
+        wss: siteWss,
+        pageWss: wss,
+        safetyGrade: mergedSiteData.safetyGrade ?? siteWss,
+        dataGrade: mergedSiteData.dataGrade ?? siteWss,
         siteGradeCaps: { safety: siteGrades.safetyCap, data: siteGrades.dataCap },
         isNewNavigation,
         detectorScores: {

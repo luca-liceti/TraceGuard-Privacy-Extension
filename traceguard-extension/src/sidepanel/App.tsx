@@ -79,7 +79,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
                     {currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} compact />}
                     <SiteDetails currentSite={currentSite} variant={isPopup ? 'popup' : 'sidepanel'} />
                 </div>
-                <Actions />
+                <Actions domain={currentSite?.domain} />
             </div>
     )
 }

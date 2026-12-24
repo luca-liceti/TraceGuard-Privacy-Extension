@@ -20,6 +20,7 @@ import { describe, it, expect } from 'vitest';
 import {
     buildExposureReport,
     buildSiteLedger,
+    openExposureFor,
     canonicalOrganization,
     categoryLabelKey,
     SINGLE_VISIT_THRESHOLD,
@@ -532,6 +533,85 @@ describe('buildSiteLedger', () => {
 
         expect(buildSiteLedger({ report, siteCache })).toEqual([]);
         expect(buildSiteLedger({ report: buildExposureReport({ now: NOW }) })).toEqual([]);
+    });
+});
+
+describe('closure marks', () => {
+    const CLOSED_AT = NOW - DAY;
+
+    it('removes closed handovers from open totals and lists the site as done', () => {
+        const siteCache = {
+            'done.com': makeSite('done.com', { visitCount: 4 }),
+            'open.com': makeSite('open.com', { visitCount: 4 }),
+        };
+        const report = buildExposureReport({
+            exposure: { email: ['done.com', 'open.com'] },
+            piiEvents: [
+                makeEvent('done.com', 'email', NOW - 2 * DAY, 45),
+                makeEvent('open.com', 'email', NOW - 2 * DAY, 45),
+            ],
+            siteCache,
+            closures: { 'done.com': { closedAt: CLOSED_AT } },
+            now: NOW,
+        });
+
+        expect(report.handedOver.flatMap(group => group.sites.map(site => site.domain))).toEqual(['open.com']);
+        expect(report.totals.domains).toBe(1);
+        expect(report.closedSites).toHaveLength(1);
+        expect(report.closedSites[0]).toMatchObject({
+            domain: 'done.com',
+            fields: ['email'],
+            lastSeen: NOW - 2 * DAY,
+            closedAt: CLOSED_AT,
+        });
+        expect(report.hasData).toBe(true);
+    });
+
+    it('keeps a handover recorded at or after the closure mark open', () => {
+        const report = buildExposureReport({
+            exposure: { email: ['again.com'] },
+            piiEvents: [makeEvent('again.com', 'email', CLOSED_AT)],
+            closures: { 'again.com': { closedAt: CLOSED_AT } },
+            now: NOW,
+        });
+
+        expect(report.handedOver).toHaveLength(1);
+        expect(report.closedSites).toEqual([]);
+    });
+
+    it('openExposureFor drops only fields cleared by the mark', () => {
+        const open = openExposureFor(
+            { email: ['done.com', 'open.com'], password: ['done.com'] },
+            [
+                makeEvent('done.com', 'email', NOW - 2 * DAY),
+                makeEvent('done.com', 'password', NOW - 2 * DAY),
+                makeEvent('open.com', 'email', NOW - 2 * DAY),
+            ],
+            { 'done.com': { closedAt: CLOSED_AT } },
+        );
+
+        expect(open).toEqual({ email: ['open.com'] });
+    });
+
+    it('keeps a marked-done site in the ledger as a cleared row', () => {
+        const siteCache = { 'done.com': makeSite('done.com', { visitCount: 4 }) };
+        const report = buildExposureReport({
+            exposure: { email: ['done.com'] },
+            piiEvents: [makeEvent('done.com', 'email', NOW - 2 * DAY)],
+            siteCache,
+            closures: { 'done.com': { closedAt: CLOSED_AT } },
+            now: NOW,
+        });
+        const ledger = buildSiteLedger({ report, siteCache, closures: { 'done.com': { closedAt: CLOSED_AT } } });
+
+        expect(ledger).toHaveLength(1);
+        expect(ledger[0]).toMatchObject({
+            domain: 'done.com',
+            closedAt: CLOSED_AT,
+            clearedFields: ['email'],
+            fields: [],
+            surprising: false,
+        });
     });
 });
 

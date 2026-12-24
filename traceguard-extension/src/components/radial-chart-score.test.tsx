@@ -12,6 +12,8 @@ vi.mock('@/lib/useStorage', () => ({
     useAppState: () => ({ ups: 100 }),
     useScoreHistory: () => [{ timestamp: Date.now(), ups: 100 }],
     useActivityLogs: () => [],
+    useSettings: () => ({ whitelist: [] }),
+    useExposureReport: () => ({ piiEvents: [], exposure: {}, siteCache: {}, closures: {} }),
 }));
 
 vi.mock('recharts', async (importOriginal) => {

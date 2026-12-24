@@ -2,6 +2,18 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.7
+
+**What was fixed**
+
+- Site analysis keeps trackers, cookies, form fields, and fingerprinting from earlier pages, including visits buffered while the vault is locked. Overview PII risk and visit counts now match the activity log.
+- Marking a site done now clears its handovers consistently in Your Footprint, the weekly digest, the score ring, section cards, and Traffic. A cleared row stays visible in Your Footprint until you undo it.
+- Plain HTTP now says that Safe from scams is capped at 49. Site alerts use clearer wording, name the plain HTTP cap, and repeat at most once per day for the same site.
+- The allow list copy now says trust covers safety only and a weak data grade still costs. The in-page card shows the approximate Privacy Score drop and points to Your Footprint, and the side panel offers Review in Your Footprint when the current site has an open handover.
+- Settings warns when Local Policy Reports is on with a model that is not a listed 9B+ model. Local summaries wait up to three minutes and suggest a smaller model on timeout.
+- Search finds Settings and Weekly digest. Help search finds plain HTTP, allow lists, marking a site done, alerts, and personal data examples.
+- Unlock now waits for buffered site and handover data to flush. Setup warns that the Master Password cannot be recovered. Export help names the current vault password, import confirmation uses plain wording, and the theme button says Choose theme.
+
 ## v1.37.6
 
 **What was fixed**

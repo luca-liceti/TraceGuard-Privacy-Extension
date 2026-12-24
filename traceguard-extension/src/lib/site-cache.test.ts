@@ -5,6 +5,7 @@ import {
     SITE_CACHE_PREFIX,
     enforceSiteCacheCap,
     ensureSiteCacheMigrated,
+    mergeSiteCacheEntries,
     readSiteCache,
     readSiteEntry,
     replaceSiteCache,
@@ -98,6 +99,50 @@ describe('writeSiteCacheEntry', () => {
 
         expect(await writeSiteCacheEntry(site('a.example', 1), key)).toBe(false);
         expect((await chrome.storage.local.get(shardKey))[shardKey]).toBe('not-decryptable');
+    });
+});
+
+describe('mergeSiteCacheEntries', () => {
+    it('merges a buffered visit into an existing site without losing old evidence or visits', async () => {
+        const key = await newKey();
+        const existing: SiteRiskData = {
+            ...site('a.example', 10),
+            visitCount: 5,
+            lastVisit: 10,
+            secure: true,
+            detectionDetails: { input: { total: 1, sensitive: 0, types: ['email'] } },
+            enrichedDetails: {
+                cookies: { items: [], summary: { total: 0, active: 0, blockedByBrowser: 0, byCategory: {} } },
+                trackers: {
+                    items: [{
+                        url: 'https://ads.example/t.js', domain: 'ads.example', organization: 'Ads',
+                        category: 'advertising', type: 'script', status: 'active', source: 'dom',
+                        prevalence: null, fingerprinting: null,
+                    }],
+                    summary: { total: 1, active: 1, blockedByBrowser: 0, byCategory: { advertising: 1 } },
+                },
+                networkRequests: { items: [], summary: { total: 0, thirdParty: 0, blockedByBrowser: 0, trackerRequests: 0 } },
+                headers: { items: [], summary: { score: 0, present: 0, missing: 0, grade: 'F' } },
+                fingerprinting: { items: [], summary: { totalAttempts: 0, techniques: [], riskLevel: 'none' } },
+                capturedAt: 10,
+            },
+        };
+        await writeSiteCacheEntry(existing, key);
+        const buffered: SiteRiskData = {
+            ...site('a.example', 20),
+            visitCount: 2,
+            lastVisit: 20,
+            secure: true,
+            detectionDetails: { input: { total: 1, sensitive: 0, types: ['password'] } },
+        };
+
+        expect(await mergeSiteCacheEntries({ 'a.example': buffered }, key)).toBe(true);
+
+        const merged = await readSiteEntry('a.example', key);
+        expect(merged?.visitCount).toBe(7);
+        expect(merged?.enrichedDetails?.trackers.items.map(t => t.domain)).toEqual(['ads.example']);
+        expect(merged?.detectionDetails?.input?.types).toEqual(['email', 'password']);
+        expect(merged?.lastAnalyzed).toBe(20);
     });
 });
 

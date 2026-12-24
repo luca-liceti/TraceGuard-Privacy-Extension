@@ -234,7 +234,7 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
         bodySuffix: 'and this site doesn\u2019t meet our security checks. Make sure it\u2019s the real site before entering anything.',
         confirm: 'Trust this site',
         notSure: 'Keep warning me',
-        note: 'Trusting this site adds it to your allow list for safety only. A weak data grade still costs. Closing the account later can clear it.',
+        note: 'Trusting this site adds it to your allow list for safety only. A weak data grade still costs. Mark it done in Your Footprint.',
         added: '\u2713 Added',
         addedNote: '{{domain}} was added to your allow list. It is trusted for safety only.',
     };

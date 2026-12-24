@@ -22,6 +22,7 @@ import {
   BarChart2,
   HelpCircle,
   Power,
+  Settings,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "@/components/ui/toast"
@@ -270,6 +271,10 @@ export function SearchCommand() {
 
           {/* ── Pages ────────────────────────────────────────────────────── */}
           <CommandGroup heading={t("Pages")}>
+            <CommandItem value="settings preferences configure options all" onSelect={() => openSettings("appearance")}>
+              <Settings className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Settings")}</span>
+            </CommandItem>
             <CommandItem value="overview dashboard home" onSelect={() => goTo("/overview")}>
               <LayoutGrid className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Overview")}</span>
@@ -353,6 +358,10 @@ export function SearchCommand() {
             <CommandItem value="notifications alert level silent balanced aggressive" onSelect={() => openSettings("notifications")}>
               <Bell className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Alert Level")}</span>
+            </CommandItem>
+            <CommandItem value="weekly digest email summary notifications" onSelect={() => openSettings("notifications")}>
+              <Bell className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Weekly digest")}</span>
             </CommandItem>
           </CommandGroup>
 

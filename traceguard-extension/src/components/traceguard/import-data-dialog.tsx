@@ -84,7 +84,7 @@ export function ImportDataDialog({
             toast.add({
                 type: "success",
                 title: t("Data Imported"),
-                description: t("Restored {{count}} data group(s) from your backup.", { count: restored.length }),
+                description: t("Your backup was restored."),
             })
             onOpenChange(false)
         } catch (e) {

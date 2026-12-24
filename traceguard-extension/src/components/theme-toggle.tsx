@@ -27,8 +27,8 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" title={t("Toggle theme")}>
-          <span className="sr-only">{t("Toggle theme")}</span>
+        <Button variant="ghost" size="icon" title={t("Choose theme")} aria-label={t("Choose theme")}>
+          <span className="sr-only">{t("Choose theme")}</span>
           <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
           <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
         </Button>

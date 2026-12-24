@@ -19,7 +19,9 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ChartConfig, ChartContainer } from "@/components/ui/chart"
-import { useActivityLogs, useAppState, useScoreHistory } from "@/lib/useStorage"
+import { useAppState, useExposureReport, useScoreHistory, useSettings } from "@/lib/useStorage"
+import { buildHandovers, scoreUps } from "@/lib/ups"
+import { siteGradesFor } from "@/lib/scoring"
 import { getScoreColor } from "@/lib/risk-utils"
 import { EmptyStateBody } from "@/components/traceguard/empty-state"
 
@@ -37,7 +39,8 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
   const { t } = useTranslation()
   const state = useAppState()
   const history = useScoreHistory()
-  const piiEvents = useActivityLogs()
+  const settings = useSettings()
+  const { piiEvents, exposure, siteCache, closures } = useExposureReport()
   const targetScore = !state ? 0 : (state.ups ?? 100)
   
   const [currentScore, setCurrentScore] = React.useState(0)
@@ -73,13 +76,30 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
   
   const timeText = timeRange === "1d" ? t("today") : timeRange === "7d" ? t("this week") : t("this month")
 
-  // Name the most recent handover in the window. The score is now based on open
-  // weak-site handovers, so the old per-event point impact no longer measures
-  // a drop. The site and field type are still useful context.
+  // Price the open handovers with the same rules as the background worker, so
+  // a zero-cost or closed handover never appears next to "0 sites with open
+  // handovers".
+  const ups = React.useMemo(() => {
+    const whitelist = (settings?.whitelist || []).map(domain => domain.toLowerCase());
+    const snapshots: Record<string, { safety: number | null; data: number | null; trustedForSafety: boolean }> = {};
+    for (const [domain, site] of Object.entries(siteCache)) {
+      const host = domain.toLowerCase();
+      const grades = siteGradesFor(site);
+      snapshots[domain] = {
+        safety: grades.safety,
+        data: grades.data,
+        trustedForSafety: whitelist.some(allowed => host === allowed || host.endsWith('.' + allowed)),
+      };
+    }
+    return scoreUps(buildHandovers(exposure, piiEvents, snapshots, closures));
+  }, [settings?.whitelist, siteCache, exposure, piiEvents, closures]);
+  const openKeys = new Set(ups.contributions.map(contribution => `${contribution.fieldType}\u0000${contribution.domain}`));
   const lastHandover = (piiEvents || [])
-    .filter(event => typeof event.site === 'string' && event.timestamp >= targetDate.getTime())
+    .filter(event => typeof event.site === 'string'
+      && event.timestamp >= targetDate.getTime()
+      && openKeys.has(`${event.fieldType}\u0000${event.site}`))
     .sort((a, b) => b.timestamp - a.timestamp)[0]
-  const openSites = state?.upsOpenSites ?? 0
+  const openSites = ups.openSites
 
   const hasHistory = Boolean(history && history.length > 0)
 
@@ -196,11 +216,13 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
           </div>
           <div className="leading-none text-muted-foreground text-center min-[480px]:text-left md:text-center">
             {lastHandover
-              ? t("Last handover: {{fieldType}} on {{site}}", {
+              ? t("Last open handover: {{fieldType}} on {{site}}", {
                   fieldType: t(lastHandover.fieldType),
                   site: lastHandover.site,
                 })
-              : t("No handover from data you entered {{period}}", { period: timeText })}
+              : openSites > 0
+                ? t("No handover from data you entered {{period}}", { period: timeText })
+                : t("No open handovers")}
           </div>
           <div className="text-xs leading-none text-muted-foreground text-center min-[480px]:text-left md:text-center">
             {openSites === 1

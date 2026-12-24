@@ -91,6 +91,25 @@ describe('buildWeeklyDigest', () => {
         expect(digest.trackerOrganizations).toEqual(['Google', 'Meta']);
     });
 
+    it('drops handovers cleared by a closure mark, but keeps later ones', () => {
+        const closedAt = now - 2 * 24 * 60 * 60 * 1000;
+        const digest = buildWeeklyDigest({
+            now,
+            piiEvents: [
+                event({ site: 'old-site.com', timestamp: closedAt - 1 }),
+                event({ site: 'again-site.com', timestamp: closedAt }),
+            ],
+            siteCache: {},
+            closures: {
+                'old-site.com': { closedAt },
+                'again-site.com': { closedAt },
+            },
+        });
+
+        expect(digest.handovers).toBe(1);
+        expect(digest.handoverSites).toBe(1);
+    });
+
     it('reports a quiet week without inventing activity', () => {
         const digest = buildWeeklyDigest({ now, piiEvents: [], siteCache: {} });
 

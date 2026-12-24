@@ -106,6 +106,7 @@ const REPORT = {
     surprising: 3,
     highTrustShare: 40,
   },
+  closedSites: [],
   hasData: true,
 } as ExposureReport
 

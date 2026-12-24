@@ -21,16 +21,21 @@ export default function OverviewPage() {
   const [timeRange, setTimeRange] = React.useState("1d")
 
   const groupedVisits = useMemo(() => {
-    const groups = new Map<string, { domain: string; timestamp: number; wss: number; detectors: Record<string, { score: number, details: any }> }>()
+    const groups = new Map<string, { id: string; visitId?: string; domain: string; timestamp: number; wss: number; detectors: Record<string, { score: number, details: any }> }>()
 
     const sortedLogs = [...detectorLogs].sort((a, b) => b.timestamp - a.timestamp)
 
     for (const log of sortedLogs) {
       const timeWindow = Math.floor(log.timestamp / 5000) * 5000
-      const key = `${log.domain}-${timeWindow}`
+      // New logs share a visitId across the six detectors of one navigation.
+      // Two quick revisits inside five seconds stay separate rows; older logs
+      // still fall back to the time window.
+      const key = log.visitId ? `visit:${log.visitId}` : `${log.domain}-${timeWindow}`
 
       if (!groups.has(key)) {
         groups.set(key, {
+          id: key,
+          visitId: log.visitId,
           domain: log.domain,
           timestamp: log.timestamp,
           wss: 0,
@@ -99,11 +104,15 @@ export default function OverviewPage() {
       // instead. Prefer the fresher cache when it reports sensitive fields the
       // journal missed, so a site's details stay accurate after a re-analysis.
       const journalInputs = group.detectors.inputs?.details;
-      const inputsDetails = (journalInputs?.sensitive ?? 0) > 0
-        ? journalInputs
-        : (cachedDetails.input?.sensitive ?? 0) > 0
-          ? cachedDetails.input
-          : journalInputs ?? cachedDetails.input;
+      const cachedInputs = cachedDetails.input;
+      const inputCount = (input: any) => Math.max(
+        input?.total ?? 0,
+        input?.sensitive ?? 0,
+        input?.types?.length ?? 0,
+      );
+      const inputsDetails = inputCount(cachedInputs) >= inputCount(journalInputs)
+        ? cachedInputs ?? journalInputs
+        : journalInputs ?? cachedInputs;
 
       const policyDetails = Object.keys(group.detectors.policy?.details || {}).length > 0 
         ? group.detectors.policy?.details 
@@ -117,7 +126,11 @@ export default function OverviewPage() {
 
       const trackersCount = enriched?.trackers?.summary?.total ?? trackingDetails?.trackerCount ?? trackingDetails?.count ?? 0
       const cookiesCount = enriched?.cookies?.summary?.total ?? cookiesDetails?.tracking ?? 0
-      const sensitiveInputsCount = inputsDetails?.sensitive ?? 0
+      const inputFieldCount = Math.max(
+        inputsDetails?.total ?? 0,
+        inputsDetails?.sensitive ?? 0,
+        inputsDetails?.types?.length ?? 0,
+      )
       const reputationStatus = reputationDetails?.status ?? "Unknown"
       // A ToS;DR rating wins; otherwise show the grade this device generated,
       // which is what the site details panel already shows.
@@ -138,14 +151,15 @@ export default function OverviewPage() {
       const fingerprintingAttempts = enriched?.fingerprinting?.summary?.totalAttempts ?? undefined
 
       visits.push({
-        id: `${group.domain}-${group.timestamp}`,
+        id: group.id,
+        visitId: group.visitId,
         domain: group.domain,
         timestamp: group.timestamp,
         wss,
         safetyLevel,
         trackers: trackersCount,
         cookies: cookiesCount,
-        inputs: sensitiveInputsCount > 0 ? "Yes" : "No",
+        inputs: inputFieldCount > 0 ? "Yes" : "No",
         reputation: reputationStatus,
         policy: policyGrade,
         headersGrade,

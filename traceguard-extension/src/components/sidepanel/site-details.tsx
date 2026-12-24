@@ -308,7 +308,11 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                         {currentSite.domain}
                     </button>
                 </CardDescription>
-                <SiteGradesSummary safety={siteGrades.safety} data={siteGrades.data} />
+                <SiteGradesSummary
+                    safety={siteGrades.safety}
+                    data={siteGrades.data}
+                    note={currentSite.secure === false ? t("Plain HTTP caps Safe from scams at 49.") : undefined}
+                />
             </CardHeader>
             <CardContent className="p-0">
                 {/* Collapsible Detector Breakdown */}

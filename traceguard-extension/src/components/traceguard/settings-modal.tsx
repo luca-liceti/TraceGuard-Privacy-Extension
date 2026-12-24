@@ -81,6 +81,7 @@ import { ModelRecommendation } from "./model-recommendation"
 import { useSettingsModal } from "./settings-context"
 import { getIndicatorTextColor } from "@/lib/theme-utils"
 import { CURRENT_SCHEMA_VERSION } from "@/background/services/migrations"
+import { isPolicyCapableModel } from "@/lib/ai/hardware"
 
 
 // Validates a bare domain (e.g. example.com, sub.example.co.uk). Rejects
@@ -757,6 +758,11 @@ export function SettingsModal() {
                         {(enableLocalSummaries || enableLocalPolicyReports) && (
                             <ModelRecommendation installedModels={ollamaModels} />
                         )}
+                        {enableLocalPolicyReports && !isPolicyCapableModel(localSummaryModel) && (
+                            <p role="status" className="text-sm text-warning">
+                                {t("Policy reports need a listed 9B+ model such as qwen3.5:9b.")}
+                            </p>
+                        )}
                         {(enableLocalSummaries || enableLocalPolicyReports) && (
                             <SettingItem
                                 label={t("Ollama Model")}
@@ -912,14 +918,14 @@ export function SettingsModal() {
                 <TabsContent value="domain-lists" className="min-w-0 w-full space-y-6 mt-0">
                     <SettingsSectionHeader
                         title={t("Allowed and flagged sites")}
-                        description={t("Override reputation. Allowed sites also skip personal-info penalties.")}
+                        description={t("Allowed sites are trusted for safety only. A weak data grade still costs.")}
                     />
                     <Separator />
                     
                     <div className="space-y-6">
                         <div className="space-y-4">
                             <h4 className="text-base font-medium">{t("Allowed sites")}</h4>
-                            <p className="text-sm text-muted-foreground">{t("Marks the site clean. Personal info gets no penalty or alert.")}</p>
+                            <p className="text-sm text-muted-foreground">{t("Trusted for safety only. Personal info skips safety penalties and alerts.")}</p>
                             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                                 <Input 
                                     id="add-whitelist" 

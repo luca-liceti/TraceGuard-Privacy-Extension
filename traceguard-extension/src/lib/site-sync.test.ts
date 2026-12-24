@@ -81,6 +81,9 @@ describe('slimSiteData', () => {
         const full = makeSite('a.com', 42, {
             visitCount: 3,
             lastVisit: 99,
+            safetyGrade: 49,
+            dataGrade: 80,
+            secure: false,
             detectionDetails: {
                 reputation: { checks: ['x'], status: 'Clean' },
             },
@@ -89,6 +92,9 @@ describe('slimSiteData', () => {
         expect(slimSiteData(full)).toEqual({
             domain: 'a.com',
             wss: 80,
+            safetyGrade: 49,
+            dataGrade: 80,
+            secure: false,
             breakdown: full.breakdown,
             lastAnalyzed: 42,
         });

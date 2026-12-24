@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { StatCard } from "@/components/ui/stat-card"
-import { useAppState, useSiteCache, useExposureReport } from "@/lib/useStorage"
+import { useSiteCache, useExposureReport } from "@/lib/useStorage"
 import { SiteRiskData } from "@/lib/types"
 
 /**
@@ -15,14 +15,28 @@ import { SiteRiskData } from "@/lib/types"
  */
 export function SectionCards() {
   const { t } = useTranslation()
-  const appState = useAppState()
   const { siteCache } = useSiteCache()
   // The footprint report is the mechanism behind the handover card. It names
   // what was handed over and where, which is actionable, instead of counting
-  // risk events, which is not.
+  // risk events, which is not. Closed sites drop out of it.
   const { report } = useExposureReport()
 
-  const totalTrackers = appState?.trackersDetected || 0
+  // Count each tracker script once across the sites currently in the cache, so
+  // repeat visits and quiet pages do not inflate the total.
+  const trackerDomains = new Set<string>()
+  let trackerFallback = 0
+  for (const site of Object.values(siteCache as Record<string, SiteRiskData>)) {
+    const items = site.enrichedDetails?.trackers?.items
+    if (items && items.length > 0) {
+      for (const item of items) {
+        const key = item.domain || item.url || item.organization
+        if (key) trackerDomains.add(key)
+      }
+    } else {
+      trackerFallback += site.enrichedDetails?.trackers?.summary?.total ?? 0
+    }
+  }
+  const totalTrackers = trackerDomains.size + trackerFallback
 
   // Fingerprinting attempts, aggregated from the enriched per-site data.
   const totalFingerprinting = Object.values(siteCache as Record<string, SiteRiskData>).reduce(
@@ -46,7 +60,7 @@ export function SectionCards() {
         value={report.totals.domains.toLocaleString()}
         subtitle={
           report.handedOver.length === 0
-            ? t("Nothing handed over yet")
+            ? t("No open handovers")
             : report.handedOver.map(group => t(group.fieldType)).join(", ")
         }
         href="/exposure"

@@ -63,6 +63,7 @@ import { DomainGroup } from "@/lib/types"
 
 export const schema = z.object({
   id: z.string().optional(),
+  visitId: z.string().optional(),
   domain: z.string(),
   timestamp: z.number(),
   wss: z.number(),
@@ -154,6 +155,7 @@ export function buildDomainGroups(visits: SiteVisit[]): DomainGroup[] {
 
     const summary: SiteVisit = {
       id: `group-${domain}`,
+      visitId: newest.visitId,
       domain,
       timestamp: newest.timestamp,
       wss: avgWss,
@@ -681,8 +683,11 @@ export function DataTable({
       const key = await storage.getVaultKey()
       const timeWindow = Math.floor(visit.timestamp / 5000) * 5000
       await storage.removeDetectorLogs((log: any) => {
+        if (log.domain !== visit.domain) return false
+        if (visit.visitId) return log.visitId === visit.visitId
+        if (log.visitId) return false
         const logTimeWindow = Math.floor(log.timestamp / 5000) * 5000
-        return log.domain === visit.domain && logTimeWindow === timeWindow
+        return logTimeWindow === timeWindow
       }, key)
       toast.add({ type: "success", title: t("Log deleted successfully") })
     } catch (e) {

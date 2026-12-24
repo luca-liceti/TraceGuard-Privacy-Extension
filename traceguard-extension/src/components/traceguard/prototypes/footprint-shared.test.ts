@@ -379,6 +379,7 @@ describe("privacy plan", () => {
       surprising: 3,
       highTrustShare: 40,
     },
+    closedSites: [],
     hasData: true,
   } as ExposureReport
   const ledger = [
@@ -612,6 +613,7 @@ describe("privacy plan", () => {
         surprising: 0,
         highTrustShare: null,
       },
+      closedSites: [],
       hasData: true,
     } as ExposureReport
     expect(

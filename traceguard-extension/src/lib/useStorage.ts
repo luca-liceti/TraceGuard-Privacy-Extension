@@ -54,7 +54,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { storage } from './storage';
 import { AppState, UserSettings, SiteRiskData, CrossSiteExposure, PIIDetectionEvent, SiteClosureMap } from './types';
-import { buildExposureReport, ExposureReport } from './exposure';
+import { buildExposureReport, openExposureFor, ExposureReport } from './exposure';
 import { importKey, decryptData } from './crypto';
 import {
     SITE_CACHE_PREFIX,
@@ -283,10 +283,13 @@ export function useExposureReport(): {
     siteCache: Record<string, SiteRiskData>;
     piiEvents: PIIDetectionEvent[];
     exposure: CrossSiteExposure;
+    openExposure: CrossSiteExposure;
+    closures: SiteClosureMap;
     isLoading: boolean;
 } {
     const [exposure, setExposure] = useState<CrossSiteExposure>({});
     const [piiEvents, setPiiEvents] = useState<PIIDetectionEvent[]>([]);
+    const [closures, setClosures] = useState<SiteClosureMap>({});
     // The site cache has its own subscription; reuse it instead of decrypting
     // every shard a second time here.
     const { siteCache, isLoading: isSiteCacheLoading } = useSiteCache();
@@ -296,18 +299,20 @@ export function useExposureReport(): {
         let isMounted = true;
 
         const load = async (raw: Record<string, any>) => {
-            const [decryptedExposure, decryptedPii] = await Promise.all([
+            const [decryptedExposure, decryptedPii, decryptedClosures] = await Promise.all([
                 decryptIfNeeded(raw.crossSiteExposure),
                 decryptIfNeeded(raw.piiDetections),
+                decryptIfNeeded(raw.siteClosures),
             ]);
             if (!isMounted) return;
             setExposure(asObject<CrossSiteExposure>(decryptedExposure));
             setPiiEvents(asArray<PIIDetectionEvent>(decryptedPii));
+            setClosures(asObject<SiteClosureMap>(decryptedClosures));
             setIsLoading(false);
         };
 
         chrome.storage.local
-            .get(['crossSiteExposure', 'piiDetections'])
+            .get(['crossSiteExposure', 'piiDetections', 'siteClosures'])
             .then(load)
             .catch((error) => {
                 // A read failure must not leave the page spinning forever; show an
@@ -322,7 +327,7 @@ export function useExposureReport(): {
             areaName: string
         ) => {
             if (areaName !== 'local') return;
-            const touched = ['crossSiteExposure', 'piiDetections'];
+            const touched = ['crossSiteExposure', 'piiDetections', 'siteClosures'];
             if (!touched.some(k => changes[k])) return;
             await load(await chrome.storage.local.get(touched));
         };
@@ -337,19 +342,24 @@ export function useExposureReport(): {
     // Aggregating on every render of a large site cache would be wasteful; the
     // inputs only change when the storage listener above fires.
     const report = useMemo(
-        () => buildExposureReport({ exposure, piiEvents, siteCache }),
-        [exposure, piiEvents, siteCache]
+        () => buildExposureReport({ exposure, piiEvents, siteCache, closures }),
+        [exposure, piiEvents, siteCache, closures]
+    );
+    const openExposure = useMemo(
+        () => openExposureFor(exposure, piiEvents, closures),
+        [exposure, piiEvents, closures]
     );
 
-    return { report, siteCache, piiEvents, exposure, isLoading: isLoading || isSiteCacheLoading };
+    return { report, siteCache, piiEvents, exposure, openExposure, closures, isLoading: isLoading || isSiteCacheLoading };
 }
 
 /**
  * Reads the user's closure marks (request sent, account closed) and follows
  * storage changes. The marks are encrypted when a vault key is available.
  */
-export function useSiteClosures(): SiteClosureMap {
+export function useSiteClosuresWithLoading(): { closures: SiteClosureMap; isLoading: boolean } {
     const [closures, setClosures] = useState<SiteClosureMap>({});
+    const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         let isMounted = true;
@@ -357,11 +367,13 @@ export function useSiteClosures(): SiteClosureMap {
             const decrypted = await decryptIfNeeded(raw);
             if (!isMounted) return;
             setClosures(asObject<SiteClosureMap>(decrypted));
+            setIsLoading(false);
         };
         chrome.storage.local.get(['siteClosures'])
             .then((raw) => load(raw.siteClosures))
             .catch((error) => {
                 logEvent('storage', 'warn', 'site_closures_read_failed', error instanceof Error ? error.message : String(error));
+                if (isMounted) setIsLoading(false);
             });
         const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
             if (areaName === 'local' && changes.siteClosures) {
@@ -375,7 +387,11 @@ export function useSiteClosures(): SiteClosureMap {
         };
     }, []);
 
-    return closures;
+    return { closures, isLoading };
+}
+
+export function useSiteClosures(): SiteClosureMap {
+    return useSiteClosuresWithLoading().closures;
 }
 
 /**

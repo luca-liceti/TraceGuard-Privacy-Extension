@@ -70,8 +70,12 @@ export default function HelpPage() {
       blocking: "Does TraceGuard block trackers or websites?",
       ups: "What is the Privacy Score (UPS)?",
       wss: "What is a site's safety score (WSS)?",
+      httpCap: "Why is Safe from scams capped at 49?",
       scoreChange: "Why did my Privacy Score change?",
+      handoverCost: "How do I remove a site's handover cost?",
       missingRating: "Why is a site's privacy rating missing?",
+      allowList: "What does the allow list do?",
+      alert: "Why did I get a site alert?",
       trackers: "What does tracker detection show?",
       pii: "What does personal information detection show?",
       vault: "What does the Privacy Vault protect?",
@@ -90,19 +94,23 @@ export default function HelpPage() {
       analyze: "TraceGuard checks visited sites for trackers, cookies, form fields, security headers, and privacy ratings. Results are estimates, not guarantees.",
       dashboard: "The side panel shows your score and active site. The dashboard shows history, trends, rankings, and footprint. Choose the icon action in Settings → Appearance.",
       blocking: "TraceGuard reports detected privacy and safety signals. It does not block trackers, requests, or websites.",
-      ups: "The User Privacy Score (UPS) starts at 100. It falls when weak sites receive personal data and rises when you mark closures done. Time alone does not change it. It covers this browser since install.",
-      wss: "WSS means two grades, never averaged: Safe from scams (blacklist, forms) and Respects your data (trackers, cookies, fingerprinting, policy). The older combined score stays in details.",
-      scoreChange: "The score falls when PII Detection finds personal data at a weak site. It rises when you mark a closure done; sent requests do not count. Visiting alone does not change it. It never reaches zero.",
+      ups: "The User Privacy Score (UPS) starts at 100. It falls when weak sites get personal data and rises when you mark a site done in Your Footprint. Time and visits do not change it. It never reaches zero.",
+      wss: "The site shows two grades, never averaged: Safe from scams (blacklist, forms) and Respects your data (trackers, cookies, fingerprinting, policy). The combined score stays in details.",
+      httpCap: "Plain HTTP is not encrypted. TraceGuard caps Safe from scams at 49 until the site loads over HTTPS.",
+      scoreChange: "It falls when PII Detection finds personal data at a weak site. It rises when you mark a site done in Your Footprint. Sent requests do not count. Visiting alone does not change it.",
+      handoverCost: "Mark the site done in Your Footprint. Its open handovers leave your score and stay listed as done until you undo it.",
       missingRating: "Community ratings cover services in bundled ToS;DR data. Enable Live Rating Lookup in Settings → Privacy to request a current rating by sending the site's domain to ToS;DR.",
+      allowList: "Allowed sites skip safety penalties and personal-info warnings. A weak data grade still costs. Edit the list in Settings.",
+      alert: "A site scored below your Safety Threshold, or at 20 or lower. Change the threshold in Settings.",
       trackers: "TraceGuard matches observed scripts and resources against local tracker data. A detection is a signal of tracking, not proof of what data was collected.",
-      pii: "PII means personally identifiable information. Detection checks recognized form fields and can warn on low-scoring sites. TraceGuard does not read or save what you type.",
+      pii: "PII means personally identifiable information, like email, password, phone, or card fields. TraceGuard checks recognized form fields and can warn on weak sites. It never saves what you type.",
       vault: "Your Master Password encrypts private logs and vault data. The key stays in temporary browser session storage while unlocked. If you forget it, it cannot be recovered.",
       stored: "TraceGuard stores settings, site analysis, detector logs, score history, and activity records in browser storage. Vault data is encrypted. Review, export, or delete it in Settings.",
       network: "Most checks use bundled data. Live Rating Lookup sends a domain to ToS;DR. Local AI and policy reports use Ollama on this device; policy hosts see your IP, and a fallback tab may use your session.",
       ai: "When enabled, summaries send selected analysis facts to Ollama on this device. Overviews use counts and up to five site domains. No page text or field names are sent.",
       report: "Local Policy Reports estimates unrated sites with a local Ollama model. It may fetch policy pages or use one fallback tab, cites text, never changes scores, and is not a ToS;DR rating.",
       blank: "Reload the extension from the Extensions page and reopen the panel. If it stays blank, copy diagnostics from Settings → About.",
-      update: "The score changes when you enter recognized personal data at a weak site or mark a closure done. Visiting alone does not change it. Check that PII Detection is on.",
+      update: "The score changes when you enter recognized personal data at a weak site or mark a site done in Your Footprint. Visiting alone does not change it. Check that PII Detection is on.",
       wrong: "Detection depends on local lists and visible signals. A missing tracker or rating does not prove safety. Check when the site was last scanned, then copy diagnostics from Settings → About.",
       liveLookup: "Live Rating Lookup sends a site domain to ToS;DR. Enable it in Settings → Privacy, then retry a service with a ToS;DR listing.",
       model: "Start Ollama, install the model, set OLLAMA_ORIGINS=chrome-extension://*, then restart Ollama and refresh the list in Settings → Privacy. Policy reports need a 9B+ model, not 0.8B.",
@@ -154,19 +162,43 @@ export default function HelpPage() {
       items: [
         {
           question: t(helpText.questions.ups),
-          answer: t(helpText.answers.ups)
+          answer: t(helpText.answers.ups),
+          keywords: "privacy score ups open cost handover footprint"
         },
         {
           question: t(helpText.questions.wss),
-          answer: t(helpText.answers.wss)
+          answer: t(helpText.answers.wss),
+          keywords: "website safety score wss grades combined"
+        },
+        {
+          question: t(helpText.questions.httpCap),
+          answer: t(helpText.answers.httpCap),
+          keywords: "plain http https 49 cap unencrypted safe from scams"
         },
         {
           question: t(helpText.questions.scoreChange),
-          answer: t(helpText.answers.scoreChange)
+          answer: t(helpText.answers.scoreChange),
+          keywords: "privacy score changed dropped rose mark done"
+        },
+        {
+          question: t(helpText.questions.handoverCost),
+          answer: t(helpText.answers.handoverCost),
+          keywords: "close account mark done undo handover footprint cost"
         },
         {
           question: t(helpText.questions.missingRating),
-          answer: t(helpText.answers.missingRating)
+          answer: t(helpText.answers.missingRating),
+          keywords: "tosdr rating missing community policy"
+        },
+        {
+          question: t(helpText.questions.allowList),
+          answer: t(helpText.answers.allowList),
+          keywords: "allow list whitelist allowed trusted skip penalty alert"
+        },
+        {
+          question: t(helpText.questions.alert),
+          answer: t(helpText.answers.alert),
+          keywords: "alert notification warning threshold below site"
         }
       ]
     },
@@ -180,7 +212,8 @@ export default function HelpPage() {
         },
         {
           question: t(helpText.questions.pii),
-          answer: t(helpText.answers.pii)
+          answer: t(helpText.answers.pii),
+          keywords: "pii personal information email password phone card form fields"
         }
       ]
     },
@@ -248,7 +281,7 @@ export default function HelpPage() {
   const filteredFaq = faqData.map(category => ({
     ...category,
     items: category.items.filter(item =>
-      `${item.question} ${item.answer} ${category.category}`.toLocaleLowerCase().includes(query)
+      `${item.question} ${item.answer} ${item.keywords ?? ''} ${category.category}`.toLocaleLowerCase().includes(query)
     )
   })).filter(category => category.items.length > 0)
 

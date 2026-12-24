@@ -4,7 +4,7 @@ import { MAX_FACT_LABEL_CHARS, MAX_FACT_VALUE_CHARS, MAX_FACTS_PER_REQUEST, SUMM
 import type { FactViolation, SummaryRequest, SummaryResult } from './types';
 
 const OLLAMA_ORIGIN = 'http://localhost:11434';
-const REQUEST_TIMEOUT_MS = 90_000;
+const REQUEST_TIMEOUT_MS = 180_000;
 const MAX_SUMMARY_FORMAT_ATTEMPTS = 2;
 const RESPONSE_SCHEMA = {
     type: 'object',
@@ -274,7 +274,7 @@ export async function summarizeWithOllama(
                     // A small model can run past the 1,000-character target. The
                     // cap must still leave room to close the JSON object, or a
                     // long reply reads as invalid JSON and wastes the retry.
-                    options: { temperature: 0, num_predict: 768, num_ctx: SUMMARY_NUM_CTX },
+                    options: { temperature: 0, num_predict: 512, num_ctx: SUMMARY_NUM_CTX },
                 }),
             });
             if (!response.ok) {
@@ -357,7 +357,7 @@ export async function summarizeWithOllama(
             error: message,
         });
         if (error instanceof DOMException && error.name === 'AbortError') {
-            throw new OllamaSummaryError('Ollama took too long to reply. Try again when the model is loaded.', 'unreachable');
+            throw new OllamaSummaryError('Ollama took too long to reply. Try again, or choose a smaller model in Settings.', 'unreachable');
         }
         throw new OllamaSummaryError('Could not reach Ollama at localhost:11434. Check that the server is running and allows this extension origin.', 'unreachable');
     } finally {

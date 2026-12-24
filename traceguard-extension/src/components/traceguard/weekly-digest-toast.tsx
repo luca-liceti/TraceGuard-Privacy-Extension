@@ -5,7 +5,7 @@ import { toast } from '@/components/ui/toast';
 import { buildWeeklyDigest, WEEKLY_DIGEST_WINDOW_MS } from '@/lib/digest';
 import { captureError, logEvent } from '@/lib/diagnostics';
 import { storage } from '@/lib/storage';
-import { usePiiEvents, useSettings, useSiteCache } from '@/lib/useStorage';
+import { usePiiEvents, useSettings, useSiteCache, useSiteClosuresWithLoading } from '@/lib/useStorage';
 
 /** Local timestamp of the last digest the user was shown. */
 const WEEKLY_DIGEST_KEY = 'weeklyDigestAt';
@@ -61,15 +61,16 @@ function WeeklyDigestContent({ threshold }: { threshold: number }) {
     const navigate = useNavigate();
     const { siteCache, isLoading: siteCacheLoading } = useSiteCache();
     const { piiEvents, isLoading: piiLoading } = usePiiEvents();
+    const { closures, isLoading: closuresLoading } = useSiteClosuresWithLoading();
     const shown = useRef(false);
     const openDigest = useCallback(() => navigate(DIGEST_ROUTE), [navigate]);
 
     useEffect(() => {
-        if (siteCacheLoading || piiLoading || shown.current) return;
+        if (siteCacheLoading || piiLoading || closuresLoading || shown.current) return;
         shown.current = true;
 
         const now = Date.now();
-        const digest = buildWeeklyDigest({ piiEvents, siteCache, now, threshold });
+        const digest = buildWeeklyDigest({ piiEvents, siteCache, now, threshold, closures });
         if (!digest.hasActivity) {
             // Record the quiet week too, so every dashboard visit does not
             // decrypt all site shards again just to find nothing to show.

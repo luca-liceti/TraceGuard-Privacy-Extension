@@ -1,5 +1,5 @@
-import type { PIIDetectionEvent, SiteRiskData } from './types';
-import { canonicalOrganization } from './exposure';
+import type { PIIDetectionEvent, SiteClosureMap, SiteRiskData } from './types';
+import { canonicalOrganization, eventClearedByClosure } from './exposure';
 
 /** How often the in-app weekly digest may appear. */
 export const WEEKLY_DIGEST_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -10,6 +10,8 @@ export interface WeeklyDigestInput {
     now: number;
     /** Sites below this WSS count as low-scoring. Defaults to 60. */
     threshold?: number;
+    /** Closure marks clear handovers at or before closedAt. */
+    closures?: SiteClosureMap | null;
     /** Defaults to seven days. */
     windowMs?: number;
 }
@@ -52,6 +54,7 @@ export function buildWeeklyDigest({
     now,
     threshold = 60,
     windowMs = WEEKLY_DIGEST_WINDOW_MS,
+    closures,
 }: WeeklyDigestInput): WeeklyDigest {
     const since = now - windowMs;
 
@@ -59,6 +62,7 @@ export function buildWeeklyDigest({
         Number.isFinite(event.timestamp)
         && event.timestamp >= since
         && event.timestamp <= now
+        && !eventClearedByClosure(event.site, event.timestamp, closures)
     );
 
     const handoverSites = new Set(recentEvents.map((event) => event.site).filter(Boolean));

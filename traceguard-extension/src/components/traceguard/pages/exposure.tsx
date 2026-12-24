@@ -42,7 +42,7 @@ import { buildTrafficSummary } from "@/lib/traffic"
 import type { SiteLedgerEntry, SurpriseReason } from "@/lib/exposure"
 import { storage } from "@/lib/storage"
 import type { UserSettings } from "@/lib/types"
-import { useExposureReport, useSettings, useSiteClosures } from "@/lib/useStorage"
+import { useExposureReport, useSettings } from "@/lib/useStorage"
 import { cn } from "@/lib/utils"
 
 /**
@@ -335,8 +335,8 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
 
 export default function ExposurePage() {
     const { t, i18n } = useTranslation()
-    const { report, siteCache, piiEvents, exposure, isLoading } = useExposureReport()
-    const traffic = React.useMemo(() => buildTrafficSummary(siteCache, exposure), [siteCache, exposure])
+    const { report, siteCache, piiEvents, openExposure, closures, isLoading } = useExposureReport()
+    const traffic = React.useMemo(() => buildTrafficSummary(siteCache, openExposure), [siteCache, openExposure])
     const reasonLabel = useReasonLabel()
     const settings = useSettings()
     const threshold = settings?.wssThreshold ?? 60
@@ -350,15 +350,15 @@ export default function ExposurePage() {
     // The digest shares the records the page already decrypted, so opening Your
     // Footprint does not read the site cache twice.
     const digest = React.useMemo(
-        () => buildWeeklyDigest({ piiEvents, siteCache, now, threshold }),
-        [piiEvents, siteCache, now, threshold]
+        () => buildWeeklyDigest({ piiEvents, siteCache, now, threshold, closures }),
+        [piiEvents, siteCache, now, threshold, closures]
     )
 
     // One row per site, with every field type it holds and its distinct tracker
     // companies. Built from the same report the page already has.
     const siteLedger = React.useMemo(
-        () => buildSiteLedger({ report, siteCache }),
-        [report, siteCache]
+        () => buildSiteLedger({ report, siteCache, closures }),
+        [report, siteCache, closures]
     )
 
     // One allow list for the whole page rather than a subscription per row.
@@ -367,7 +367,6 @@ export default function ExposurePage() {
     // The deletion directory is loaded once per page open. Close account is
     // offered on every row; when the directory has no guide for a site, the
     // dialog still prepares the request and offers the site's policy link.
-    const closures = useSiteClosures()
     const { state: deletionState, retry: retryDeletionDirectory } = useDeletionDirectory()
     const deletionDirectory = deletionState.status === 'ready' ? deletionState.directory : null
     const deletionFailed = deletionState.status === 'error'
@@ -643,7 +642,7 @@ export default function ExposurePage() {
                                                                     ? t("{{count}} tracker company", { count: site.trackerCount })
                                                                     : t("{{count}} tracker companies", { count: site.trackerCount })}
                                                             </p>
-                                                            {closures[site.domain]?.closedAt ? (
+                                                            {site.closedAt ? (
                                                                 <p className={cn("mt-0.5 font-medium", UI.mutedText)}>
                                                                     {t("Marked done by you")}
                                                                 </p>
@@ -658,6 +657,13 @@ export default function ExposurePage() {
                                                                 {site.fields.map(fieldType => (
                                                                     <DataBadge key={fieldType} fieldType={fieldType} />
                                                                 ))}
+                                                                {site.fields.length === 0 && (site.clearedFields?.length ?? 0) > 0 && (
+                                                                    <span className={cn("text-xs", UI.mutedText)}>
+                                                                        {t("Cleared: {{fields}}", {
+                                                                            fields: site.clearedFields!.map(fieldType => t(fieldType)).join(", "),
+                                                                        })}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </TableCell>
                                                         <TableCell>

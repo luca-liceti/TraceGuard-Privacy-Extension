@@ -24,6 +24,12 @@ describe('SiteGradesSummary', () => {
         expect(grid).not.toHaveClass('grid-cols-1')
     })
 
+    it('shows an optional cap note under the tiles', () => {
+        render(<SiteGradesSummary safety={49} data={90} note="Plain HTTP caps Safe from scams at 49." />)
+
+        expect(screen.getByText('Plain HTTP caps Safe from scams at 49.')).toBeInTheDocument()
+    })
+
     it('names a missing grade instead of showing a question mark', () => {
         render(<SiteGradesSummary safety={null} data={80} />)
 

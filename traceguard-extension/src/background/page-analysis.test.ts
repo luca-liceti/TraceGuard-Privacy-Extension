@@ -6,6 +6,7 @@ import {
     siteCacheShard,
     siteCacheShardKey,
 } from '../lib/site-cache';
+import { storage } from '../lib/storage';
 import { handlePageAnalysis } from './index';
 
 const SCORES = {
@@ -88,6 +89,23 @@ describe('handlePageAnalysis site cache writes', () => {
 
         await handlePageAnalysis(payload('https://alpha.example.com/', false), sender);
         expect((await readSiteEntry('alpha.example.com', key))?.visitCount).toBe(1);
+    });
+
+    it('stores plain HTTP as insecure so the UI can explain the safety cap', async () => {
+        await handlePageAnalysis(payload('http://plain.example.com/'), sender);
+
+        expect((await readSiteEntry('plain.example.com', key))?.secure).toBe(false);
+    });
+
+    it('gives the detector rows of one navigation a shared visitId', async () => {
+        await handlePageAnalysis(payload('https://alpha.example.com/one'), sender);
+        await handlePageAnalysis(payload('https://alpha.example.com/two'), sender);
+
+        const logs = await storage.getDetectorLogs(key);
+        const visitIds = new Set(logs.map((log: any) => log.visitId));
+        expect(logs.length).toBeGreaterThanOrEqual(2);
+        expect([...visitIds]).toHaveLength(2);
+        expect(logs.every((log: any) => typeof log.visitId === 'string' && log.visitId.length > 0)).toBe(true);
     });
 
     it('ignores a malformed payload without writing the cache', async () => {

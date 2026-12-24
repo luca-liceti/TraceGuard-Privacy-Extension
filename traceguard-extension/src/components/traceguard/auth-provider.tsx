@@ -21,7 +21,7 @@ import {
 import { deriveKeyFromPassword, generateSalt, exportKey, verifySaltUniqueness } from "@/lib/crypto"
 import { verifyVaultPassword } from "@/lib/vault-password"
 import { storage } from "@/lib/storage"
-import { captureError } from "@/lib/diagnostics"
+import { captureError, logEvent } from "@/lib/diagnostics"
 import { LoadingScreen } from "@/components/traceguard/loading-screen"
 import { PendingLabel } from "@/components/ui/pending"
 
@@ -186,8 +186,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const keyHex = await exportKey(verification.key)
       await chrome.storage.session.set({ cryptoKeyHex: keyHex })
       
-      // Notify background to flush buffers
-      chrome.runtime.sendMessage({ type: "UNLOCK_VAULT" })
+      // Notify background to flush buffers. Wait for the flush so the first
+      // screen after unlock already shows buffered site analyses and handovers.
+      try {
+        await chrome.runtime.sendMessage({ type: "UNLOCK_VAULT" })
+      } catch (error) {
+        logEvent('ui', 'warn', 'unlock_flush_request_failed', 'The background flush request failed after unlock', {
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
       
       failedAttemptsRef.current = 0
       setPassword("")
@@ -261,6 +268,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <CardTitle>{t("Secure Your Vault")}</CardTitle>
             <CardDescription>
               {t("Create a Master Password to encrypt your privacy logs.")}</CardDescription>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("This password cannot be recovered. If you forget it, reset deletes your data.")}
+            </p>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => {

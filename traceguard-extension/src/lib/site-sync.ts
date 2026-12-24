@@ -15,6 +15,9 @@ export function slimSiteData(site: SiteRiskData): SiteRiskData {
     return {
         domain: site.domain,
         wss: site.wss,
+        safetyGrade: site.safetyGrade,
+        dataGrade: site.dataGrade,
+        secure: site.secure,
         breakdown: site.breakdown,
         lastAnalyzed: site.lastAnalyzed,
     };

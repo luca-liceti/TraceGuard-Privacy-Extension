@@ -219,6 +219,8 @@ export interface SiteRiskData {
     lastAnalyzed: number | string; // When we analyzed it (timestamp or ISO date string)
     visitCount?: number;         // How many times you've visited (optional)
     lastVisit?: number;          // Timestamp of last visit (optional)
+    /** True when the latest page was served over HTTPS; older entries omit it. */
+    secure?: boolean;
     detectionDetails?: {         // Detailed findings from each detector (optional, kept for backward compatibility)
         tracking?: { count: number; known: number; suspicious: number };
         cookies?: { total: number; tracking: number; thirdParty: number };
@@ -262,6 +264,8 @@ export interface DetectorLogEntry {
     score: number;                       // The score that was calculated
     details: Record<string, any>;        // Extra details (varies by detector)
     message: string;                     // Human-readable description
+    /** Groups the six detector rows written by one navigation. Older logs omit it. */
+    visitId?: string;
 }
 
 // =============================================================================

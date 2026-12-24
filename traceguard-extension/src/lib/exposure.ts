@@ -35,7 +35,7 @@
  * =============================================================================
  */
 
-import type { CrossSiteExposure, PIIDetectionEvent, SiteRiskData } from './types';
+import type { CrossSiteExposure, PIIDetectionEvent, SiteClosureMap, SiteRiskData } from './types';
 import { SAFE_WSS_THRESHOLD } from './pii';
 import { siteGradesFor } from './scoring';
 
@@ -126,9 +126,19 @@ export interface Watcher {
     domains: string[];
 }
 
+/** A site whose handovers were cleared after the user marked it done. */
+export interface ClosedSiteRecord {
+    domain: string;
+    fields: string[];
+    lastSeen: number | null;
+    closedAt: number;
+}
+
 /** The complete ledger. */
 export interface ExposureReport {
     handedOver: HandoverGroup[];
+    /** Sites marked done with no open handover after the closure mark. */
+    closedSites: ClosedSiteRecord[];
     watchers: Watcher[];
     totals: {
         /** Distinct kinds of personal data recorded. */
@@ -158,13 +168,70 @@ export interface BuildExposureReportInput {
     exposure?: CrossSiteExposure | null;
     piiEvents?: PIIDetectionEvent[] | null;
     siteCache?: Record<string, SiteRiskData> | null;
+    closures?: SiteClosureMap | null;
     /** Injectable clock, for deterministic tests. Defaults to Date.now(). */
     now?: number;
+}
+
+/** True when a closure mark clears a handover last seen at `lastSeen`. */
+export function handoverClearedByClosure(
+    closedAt: number | undefined,
+    lastSeen: number | null | undefined,
+): boolean {
+    if (typeof closedAt !== 'number') return false;
+    // Same boundary as lib/ups.ts: an entry at the exact closure millisecond is
+    // a new handover after the mark, not part of the cleared history.
+    return typeof lastSeen !== 'number' || lastSeen < closedAt;
+}
+
+/** True when a closure mark clears a personal-info event. */
+export function eventClearedByClosure(
+    site: string,
+    timestamp: number | null | undefined,
+    closures: SiteClosureMap | null | undefined,
+): boolean {
+    const closedAt = closures?.[site]?.closedAt;
+    return typeof closedAt === 'number'
+        && (typeof timestamp !== 'number' || timestamp < closedAt);
+}
+
+/**
+ * The exposure map with handovers cleared by a closure mark removed. Used where
+ * only open handovers matter, such as the Traffic tab.
+ */
+export function openExposureFor(
+    exposure: CrossSiteExposure | null | undefined,
+    piiEvents: readonly PIIDetectionEvent[] | null | undefined,
+    closures: SiteClosureMap | null | undefined,
+): CrossSiteExposure {
+    if (!closures || Object.keys(closures).length === 0) return exposure ?? {};
+    const lastEvent = new Map<string, number>();
+    for (const event of piiEvents ?? []) {
+        if (!event || typeof event.site !== 'string' || typeof event.fieldType !== 'string') continue;
+        if (typeof event.timestamp !== 'number') continue;
+        const key = `${event.fieldType}\u0000${event.site}`;
+        lastEvent.set(key, Math.max(lastEvent.get(key) ?? -Infinity, event.timestamp));
+    }
+    const open: CrossSiteExposure = {};
+    for (const [fieldType, domains] of Object.entries(exposure ?? {})) {
+        if (!Array.isArray(domains)) continue;
+        const kept = domains.filter((domain) => {
+            if (typeof domain !== 'string' || domain.length === 0) return false;
+            const lastSeen = lastEvent.get(`${fieldType}\u0000${domain}`) ?? null;
+            return !handoverClearedByClosure(closures[domain]?.closedAt, lastSeen);
+        });
+        if (kept.length > 0) open[fieldType] = kept;
+    }
+    return open;
 }
 
 /** One site that holds personal data, with everything the ledger knows about it. */
 export interface SiteLedgerEntry {
     domain: string;
+    /** When the user marked this site done and no new handover was recorded after. */
+    closedAt?: number | null;
+    /** Field types cleared by the closure mark. Shown as history, not as open holdings. */
+    clearedFields?: string[];
     /** Site safety score from the cache, or null when the domain is not cached. */
     wss: number | null;
     /** Safe from scams grade, or null when the domain has no breakdown. */
@@ -188,6 +255,7 @@ export interface SiteLedgerEntry {
 export interface BuildSiteLedgerInput {
     report: ExposureReport;
     siteCache?: Record<string, SiteRiskData> | null;
+    closures?: SiteClosureMap | null;
 }
 
 // =============================================================================
@@ -382,6 +450,7 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
     const exposure = input.exposure ?? {};
     const piiEvents = input.piiEvents ?? [];
     const siteCache = input.siteCache ?? {};
+    const closures = input.closures ?? {};
     const now = input.now ?? Date.now();
 
     // -------------------------------------------------------------------------
@@ -422,6 +491,7 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
     // -------------------------------------------------------------------------
     const handedOver: HandoverGroup[] = [];
     const allDomains = new Set<string>();
+    const clearedByDomain = new Map<string, { fields: string[]; lastSeen: number | null; closedAt: number }>();
     let totalSurprising = 0;
     let handoversJudged = 0;
     let handoversHighTrust = 0;
@@ -436,10 +506,20 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
             if (typeof domain !== 'string' || domain.length === 0) continue;
             if (seen.has(domain)) continue;
             seen.add(domain);
-            allDomains.add(domain);
 
             const site = siteCache[domain];
             const timing = eventsByHandover.get(`${fieldType}\u0000${domain}`);
+            const closedAt = closures[domain]?.closedAt;
+            if (handoverClearedByClosure(closedAt, timing?.last)) {
+                const cleared = clearedByDomain.get(domain) ?? { fields: [], lastSeen: null, closedAt: closedAt as number };
+                cleared.fields.push(fieldType);
+                if (typeof timing?.last === 'number') {
+                    cleared.lastSeen = cleared.lastSeen === null ? timing.last : Math.max(cleared.lastSeen, timing.last);
+                }
+                clearedByDomain.set(domain, cleared);
+                continue;
+            }
+            allDomains.add(domain);
             const reasons = judge(domain, site, timing?.minWss ?? null, now);
 
             // A handover went to a trusted place when the gate exempted it or
@@ -489,6 +569,16 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
         if (a.siteCount !== b.siteCount) return b.siteCount - a.siteCount;
         return a.fieldType.localeCompare(b.fieldType);
     });
+
+    const closedSites: ClosedSiteRecord[] = [...clearedByDomain.entries()]
+        .filter(([domain]) => !allDomains.has(domain))
+        .map(([domain, cleared]) => ({
+            domain,
+            fields: [...new Set(cleared.fields)].sort(),
+            lastSeen: cleared.lastSeen,
+            closedAt: cleared.closedAt,
+        }))
+        .sort((a, b) => (b.lastSeen ?? -1) - (a.lastSeen ?? -1) || a.domain.localeCompare(b.domain));
 
     // -------------------------------------------------------------------------
     // "Who has seen you"
@@ -545,6 +635,7 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
 
     return {
         handedOver,
+        closedSites,
         watchers,
         totals: {
             fieldTypes: handedOver.length,
@@ -556,7 +647,7 @@ export function buildExposureReport(input: BuildExposureReportInput): ExposureRe
                 ? null
                 : Math.round((handoversHighTrust / handoversJudged) * 100),
         },
-        hasData: handedOver.length > 0 || watchers.length > 0,
+        hasData: handedOver.length > 0 || closedSites.length > 0 || watchers.length > 0,
     };
 }
 
@@ -589,7 +680,7 @@ function countSiteTrackers(site: SiteRiskData | undefined): number {
  * companies from a site's count. Sites are ordered surprising first, then most
  * recently seen, then by domain; the page applies its own sort on top.
  */
-export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): SiteLedgerEntry[] {
+export function buildSiteLedger({ report, siteCache, closures }: BuildSiteLedgerInput): SiteLedgerEntry[] {
     const byDomain = new Map<string, SiteLedgerEntry>();
 
     for (const group of report.handedOver) {
@@ -598,6 +689,8 @@ export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): Si
             if (!entry) {
                 entry = {
                     domain: site.domain,
+                    closedAt: null,
+                    clearedFields: [],
                     wss: null,
                     safetyGrade: null,
                     dataGrade: null,
@@ -626,9 +719,34 @@ export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): Si
         }
     }
 
+    // Keep sites that were marked done (and have no open handover since) as
+    // historical rows, so the user can see the change and undo the mark.
+    for (const closed of report.closedSites ?? []) {
+        if (byDomain.has(closed.domain)) continue;
+        const site = siteCache?.[closed.domain];
+        const entry: SiteLedgerEntry = {
+            domain: closed.domain,
+            closedAt: closed.closedAt ?? closures?.[closed.domain]?.closedAt ?? null,
+            clearedFields: [...closed.fields],
+            wss: typeof site?.wss === 'number' ? site.wss : null,
+            safetyGrade: null,
+            dataGrade: null,
+            visitCount: typeof site?.visitCount === 'number' && Number.isFinite(site.visitCount) ? site.visitCount : 0,
+            lastSeen: closed.lastSeen,
+            fields: [],
+            reasons: [],
+            surprising: false,
+            trackerCount: countSiteTrackers(site),
+        };
+        const grades = siteGradesFor(site);
+        entry.safetyGrade = grades.safety;
+        entry.dataGrade = grades.data;
+        byDomain.set(closed.domain, entry);
+    }
+
     const entries = [...byDomain.values()];
     for (const entry of entries) {
-        entry.surprising = entry.reasons.length > 0;
+        if (!entry.closedAt) entry.surprising = entry.reasons.length > 0;
         entry.trackerCount = countSiteTrackers(siteCache?.[entry.domain]);
         const grades = siteGradesFor(siteCache?.[entry.domain]);
         entry.safetyGrade = grades.safety;
@@ -636,6 +754,9 @@ export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): Si
     }
 
     entries.sort((a, b) => {
+        const aClosed = Boolean(a.closedAt);
+        const bClosed = Boolean(b.closedAt);
+        if (aClosed !== bClosed) return aClosed ? 1 : -1;
         if (a.surprising !== b.surprising) return a.surprising ? -1 : 1;
         const aLast = a.lastSeen ?? -1;
         const bLast = b.lastSeen ?? -1;

@@ -36,7 +36,7 @@ function GradeValue({ score }: { score: number | null }) {
     )
 }
 
-export function SiteGradesSummary({ safety, data }: { safety: number | null; data: number | null }) {
+export function SiteGradesSummary({ safety, data, note }: { safety: number | null; data: number | null; note?: string | null }) {
     const { t } = useTranslation()
     const grades = [
         { label: t("Safe from scams"), score: safety },
@@ -55,6 +55,9 @@ export function SiteGradesSummary({ safety, data }: { safety: number | null; dat
                     />
                 ))}
             </MetricGrid>
+            {note && (
+                <p className="mt-2 text-xs text-muted-foreground">{note}</p>
+            )}
         </div>
     )
 }

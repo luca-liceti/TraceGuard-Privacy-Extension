@@ -25,6 +25,7 @@
 import { DECRYPT_FAILED, decryptDataStrict, encryptData } from './crypto';
 import { captureError, logEvent } from './diagnostics';
 import type { SiteRiskData } from './types';
+import { mergeSiteObservation } from './site-merge';
 
 /** Prefix shared by every shard key. */
 export const SITE_CACHE_PREFIX = 'siteCache:v1:';
@@ -269,7 +270,27 @@ export async function mergeSiteCacheEntries(entries: SiteCacheMap, key: CryptoKe
             const stored = await chrome.storage.local.get(storageKey);
             const current = await decryptShard(stored[storageKey], key, shard);
             if (current === null) return false;
-            Object.assign(current, group);
+            for (const [domain, buffered] of Object.entries(group)) {
+                const existing = current[domain];
+                if (!existing) {
+                    current[domain] = buffered;
+                    continue;
+                }
+                // A visit analyzed while the vault was locked could not see this
+                // encrypted record. Merge the site evidence instead of replacing
+                // it, and keep both visit counts (the buffered count only covers
+                // visits since the last unlock).
+                const existingTime = Number(existing.lastAnalyzed) || 0;
+                const bufferedTime = Number(buffered.lastAnalyzed) || 0;
+                const existingLastVisit = existing.lastVisit ?? 0;
+                const bufferedLastVisit = buffered.lastVisit ?? 0;
+                current[domain] = mergeSiteObservation(existing, {
+                    ...buffered,
+                    visitCount: (existing.visitCount ?? 0) + (buffered.visitCount ?? 0),
+                    lastVisit: Math.max(existingLastVisit, bufferedLastVisit) || buffered.lastVisit || existing.lastVisit,
+                    lastAnalyzed: existingTime > bufferedTime ? existing.lastAnalyzed : buffered.lastAnalyzed,
+                });
+            }
             trimShard(current, shard);
             await chrome.storage.local.set({ [storageKey]: await encryptData(key, current) });
         }

@@ -306,7 +306,11 @@ export function SiteDetailsPanel({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="text-sm text-muted-foreground">{timestamp ? new Date(timestamp).toLocaleString(i18n.language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : t("Recent visit")}</span>
                     </div>
-                    <SiteGradesSummary safety={grades.safety} data={grades.data} />
+                    <SiteGradesSummary
+                        safety={grades.safety}
+                        data={grades.data}
+                        note={siteData?.secure === false ? t("Plain HTTP caps Safe from scams at 49.") : undefined}
+                    />
                 </SheetHeader>
 
                 {/* ─── Scrollable Content ───────────────────────────── */}
@@ -696,15 +700,16 @@ export function SiteDetailsPanel({
                             {inputsLegacy ? (() => {
                                 const sensitiveCount = inputsLegacy.sensitive || 0
                                 const types: string[] = inputsLegacy.types || []
+                                const detectedCount = Math.max(types.length, inputsLegacy.total || 0, sensitiveCount)
                                 return (
                                     <div className="space-y-2">
                                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                                            <SummaryStat label={t("Detected")} value={sensitiveCount} highlight={sensitiveCount > 0} />
+                                            <SummaryStat label={t("Detected")} value={detectedCount} highlight={detectedCount > 0} />
                                         </div>
                                         <div className="flex flex-col gap-1.5">
-                                            {sensitiveCount === 0 && (
+                                            {detectedCount === 0 && (
                                                 <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                                    {t("No personal data fields detected on this page.")}</InsightRow>
+                                                    {t("No personal data fields detected on this site.")}</InsightRow>
                                             )}
                                             {types.map((type: string) => {
                                                 const typeLabels: Record<string, string> = {
@@ -717,25 +722,25 @@ export function SiteDetailsPanel({
                                                     dob: t("date of birth"),
                                                     address: t("physical address"),
                                                     username: t("username"),
-                                                    name: t("your name"),
+                                                    name: t("name"),
                                                 }
                                                 const label = typeLabels[type.toLowerCase()] ?? type
                                                 return (
                                                     <InsightRow key={type} icon={AlertTriangle} iconClass={getIndicatorTextColor('warning')}>
-                                                        {t("This page asks for your")}{" "}<strong>{label}</strong>
+                                                        {t("This site asks for your")}{" "}<strong>{label}</strong>
                                                     </InsightRow>
                                                 )
                                             })}
-                                            {sensitiveCount > 0 && types.length === 0 && (
+                                            {detectedCount > 0 && types.length === 0 && (
                                                 <InsightRow icon={AlertTriangle} iconClass={getIndicatorTextColor('warning')}>
-                                                    <strong>{sensitiveCount} {pluralize(sensitiveCount, "sensitive field", "sensitive fields")}</strong> {t("detected — this page collects personal information")}</InsightRow>
+                                                    <strong>{detectedCount} {pluralize(detectedCount, "sensitive field", "sensitive fields")}</strong> {t("detected — this site collects personal information")}</InsightRow>
                                             )}
                                         </div>
                                     </div>
                                 )
                             })() : (
                                 <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No personal data fields detected on this page.")}</InsightRow>
+                                    {t("No personal data fields detected on this site.")}</InsightRow>
                             )}
                         </div>
 

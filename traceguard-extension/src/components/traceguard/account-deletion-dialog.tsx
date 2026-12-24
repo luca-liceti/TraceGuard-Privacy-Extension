@@ -316,7 +316,7 @@ export function AccountDeletionDialog({
               <p className="text-sm font-medium">{t("Marked by you")}</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t(
-                  "TraceGuard cannot confirm deletion. Marking done clears the site's handovers; backups and legal records may stay."
+                  "TraceGuard cannot confirm deletion. Marking done removes the site's handover cost from your Privacy Score. Its record stays as done until you undo it."
                 )}
               </p>
               <div className="flex flex-wrap items-center gap-2">
