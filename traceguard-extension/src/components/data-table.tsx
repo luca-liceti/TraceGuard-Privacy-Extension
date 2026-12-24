@@ -6,7 +6,6 @@ import {
 } from "@tanstack/react-table"
 import {
   AlertCircle,
-  Search,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsLeftIcon,
@@ -20,12 +19,13 @@ import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
-import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor, getStatusBadgeClass } from "@/lib/theme-utils"
-import { getSafetyLabel } from "@/lib/risk-utils"
+import { getGradeTextColor } from "@/lib/theme-utils"
+import { SiteLink } from "@/components/traceguard/site-display"
+import { SafetyLevelBadge, StatusBadge } from "@/components/traceguard/status-badge"
+import { TABLE_EDGE_CLASS, TableFooter, TableSearch, TableToolbar } from "@/components/traceguard/table-chrome"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { captureError } from "@/lib/diagnostics"
 import { storage } from "@/lib/storage"
@@ -295,27 +295,14 @@ function GroupedTableBody({
                   ) : (
                     <span className="flex-shrink-0 w-3.5" />
                   )}
-                  <button
-                    type="button"
-                    title={t("View details")}
-                    aria-label={`${t("View details")}: ${s.domain}`}
-                    onClick={(e) => {
-                      // The row itself toggles the visit list; the domain label
-                      // opens the details panel instead, so keep the click (and
-                      // the key press that fires it) away from the row.
-                      e.stopPropagation()
-                      onViewDetails(s)
-                    }}
-                    onKeyDown={(e) => e.stopPropagation()}
-                    className="rounded-md text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  >
-                    {s.domain}
-                  </button>
+                  <SiteLink
+                    domain={s.domain}
+                    onOpen={() => onViewDetails(s)}
+                    stopPropagation
+                    className="max-w-[220px]"
+                  />
                   {isMulti && (
-                    <Badge
-                      variant="secondary"
-                      className="ml-1 h-4 bg-muted px-1.5 py-0 text-[10px] font-medium tabular-nums text-muted-foreground"
-                    >
+                    <Badge variant="secondary" className="ml-1 tabular-nums">
                       ×{group.visitCount}
                     </Badge>
                   )}
@@ -324,19 +311,14 @@ function GroupedTableBody({
 
               {/* Visit Time: most recent */}
               <TableCell>
-                <div className="text-muted-foreground text-xs">
+                <div className="text-xs text-muted-foreground">
                   {formatDateTime(s.timestamp, language)}
                 </div>
               </TableCell>
 
               {/* Safety Level: worst-case */}
               <TableCell>
-                <Badge
-                  variant="secondary"
-                  className={`px-2.5 py-0.5 ${getSafetyBgColor(s.safetyLevel)} ${getSafetyTextColor(s.safetyLevel)}`}
-                >
-                  {t(getSafetyLabel(s.safetyLevel))}
-                </Badge>
+                <SafetyLevelBadge level={s.safetyLevel} />
               </TableCell>
 
               {/* Trackers: max */}
@@ -345,7 +327,7 @@ function GroupedTableBody({
                   <div className="flex items-center gap-1">
                     <span>{s.trackers}</span>
                     {isMulti && s.trackers > 0 && (
-                      <span className="text-[10px] text-muted-foreground">{t("max")}</span>
+                      <span className="text-xs text-muted-foreground">{t("max")}</span>
                     )}
                   </div>
                 </SectionLink>
@@ -357,7 +339,7 @@ function GroupedTableBody({
                   <div className="flex items-center gap-1">
                     <span>{s.cookies}</span>
                     {isMulti && s.cookies > 0 && (
-                      <span className="text-[10px] text-muted-foreground">{t("max")}</span>
+                      <span className="text-xs text-muted-foreground">{t("max")}</span>
                     )}
                   </div>
                 </SectionLink>
@@ -408,9 +390,9 @@ function GroupedTableBody({
                     )
                     : (
                       <SectionLink section="fingerprinting" label="Fingerprinting" visit={s} onViewDetails={onViewDetails} variant="pill">
-                        <Badge variant="outline" className={`text-xs shadow-none group-hover:bg-warning/20 ${getStatusBadgeClass("warning")}`}>
+                        <StatusBadge tone="warning" className="group-hover:bg-warning/20">
                           {s.fingerprintingAttempts}
-                        </Badge>
+                        </StatusBadge>
                       </SectionLink>
                     )
                 }
@@ -468,9 +450,9 @@ function GroupedTableBody({
                       {visit.domain}
                     </button>
                     {idx === 0 && (
-                      <Badge className="text-[10px] px-1.5 py-0 h-4 font-medium bg-primary/15 text-primary border-primary/30 hover:bg-primary/15">
+                      <StatusBadge tone="neutral">
                         {t("Latest")}
-                      </Badge>
+                      </StatusBadge>
                     )}
                   </div>
                 </TableCell>
@@ -484,12 +466,7 @@ function GroupedTableBody({
 
                 {/* Safety Level */}
                 <TableCell>
-                  <Badge
-                    variant="secondary"
-                    className={`text-xs ${getSafetyBgColor(visit.safetyLevel)} ${getSafetyTextColor(visit.safetyLevel)}`}
-                  >
-                    {t(visit.safetyLevel)}
-                  </Badge>
+                  <SafetyLevelBadge level={visit.safetyLevel} />
                 </TableCell>
 
                 {/* Trackers */}
@@ -551,9 +528,9 @@ function GroupedTableBody({
                       )
                       : (
                         <SectionLink section="fingerprinting" label="Fingerprinting" visit={visit} onViewDetails={onViewDetails} variant="pill">
-                          <Badge variant="outline" className={`text-xs shadow-none group-hover:bg-warning/20 ${getStatusBadgeClass("warning")}`}>
+                          <StatusBadge tone="warning" className="group-hover:bg-warning/20">
                             {visit.fingerprintingAttempts}
-                          </Badge>
+                          </StatusBadge>
                         </SectionLink>
                       )
                   }
@@ -721,19 +698,13 @@ export function DataTable({
       </CardHeader>
       <CardContent className="p-0">
       {/* ── Toolbar ──────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-2 border-t p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="flex flex-1 flex-wrap items-center gap-2">
-          <div className="relative sm:w-56">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input
-              placeholder={t("Search sites...")}
-              aria-label={t("Search sites")}
-              value={domainFilter}
-              onChange={(e) => setDomainFilter(e.target.value)}
-              className="h-9 pl-8"
-            />
-          </div>
-        </div>
+      <TableToolbar>
+        <TableSearch
+          value={domainFilter}
+          onChange={setDomainFilter}
+          placeholder={t("Search sites...")}
+          ariaLabel={t("Search sites")}
+        />
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -749,7 +720,7 @@ export function DataTable({
           {/* ── Export (shared dialog: full backup, optional encryption) ── */}
           <ExportDataDialog open={exportDataOpen} onOpenChange={setExportDataOpen} />
         </div>
-      </div>
+      </TableToolbar>
 
       {/* ── Table ────────────────────────────────────────────────────────── */}
       {filteredGroups.length === 0 ? (
@@ -771,7 +742,7 @@ export function DataTable({
       ) : (
         <>
       <div className="border-t">
-        <Table>
+        <Table className={TABLE_EDGE_CLASS}>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {columns.map((col) => {
@@ -802,8 +773,8 @@ export function DataTable({
       </div>
 
       {/* ── Pagination ───────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div className="hidden flex-1 text-xs text-muted-foreground lg:flex">
+      <TableFooter>
+        <div className="hidden flex-1 lg:flex">
           {t("Showing {{length}} of {{total}} sites", {
             length: pagedGroups.length,
             total: filteredGroups.length,
@@ -870,7 +841,7 @@ export function DataTable({
             </Button>
           </div>
         </div>
-      </div>
+      </TableFooter>
         </>
       )}
       </CardContent>

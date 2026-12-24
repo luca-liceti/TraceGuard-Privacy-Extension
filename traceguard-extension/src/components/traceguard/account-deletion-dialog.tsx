@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/traceguard/status-badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -25,8 +25,7 @@ import {
 import type { DeletionDifficulty, DeletionGuide } from "@/lib/deletion-directory"
 import { removalMailtoUrl, removalRequestText } from "@/lib/removal-request"
 import { sanitizeURL } from "@/lib/sanitize"
-import { getIndicatorTextColor, getStatusBadgeClass, type StatusTone } from "@/lib/theme-utils"
-import { cn } from "@/lib/utils"
+import { getIndicatorTextColor, type StatusTone } from "@/lib/theme-utils"
 import { useRemovalRequestCopy } from "./use-removal-request-copy"
 import { InsightRow } from "./site-details-helpers"
 
@@ -203,15 +202,9 @@ export function AccountDeletionDialog({
                   : "text-muted-foreground"
               }
             >
-              <Badge
-                variant="outline"
-                className={cn(
-                  "mr-2 align-middle font-medium shadow-none",
-                  getStatusBadgeClass(presentation.tone)
-                )}
-              >
+              <StatusBadge tone={presentation.tone} className="mr-2 align-middle">
                 {presentation.label}
-              </Badge>
+              </StatusBadge>
               {presentation.description}
             </InsightRow>
           )}

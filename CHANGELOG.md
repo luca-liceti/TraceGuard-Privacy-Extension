@@ -2,6 +2,16 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.0
+
+**What's new**
+
+- Shared UI components now own badges, table toolbars and footers, search fields, and summary tiles across the dashboard. An automated test checks every shipped page and component by directory, so a new element cannot fall back to a one-off style.
+
+**What was fixed**
+
+- Overview, Your Footprint, and Rankings & Stats now use the same badge shape and type, table header and cell sizes, edge padding, and tile number sizes.
+
 ## v1.36.9
 
 **What was fixed**

@@ -195,7 +195,7 @@ function DataTypeOption({
           <WarningBar total={siteCount} warned={warningCount} className="flex-1" />
           <span
             className={cn(
-              "shrink-0 text-[11px] font-normal tabular-nums",
+              "shrink-0 text-xs font-normal tabular-nums",
               warningCount > 0
                 ? getIndicatorTextColor("warning")
                 : "text-muted-foreground group-data-[state=on]/type:text-foreground/75"

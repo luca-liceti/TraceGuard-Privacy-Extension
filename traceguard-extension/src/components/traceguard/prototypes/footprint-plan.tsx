@@ -610,7 +610,7 @@ export function PrivacyPlanCard({
               {t("Deeper changes")}
             </ToggleGroupItem>
           </ToggleGroup>
-          <p className="text-[11px] text-muted-foreground sm:text-right">
+          <p className="text-xs text-muted-foreground sm:text-right">
             {t("Each style keeps its own progress.")}
           </p>
         </div>
@@ -814,7 +814,7 @@ export function PrivacyPlanCard({
                     <div className="space-y-1.5">
                       <h4 className="flex items-start gap-2 text-sm font-semibold leading-snug">
                         <span
-                          className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium tabular-nums text-muted-foreground"
+                          className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums text-muted-foreground"
                           aria-hidden="true"
                         >
                           {index + 1}

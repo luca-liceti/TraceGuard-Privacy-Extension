@@ -7,7 +7,6 @@ import {
     SheetHeader,
     SheetTitle,
 } from "@/components/ui/sheet"
-import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
@@ -42,11 +41,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import {
-    getSafetyTextColor, getSafetyBgColor, getCategoryBadge,
-    getHeaderRatingBadge, getGradeTextColor, getRiskLevelBadge,
-    getIndicatorTextColor, getStatusBadgeClass
-} from "@/lib/theme-utils"
+import { StatusBadge, categoryTone, headerRatingTone, riskTone } from "./status-badge"
+import { getGradeTextColor, getIndicatorTextColor } from "@/lib/theme-utils"
 import { siteGradesFor } from "@/lib/scoring"
 import { filterPolicyPoints, normalizePolicyPointClassification, type PolicyPointFilter } from "@/lib/policy-points"
 import { readCachedPolicyReport } from "@/lib/ai/policy-report-cache"
@@ -391,10 +387,10 @@ export function SiteDetailsPanel({
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             <div className="font-medium text-xs text-foreground">{t.domain}</div>
-                                                                            <div className="text-[10px] text-muted-foreground">{t.organization || i18n.t("Unknown org")}</div>
+                                                                            <div className="text-xs text-muted-foreground">{t.organization || i18n.t("Unknown org")}</div>
                                                                         </TableCell>
                                                                         <TableCell>
-                                                                            {(() => { const b = getCategoryBadge(t.category); return <Badge variant={b.variant} className={`text-xs capitalize ${b.extra}`}>{t.category}</Badge> })()}
+                                                                            <StatusBadge tone={categoryTone(t.category)} className="capitalize">{t.category}</StatusBadge>
                                                                         </TableCell>
                                                                         <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('warning')}`}>
                                                                             {isBlocked ? i18n.t("Stopped by browser") : i18n.t("Tracking you")}
@@ -525,10 +521,10 @@ export function SiteDetailsPanel({
                                                                                     </Tooltip>
                                                                                 </TooltipProvider>
                                                                             </div>
-                                                                            <div className="text-[10px] text-muted-foreground">{c.domain}{c.organization ? ` · ${c.organization}` : ""}</div>
+                                                                            <div className="text-xs text-muted-foreground">{c.domain}{c.organization ? ` · ${c.organization}` : ""}</div>
                                                                         </TableCell>
                                                                         <TableCell>
-                                                                            {(() => { const b = getCategoryBadge(c.category); return <Badge variant={b.variant} className={`text-xs capitalize ${b.extra}`}>{c.category}</Badge> })()}
+                                                                            <StatusBadge tone={categoryTone(c.category)} className="capitalize">{c.category}</StatusBadge>
                                                                         </TableCell>
                                                                         <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('success')}`}>
                                                                             {isBlocked ? t("Stopped by browser") : t("Stored")}
@@ -641,18 +637,18 @@ export function SiteDetailsPanel({
                                                                     : isBlocked
                                                                         ? <XCircle className="h-4 w-4 text-muted-foreground" />
                                                                         : <Info className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
-                                                                const typeBadgeExtra = getStatusBadgeClass(r.isTracker ? 'destructive' : 'warning')
+                                                                const typeTone = r.isTracker ? "destructive" : "warning"
                                                                 return (
                                                                     <TableRow key={r.url} className={isBlocked ? "opacity-50" : ""}>
                                                                         <TableCell className="w-8 pl-4 pr-2">{rowIcon}</TableCell>
                                                                         <TableCell>
                                                                             <div className="font-medium text-xs text-foreground">{r.domain}</div>
-                                                                            <div className="text-[10px] text-muted-foreground">{r.organization || t("Unknown org")}</div>
+                                                                            <div className="text-xs text-muted-foreground">{r.organization || t("Unknown org")}</div>
                                                                         </TableCell>
                                                                         <TableCell>
-                                                                            <Badge variant="outline" className={`text-xs capitalize ${typeBadgeExtra}`}>
+                                                                            <StatusBadge tone={typeTone} className="capitalize">
                                                                                 {r.resourceType}{r.isTracker ? ` · ${t("Tracker")}` : ` · ${t("Third Party")}`}
-                                                                            </Badge>
+                                                                            </StatusBadge>
                                                                         </TableCell>
                                                                         <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : r.status === 'completed' ? getIndicatorTextColor('success') : getIndicatorTextColor('warning')}`}>
                                                                             {r.status === 'completed' ? "OK" : isBlocked ? t("Stopped by browser") : t("Failed")}
@@ -787,7 +783,6 @@ export function SiteDetailsPanel({
                                                     </TableHeader>
                                                     <TableBody>
                                                         {items.map((f: FingerprintingDetail) => {
-                                                            const riskCfg = getRiskLevelBadge(f.risk)
                                                             const riskIcon = f.risk === 'high'
                                                                 ? <AlertTriangle className={`h-4 w-4 ${getIndicatorTextColor('error')}`} />
                                                                 : f.risk === 'medium'
@@ -798,10 +793,10 @@ export function SiteDetailsPanel({
                                                                     <TableCell className="w-8 pl-4 pr-2">{riskIcon}</TableCell>
                                                                     <TableCell>
                                                                         <div className="font-medium text-xs text-foreground capitalize">{f.technique}</div>
-                                                                        <div className="text-[10px] text-muted-foreground">{f.scriptDomain || t("Unknown domain")}</div>
+                                                                        <div className="text-xs text-muted-foreground">{f.scriptDomain || t("Unknown domain")}</div>
                                                                     </TableCell>
                                                                     <TableCell>
-                                                                        <Badge variant={riskCfg.variant} className={`text-xs capitalize ${riskCfg.extra}`}>{f.risk}</Badge>
+                                                                        <StatusBadge tone={riskTone(f.risk)} className="capitalize">{f.risk}</StatusBadge>
                                                                     </TableCell>
                                                                     <TableCell className="text-xs text-muted-foreground">{f.organization || t("Unknown org")}</TableCell>
                                                                 </TableRow>
@@ -982,9 +977,9 @@ export function SiteDetailsPanel({
                                                                 let Icon = Info
                                                                 let iconClass = "text-muted-foreground"
                                                                 const classification = normalizePolicyPointClassification(p.classification)
-                                                                if (classification === 'blocker') { Icon = XCircle; iconClass = getSafetyTextColor('critical') }
-                                                                else if (classification === 'bad') { Icon = ThumbsDown; iconClass = getSafetyTextColor('poor') }
-                                                                else if (classification === 'good') { Icon = CircleCheck; iconClass = getSafetyTextColor('excellent') }
+                                                                if (classification === 'blocker') { Icon = XCircle; iconClass = getIndicatorTextColor('error') }
+                                                                else if (classification === 'bad') { Icon = ThumbsDown; iconClass = getIndicatorTextColor('warning') }
+                                                                else if (classification === 'good') { Icon = CircleCheck; iconClass = getIndicatorTextColor('success') }
                                                                 return (
                                                                     <TableRow key={p.title ?? idx}>
                                                                         <TableCell className="w-10 pl-4 pr-2">
@@ -1010,9 +1005,9 @@ export function SiteDetailsPanel({
                                                     if (!safeUrl) return null;
                                                     return (
                                                         <a key={doc?.url ?? idx} href={safeUrl} target="_blank" rel="noopener noreferrer">
-                                                            <Badge variant="secondary" className="hover:bg-secondary/80 cursor-pointer text-xs font-normal">
+                                                            <StatusBadge tone="neutral" className="cursor-pointer hover:bg-muted/70">
                                                                 {doc.name}
-                                                            </Badge>
+                                                            </StatusBadge>
                                                         </a>
                                                     );
                                                 })}
@@ -1090,7 +1085,6 @@ export function SiteDetailsPanel({
                                                         </TableHeader>
                                                         <TableBody>
                                                             {items.map((h: HeaderAnalysisDetail) => {
-                                                                const ratingBadge = getHeaderRatingBadge(h.rating)
                                                                 return (
                                                                     <TableRow key={h.header}>
                                                                         <TableCell className="w-8 pl-4 pr-2">
@@ -1101,7 +1095,7 @@ export function SiteDetailsPanel({
                                                                         </TableCell>
                                                                         <TableCell className="font-medium text-xs text-foreground">{h.header}</TableCell>
                                                                         <TableCell>
-                                                                            <Badge variant={ratingBadge.variant} className={`text-xs capitalize ${ratingBadge.extra}`}>{h.rating}</Badge>
+                                                                            <StatusBadge tone={headerRatingTone(h.rating)} className="capitalize">{h.rating}</StatusBadge>
                                                                         </TableCell>
                                                                         <TableCell className={`text-xs font-medium ${h.present ? getIndicatorTextColor('success') : getIndicatorTextColor('error')}`}>
                                                                             {h.present ? t("Present") : t("Missing")}

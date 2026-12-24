@@ -4,7 +4,6 @@ import type { TFunction } from "i18next"
 import { ColumnDef } from "@tanstack/react-table"
 import { MoreVerticalIcon } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -13,8 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { getGradeTextColor, getSafetyBgColor, getSafetyTextColor, getStatusBadgeClass } from "@/lib/theme-utils"
-import { getSafetyLabel } from "@/lib/risk-utils"
+import { getGradeTextColor } from "@/lib/theme-utils"
+import { SafetyLevelBadge, StatusBadge } from "@/components/traceguard/status-badge"
 // Type-only import, so this does not create a runtime cycle with data-table.tsx.
 import type { SiteVisit } from "./data-table"
 import { formatDateTime } from "@/components/traceguard/site-display"
@@ -33,7 +32,7 @@ export interface DataTableMeta {
 export const getColumns = (t: TFunction, language: string): ColumnDef<SiteVisit>[] => [
   {
     accessorKey: "domain",
-    header: t("Domain"),
+    header: t("Site"),
     cell: ({ row }) => <div className="font-medium">{row.getValue("domain")}</div>,
   },
   {
@@ -52,11 +51,7 @@ export const getColumns = (t: TFunction, language: string): ColumnDef<SiteVisit>
     header: t("Safety Level"),
     cell: ({ row }) => {
       const level = row.getValue("safetyLevel") as string
-      return (
-        <Badge variant="secondary" className={`${getSafetyBgColor(level)} ${getSafetyTextColor(level)}`}>
-          {t(getSafetyLabel(level))}
-        </Badge>
-      )
+      return <SafetyLevelBadge level={level} />
     },
   },
   {
@@ -103,11 +98,7 @@ export const getColumns = (t: TFunction, language: string): ColumnDef<SiteVisit>
       const count = row.getValue("fingerprintingAttempts") as number | undefined
       if (count === undefined || count === null) return <div className="text-muted-foreground text-xs">—</div>
       if (count === 0) return <div>0</div>
-      return (
-        <Badge variant="outline" className={`text-xs shadow-none ${getStatusBadgeClass("warning")}`}>
-          {count}
-        </Badge>
-      )
+      return <StatusBadge tone="warning">{count}</StatusBadge>
     },
   },
   {

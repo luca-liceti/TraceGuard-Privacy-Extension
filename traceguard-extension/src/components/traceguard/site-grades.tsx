@@ -16,21 +16,21 @@ function GradeCell({ label, score }: { label: string; score: number | null }) {
 
     return (
         <div className="flex min-w-0 flex-col gap-1">
-            <dt className="text-[11px] font-medium leading-tight text-muted-foreground">{label}</dt>
+            <dt className="text-xs font-medium leading-tight text-muted-foreground">{label}</dt>
             <dd className="flex items-baseline gap-1">
                 {config === null ? (
                     <>
                         <span className="text-lg font-semibold leading-none tabular-nums text-muted-foreground" aria-hidden="true">
                             —
                         </span>
-                        <span className="text-[11px] font-medium text-muted-foreground">{t("No score")}</span>
+                        <span className="text-xs font-medium text-muted-foreground">{t("No score")}</span>
                     </>
                 ) : (
                     <>
                         <span className={cn("text-lg font-semibold leading-none tabular-nums", config.color)}>
                             {score}
                         </span>
-                        <span className="text-[11px] text-muted-foreground">/ 100</span>
+                        <span className="text-xs text-muted-foreground">/ 100</span>
                     </>
                 )}
             </dd>

@@ -51,6 +51,7 @@ import { Link } from "react-router-dom"
 import { TrendingUp, TrendingDown } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { getIndicatorTextColor } from "@/lib/theme-utils"
+import { MetricItem } from "@/components/traceguard/metric-tile"
 import { cn } from "@/lib/utils"
 
 // =============================================================================
@@ -130,56 +131,49 @@ export function StatCard({
             <CardContent className="p-6">
                 <div className="flex items-start justify-between">
                     {/* Main content area */}
-                    <div className="min-w-0 flex-1 space-y-1">
-                        {/* Title */}
-                        <p className="text-xs text-muted-foreground">
-                            {title}
-                        </p>
+                    <dl className="min-w-0 flex-1">
+                        <MetricItem
+                            label={title}
+                            value={
+                                <>
+                                    {/* min-w-0 + break-words: a long value (a domain is the
+                                        common case) wraps inside the card instead of
+                                        pushing past its edge on a narrow screen. */}
+                                    <span className={cn("min-w-0 break-words", valueColor)}>
+                                        {value}
+                                    </span>
 
-                        {/* Value with optional trend */}
-                        <div className="flex items-baseline gap-2">
-                            {/* min-w-0 + break-words: a long value (a domain is the
-                                common case) wraps inside the card instead of
-                                pushing past its edge on a narrow screen. */}
-                            <span className={cn("min-w-0 break-words text-2xl font-semibold tabular-nums", valueColor)}>
-                                {value}
-                            </span>
-
-                            {/* Trend indicator */}
-                            {trend && (
-                                <span
-                                    className={cn(
-                                        "text-xs flex items-center",
-                                        // Determine color based on direction and isPositive
-                                        trend.isPositive !== undefined
-                                            ? trend.isPositive
-                                                ? getIndicatorTextColor('success')
-                                                : getIndicatorTextColor('error')
-                                            : trend.direction === 'up'
-                                                ? getIndicatorTextColor('error') // Default: up is bad (increasing risk)
-                                                : trend.direction === 'down'
-                                                    ? getIndicatorTextColor('success') // Default: down is good
-                                                    : "text-muted-foreground"
+                                    {/* Trend indicator */}
+                                    {trend && (
+                                        <span
+                                            className={cn(
+                                                "text-xs flex items-center",
+                                                // Determine color based on direction and isPositive
+                                                trend.isPositive !== undefined
+                                                    ? trend.isPositive
+                                                        ? getIndicatorTextColor('success')
+                                                        : getIndicatorTextColor('error')
+                                                    : trend.direction === 'up'
+                                                        ? getIndicatorTextColor('error') // Default: up is bad (increasing risk)
+                                                        : trend.direction === 'down'
+                                                            ? getIndicatorTextColor('success') // Default: down is good
+                                                            : "text-muted-foreground"
+                                            )}
+                                        >
+                                            {trend.direction === 'up' && (
+                                                <TrendingUp className="mr-0.5 h-3 w-3" aria-hidden="true" />
+                                            )}
+                                            {trend.direction === 'down' && (
+                                                <TrendingDown className="mr-0.5 h-3 w-3" aria-hidden="true" />
+                                            )}
+                                            {trend.value}
+                                        </span>
                                     )}
-                                >
-                                    {trend.direction === 'up' && (
-                                        <TrendingUp className="mr-0.5 h-3 w-3" aria-hidden="true" />
-                                    )}
-                                    {trend.direction === 'down' && (
-                                        <TrendingDown className="mr-0.5 h-3 w-3" aria-hidden="true" />
-                                    )}
-                                    {trend.value}
-                                </span>
-                            )}
-                        </div>
-
-                        {/* Subtitle */}
-                        {subtitle && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                                {subtitle}
-                            </p>
-                        )}
-                    </div>
+                                </>
+                            }
+                            detail={subtitle}
+                        />
+                    </dl>
 
                     {/* Icon (if provided) */}
                     {Icon && (

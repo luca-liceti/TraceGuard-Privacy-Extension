@@ -8,20 +8,21 @@ import {
   FileText,
   Fingerprint,
   Key,
-  Search,
   ShieldCheck,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
 import { LoadingSpinner } from "@/components/ui/pending"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
-import { ScoreBadge, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
+import { ScoreBadge, SiteLink, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
 import { PageHeader } from "@/components/traceguard/page-header"
 import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
+import { MetricGrid, MetricItem } from "@/components/traceguard/metric-tile"
+import { TABLE_EDGE_CLASS, TableFooter, TableSearch, TableToolbar } from "@/components/traceguard/table-chrome"
+import { UI } from "@/lib/design-tokens"
 import {
   RANKING_DETECTOR_KEYS,
   SAFETY_BAND_ORDER,
@@ -108,13 +109,12 @@ function SummaryStrip({
 
   return (
     <Card>
-      <CardContent className="grid grid-cols-2 gap-4 p-6 sm:grid-cols-3 lg:grid-cols-5">
-        {items.map(item => (
-          <div key={item.label}>
-            <p className="text-xs text-muted-foreground">{item.label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{item.value.toLocaleString()}</p>
-          </div>
-        ))}
+      <CardContent className="p-6">
+        <MetricGrid className="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          {items.map(item => (
+            <MetricItem key={item.label} label={item.label} value={item.value.toLocaleString()} />
+          ))}
+        </MetricGrid>
       </CardContent>
     </Card>
   )
@@ -467,25 +467,19 @@ export default function RankingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="flex flex-col gap-2 border-t p-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-6">
-                  <div className="relative sm:w-56">
-                    <Search
-                      className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      value={query}
-                      onChange={event => setQuery(event.target.value)}
-                      placeholder={t("Search sites...")}
-                      aria-label={t("Search sites")}
-                      className="h-9 pl-8"
-                    />
-                  </div>
+                <TableToolbar>
+                  <div className="flex flex-1 flex-wrap items-center gap-2">
+                  <TableSearch
+                    value={query}
+                    onChange={setQuery}
+                    placeholder={t("Search sites...")}
+                    ariaLabel={t("Search sites")}
+                  />
                   <Select
                     value={bandFilter}
                     onValueChange={value => setBandFilter(value as SafetyBand | "all")}
                   >
-                    <SelectTrigger className="sm:w-auto sm:min-w-44" aria-label={t("Filter by safety band")}>
+                    <SelectTrigger className="w-full sm:w-auto sm:min-w-44" aria-label={t("Filter by safety band")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -501,7 +495,7 @@ export default function RankingsPage() {
                     value={driverFilter}
                     onValueChange={value => selectDriver(value as RankingDetectorKey | "all")}
                   >
-                    <SelectTrigger className="sm:w-auto sm:min-w-48" aria-label={t("Filter by score driver")}>
+                    <SelectTrigger className="w-full sm:w-auto sm:min-w-48" aria-label={t("Filter by score driver")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -516,7 +510,8 @@ export default function RankingsPage() {
                       {t("Clear filters")}
                     </Button>
                   )}
-                </div>
+                  </div>
+                </TableToolbar>
 
                 <div className="border-t">
                 {sortedSites.length === 0 ? (
@@ -528,10 +523,10 @@ export default function RankingsPage() {
                   />
                 ) : (
                   <>
-                    <Table className={driverFilter === "all" ? "min-w-[760px]" : "min-w-[880px]"}>
+                    <Table className={cn(driverFilter === "all" ? "min-w-[760px]" : "min-w-[880px]", TABLE_EDGE_CLASS)}>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
-                          <TableHead className="w-10 pl-4 sm:pl-6">#</TableHead>
+                          <TableHead className="w-10">#</TableHead>
                           <TableHead aria-sort={ariaSort(sort, "site")}>
                             <SortHeader label={t("Site")} sortKey="site" sort={sort} onSort={handleSort} />
                           </TableHead>
@@ -554,7 +549,7 @@ export default function RankingsPage() {
                           <TableHead className="text-right" aria-sort={ariaSort(sort, "trackers")}>
                             <SortHeader label={t("Trackers")} sortKey="trackers" sort={sort} onSort={handleSort} />
                           </TableHead>
-                          <TableHead className="pr-4 sm:pr-6" aria-sort={ariaSort(sort, "lastAnalyzed")}>
+                          <TableHead aria-sort={ariaSort(sort, "lastAnalyzed")}>
                             <SortHeader
                               label={t("Last analyzed")}
                               sortKey="lastAnalyzed"
@@ -571,29 +566,21 @@ export default function RankingsPage() {
                           const driverScore = driverFilter === "all" ? null : driverScoreForSite(site, driverFilter)
                           return (
                             <TableRow key={site.domain}>
-                              <TableCell className="py-3 pl-4 text-sm tabular-nums text-muted-foreground sm:pl-6">
+                              <TableCell className="tabular-nums text-muted-foreground">
                                 {index + 1}
                               </TableCell>
-                              <TableCell className="py-3">
-                                <button
-                                  type="button"
-                                  onClick={() => openSiteDetails(site.domain)}
-                                  title={`${t("View details")}: ${site.domain}`}
-                                  aria-label={`${t("View details")}: ${site.domain}`}
-                                  className="block max-w-[220px] truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                >
-                                  {site.domain}
-                                </button>
-                                {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+                              <TableCell>
+                                <SiteLink domain={site.domain} onOpen={openSiteDetails} className="max-w-[220px]" />
+                                {subtitle && <p className={cn("mt-0.5", UI.mutedText)}>{subtitle}</p>}
                               </TableCell>
-                              <TableCell className="py-3">
+                              <TableCell>
                                 <div className="flex items-center gap-2">
                                   <ScoreBadge wss={site.wss} />
                                   <span className="text-xs text-muted-foreground">{t(bandFor(site.wss))}</span>
                                 </div>
                               </TableCell>
                               {driverFilter !== "all" && (
-                                <TableCell className="py-3">
+                                <TableCell>
                                   {driverScore !== null ? (
                                     <div className="flex items-center gap-2">
                                       <ScoreBadge wss={driverScore} />
@@ -604,10 +591,10 @@ export default function RankingsPage() {
                                   )}
                                 </TableCell>
                               )}
-                              <TableCell className="py-3 text-right text-sm tabular-nums">{site.findings}</TableCell>
-                              <TableCell className="py-3 text-right text-sm tabular-nums">{site.trackerCount}</TableCell>
+                              <TableCell className="text-right tabular-nums">{site.findings}</TableCell>
+                              <TableCell className="text-right tabular-nums">{site.trackerCount}</TableCell>
                               <TableCell
-                                className="whitespace-nowrap py-3 pr-4 text-sm text-muted-foreground sm:pr-6"
+                                className="whitespace-nowrap text-muted-foreground"
                                 title={exactDate ?? undefined}
                               >
                                 {relativeTime(site.lastAnalyzed)}
@@ -617,7 +604,7 @@ export default function RankingsPage() {
                         })}
                       </TableBody>
                     </Table>
-                    <div className="flex flex-col gap-2 border-t px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between sm:px-6">
+                    <TableFooter>
                       <div className="space-y-1">
                         <p>
                           {t("Showing {{shown}} of {{total}} sites", {
@@ -640,7 +627,7 @@ export default function RankingsPage() {
                           {t("Show all {{count}} sites", { count: sortedSites.length })}
                         </Button>
                       )}
-                    </div>
+                    </TableFooter>
                   </>
                 )}
                 </div>

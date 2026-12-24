@@ -135,7 +135,8 @@ export function NotificationDropdown() {
                     <Bell className="h-4 w-4" aria-hidden="true" />
                     {unreadCount > 0 && (
                         <Badge
-                            className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs bg-destructive text-destructive-foreground border-0"
+                            variant="destructive"
+                            className="absolute -top-1 -right-1 h-5 w-5 justify-center p-0"
                         >
                             {unreadCount > 99 ? '99+' : unreadCount}
                         </Badge>

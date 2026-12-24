@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { FlaskConical, Layers, Lightbulb, Moon, Sun } from "lucide-react"
 
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
-import { Badge } from "@/components/ui/badge"
+import { StatusBadge } from "@/components/traceguard/status-badge"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Toaster, toast } from "@/components/ui/toast"
@@ -319,9 +319,9 @@ function PreviewApp() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-semibold leading-none">
                 TraceGuard
-                <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-medium uppercase tracking-wide">
+                <StatusBadge tone="neutral" className="uppercase tracking-wide">
                   Prototype lab
-                </Badge>
+                </StatusBadge>
               </div>
               <p className="mt-1 hidden text-xs text-muted-foreground sm:block">
                 Your Footprint, demo data

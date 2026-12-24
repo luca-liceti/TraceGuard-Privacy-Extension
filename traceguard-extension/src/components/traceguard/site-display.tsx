@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { getSafetyConfig } from "@/lib/risk-utils"
+import { getSafetyConfig, getSafetyLevel } from "@/lib/risk-utils"
+import { safetyTone, StatusBadge } from "@/components/traceguard/status-badge"
 import { cn } from "@/lib/utils"
 
 /**
@@ -28,16 +29,13 @@ export function ScoreBadge({ wss }: { wss: number | null }) {
 
     const config = getSafetyConfig(wss)
     return (
-        <span
+        <StatusBadge
+            tone={safetyTone(getSafetyLevel(wss))}
             title={t("Site score {{score}} of 100 ({{label}})", { score: wss, label: t(config.label) })}
-            className={cn(
-                "inline-flex min-w-9 items-center justify-center rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
-                config.bgColor,
-                config.color
-            )}
+            className="min-w-7 justify-center px-2 font-semibold tabular-nums"
         >
             {wss}
-        </span>
+        </StatusBadge>
     )
 }
 
@@ -54,18 +52,26 @@ export function SiteLink({
     onOpen,
     variant = "text",
     className,
+    stopPropagation = false,
 }: {
     domain: string
     onOpen: (domain: string) => void
     variant?: "text" | "chip"
     className?: string
+    stopPropagation?: boolean
 }) {
     const { t } = useTranslation()
     const label = `${t("View details")}: ${domain}`
     return (
         <button
             type="button"
-            onClick={() => onOpen(domain)}
+            onClick={(event) => {
+                if (stopPropagation) event.stopPropagation()
+                onOpen(domain)
+            }}
+            onKeyDown={(event) => {
+                if (stopPropagation) event.stopPropagation()
+            }}
             title={label}
             aria-label={label}
             className={cn(
@@ -114,7 +120,7 @@ export function SortHeader<K extends string>({
             type="button"
             onClick={() => onSort(sortKey)}
             className={cn(
-                "-ml-1 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                "-ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1 py-0.5 text-xs font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
                 active ? "text-foreground" : "text-muted-foreground"
             )}
         >

@@ -2,7 +2,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 import { BadgeCheck, Server, AlertTriangle, CircleCheck, Globe, Activity, Cookie, FileText, Key, XCircle, ThumbsDown, Info, Network, Fingerprint } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { SafetyLevelBadge, StatusBadge } from "@/components/traceguard/status-badge"
 import { Button } from "@/components/ui/button"
 import {
     Accordion,
@@ -283,9 +283,10 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
             <CardHeader className="p-4 pb-4 border-b">
                 <div className="flex items-center justify-between">
                     <CardTitle className="text-sm">{t("Website Safety")}</CardTitle>
-                    <Badge className={`${getSafetyConfig(currentSiteWSS).bgColor} ${getSafetyConfig(currentSiteWSS).borderColor} ${getSafetyConfig(currentSiteWSS).color} shadow-none font-medium`}>
-                        {t(getSafetyConfig(currentSiteWSS).label)}
-                    </Badge>
+                    <SafetyLevelBadge
+                        level={getSafetyConfig(currentSiteWSS).level}
+                        label={t(getSafetyConfig(currentSiteWSS).label)}
+                    />
                 </div>
                 <div className={`text-3xl font-bold tabular-nums ${getSafetyConfig(currentSiteWSS).color} flex items-center gap-2 mt-1`}>
                     {getWSSIcon(currentSiteWSS)}
@@ -408,9 +409,9 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                         <div className="flex flex-wrap justify-end gap-1">
                                                             {currentSite?.detectionDetails?.input?.types && currentSite.detectionDetails.input.types.length > 0 ? (
                                                                 currentSite.detectionDetails.input.types.map(type => (
-                                                                    <span key={type} className="rounded-full border border-border/60 bg-muted/60 px-1.5 py-0 text-[10px] font-medium capitalize">
+                                                                    <StatusBadge key={type} tone="neutral" className="capitalize">
                                                                         {t(type)}
-                                                                    </span>
+                                                                    </StatusBadge>
                                                                 ))
                                                             ) : (
                                                                 <span className="font-medium">{t("None")}</span>
@@ -537,7 +538,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                                 </div>
                                                                             );
                                                                         })}
-                                                                        <p className="pt-1 text-[10px] text-muted-foreground">
+                                                                        <p className="pt-1 text-xs text-muted-foreground">
                                                                             {t('No ToS;DR rating. Generated on this device by {{model}} · {{date}}.', {
                                                                                 model: visiblePolicyReport.model,
                                                                                 date: new Date(visiblePolicyReport.generatedAt).toLocaleDateString(i18n.language),
