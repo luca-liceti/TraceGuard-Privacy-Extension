@@ -16,6 +16,14 @@ describe('SiteGradesSummary', () => {
         expect(screen.queryByText('Good')).not.toBeInTheDocument()
     })
 
+    it('keeps the two grades side by side', () => {
+        const { container } = render(<SiteGradesSummary safety={96} data={90} />)
+
+        const grid = container.querySelector('dl')
+        expect(grid).toHaveClass('grid-cols-2')
+        expect(grid).not.toHaveClass('grid-cols-1')
+    })
+
     it('names a missing grade instead of showing a question mark', () => {
         render(<SiteGradesSummary safety={null} data={80} />)
 

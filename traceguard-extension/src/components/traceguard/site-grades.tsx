@@ -8,11 +8,12 @@ import { cn } from "@/lib/utils"
 const SCALE_CLASS = cn("font-normal", UI.mutedText)
 
 /**
- * The two site grades as two compact summary tiles.
+ * The two site grades as two compact summary tiles, always side by side.
  *
  * Each tile shows the grade name and its score out of 100, colored by band.
- * The shared metric primitive owns the label and number scale. A missing
- * grade names that state instead of showing a bare question mark.
+ * The shared metric primitive owns the label and number scale. The side panel
+ * is narrow, so stacking the tiles wastes most of each row. A missing grade
+ * names that state instead of showing a bare question mark.
  */
 function GradeValue({ score }: { score: number | null }) {
     const { t } = useTranslation()
@@ -43,8 +44,8 @@ export function SiteGradesSummary({ safety, data }: { safety: number | null; dat
     ]
 
     return (
-        <div className="@container mt-3 max-w-sm">
-            <MetricGrid className="grid-cols-1 gap-2 @[280px]:grid-cols-2">
+        <div className="mt-3 max-w-sm">
+            <MetricGrid className="grid-cols-2 gap-2">
                 {grades.map(({ label, score }) => (
                     <MetricItem
                         key={label}
