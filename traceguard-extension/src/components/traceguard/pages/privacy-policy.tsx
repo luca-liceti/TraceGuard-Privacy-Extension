@@ -8,22 +8,22 @@ const HIGHLIGHTS = [
   {
     icon: ChartNoAxesColumn,
     title: "Zero Telemetry",
-    description: "We don't collect usage statistics, analytics, or behavioral data.",
+    description: "No usage statistics, analytics, or behavioral data.",
   },
   {
     icon: LaptopMinimal,
     title: "Local Processing",
-    description: "All tracker detection and score calculations happen directly on your device.",
+    description: "Tracker detection and score calculations run on your device.",
   },
   {
     icon: ClipboardX,
     title: "No PII Collection",
-    description: "We detect when you type sensitive info to protect you, but we never read or save the actual content.",
+    description: "We detect sensitive inputs but never read or save what you type.",
   },
   {
     icon: SlidersHorizontal,
     title: "Your Data, Your Control",
-    description: "You can easily review, export, or permanently delete all your stored data from the Settings page at any time.",
+    description: "Review, export, or permanently delete stored data in Settings at any time.",
   },
 ] as const
 
@@ -39,19 +39,50 @@ export default function PrivacyPolicyPage() {
 
       <section className="space-y-4 leading-relaxed text-muted-foreground">
         <p>
-          {t("TraceGuard analyzes the pages you visit locally in your browser to provide privacy and website-safety scores. It stores analysis results, including domain names, timestamps, detector results, score history, settings, and PII ")}<strong>{t("field types")}</strong>{t(" that you choose to enter. It never reads, stores, or transmits the contents of form fields, passwords, cookie values, or other entered personal data.")}
+          {t("TraceGuard analyzes the pages you visit locally in your browser to provide privacy and website-safety scores.")}
         </p>
 
         <p>
-          {t("TraceGuard is local-first. It downloads public tracker, cookie-list, and ToS;DR database updates, and automatically refreshes a signed threat feed. Those shared update requests contain no browsing, account, or other user data. Optional Live Rating Lookup can send a site's domain to ToS;DR. Optional local AI summaries send selected analysis facts to Ollama on your device. TraceGuard does not use analytics, telemetry, or advertising SDKs, and does not sell your data. Analysis data is stored locally in Chrome extension storage; sensitive history is encrypted after you unlock the vault.")}
+          {t("It stores analysis results: domain names, timestamps, detector results, score history, settings, and PII field types.")}
         </p>
 
         <p>
-          {t("Local Policy Reports are off by default. When enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard fetches up to four policy pages without cookies or site credentials; each policy host receives an ordinary request and can observe network metadata, including your IP address. If fetched HTML has no readable policy text, one inactive tab may open briefly as a fallback using your browser session. It may send applicable cookies and appear in history, and is closed after reading. Up to 30,000 characters of policy text and its page address are sent only to Ollama on this device. The report is saved locally for seven days, is provisional, and does not change the site's score. Turning the feature off deletes saved reports.")}
+          {t("It never reads, stores, or transmits field contents, passwords, cookie values, or other entered personal data.")}
         </p>
 
         <p>
-          {t("You can review, export, or clear locally stored data from TraceGuard Settings. Contact the publisher through the Chrome Web Store listing for privacy questions.")}
+          {t("TraceGuard downloads public tracker, cookie-list, and ToS;DR updates plus a signed threat feed. These requests contain no browsing or account data.")}
+        </p>
+
+        <p>
+          {t("Live Rating Lookup sends a site domain to ToS;DR. Local AI summaries send selected analysis facts to Ollama on this device.")}{" "}
+          {t("TraceGuard has no analytics, telemetry, ads, or data sales.")}
+        </p>
+
+        <p>
+          {t("Analysis data stays in Chrome extension storage. Sensitive history is encrypted after you unlock the vault.")}
+        </p>
+
+        <p>
+          {t("Local Policy Reports are off by default. When enabled, viewing an unrated site in the popup or side panel starts a report if no saved report exists and a capable Ollama model is loaded.")}
+        </p>
+
+        <p>
+          {t("TraceGuard fetches up to four policy pages without cookies or site credentials. Each host sees an ordinary request, including your IP address.")}
+        </p>
+
+        <p>
+          {t("If the HTML has no readable policy text, one inactive tab may open briefly using your browser session. It may send cookies and appear in history, then closes after reading.")}
+        </p>
+
+        <p>
+          {t("Up to 30,000 characters of policy text and its page address go only to Ollama on this device. Reports are saved locally for seven days, are provisional, and never change the site's score.")}
+        </p>
+
+        <p>{t("Turning the feature off deletes saved reports.")}</p>
+
+        <p>
+          {t("Review, export, or clear stored data in Settings. Contact the publisher through the Chrome Web Store listing for privacy questions.")}
         </p>
       </section>
 

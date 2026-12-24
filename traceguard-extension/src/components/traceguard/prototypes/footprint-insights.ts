@@ -249,10 +249,10 @@ export function topCompanyToLookInto(insights: CompanyInsight[]): CompanyInsight
 export function companyAdviceText(insight: CompanyInsight, t: (key: string) => string): string {
   const labels = insight.watcher.categories.map(category => categoryLabelKey(category).toLowerCase())
   if (labels.includes("advertising") || labels.includes("fingerprinting")) {
-    return t("Limit ad tracking on the sites where it appears: decline optional cookies, opt out of personalized ads where a site asks, and clear cookies for sites you no longer use.")
+    return t("Limit ad tracking: decline optional cookies, opt out of personalized ads, and clear cookies for old sites.")
   }
   if (labels.includes("social")) {
-    return t("Limit social tracking on the sites where it appears: decline optional cookies, and check each site's privacy settings for embedded social plugins.")
+    return t("Limit social tracking: decline optional cookies and check privacy settings for social plugins.")
   }
   if (labels.includes("analytics")) {
     return t("Decline optional analytics cookies on the sites where it appears.")

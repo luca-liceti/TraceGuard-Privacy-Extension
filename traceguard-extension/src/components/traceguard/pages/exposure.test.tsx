@@ -121,7 +121,7 @@ describe('allow control on Your Footprint', () => {
 
         // The footer explains what allowing does, so the control never reads as
         // deleting data or as a block.
-        expect(await screen.findByText('Allowing a site trusts it for safety only. It does not excuse a weak data grade. Nothing is deleted.')).toBeInTheDocument()
+        expect(await screen.findByText('Allowing a site trusts it for safety only, not its data grade. Nothing is deleted.')).toBeInTheDocument()
 
         const allow = await screen.findByRole('button', { name: 'Allow: once.com' })
         // The control stays disabled until the stored allow list has loaded.
@@ -360,7 +360,7 @@ describe('site-first ledger', () => {
             await screen.findByRole('heading', { name: 'Close your account on unlisted.example' })
         ).toBeInTheDocument()
         expect(
-            screen.getByText("TraceGuard has no deletion guide for this site. You can still prepare a request and send it to the site's privacy contact.")
+            screen.getByText("No deletion guide for this site. You can still prepare a request for the site's privacy contact.")
         ).toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'Open privacy policy' })).toHaveAttribute(
             'href',
@@ -379,12 +379,12 @@ describe('site-first ledger', () => {
         renderPage()
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
-            'Account deletion guides could not be loaded. You can still prepare a request from any site row.'
+            'Could not load deletion guides. You can still prepare a request from any site row.'
         )
         const close = await screen.findByRole('button', { name: 'Close account: once.com' })
         fireEvent.click(close)
         expect(
-            await screen.findByText("The account deletion guide could not be loaded. You can still prepare a request and send it to the site's privacy contact.")
+            await screen.findByText("The deletion guide could not be loaded. You can still prepare a request for the site's privacy contact.")
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Copy request' })).toBeInTheDocument()
 

@@ -243,7 +243,7 @@ describe("PrivacyPlanCard", () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Privacy defaults set: personal-info checks and alerts on, live rating lookup and local AI off, activity logs kept 7 days."
+        "Privacy defaults set: personal-info checks and alerts on, live rating lookup and local AI off, logs kept 7 days."
       )
     ).toBeInTheDocument()
     expect(screen.getAllByText("2 removal drafts prepared.")).toHaveLength(2)

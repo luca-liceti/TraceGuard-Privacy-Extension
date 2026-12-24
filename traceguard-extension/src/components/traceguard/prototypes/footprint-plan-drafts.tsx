@@ -59,7 +59,7 @@ export function RemovalDraftsDialog({
           <DialogTitle>{t("Removal requests")}</DialogTitle>
           <DialogDescription>
             {t(
-              "A prepared message for each site. Copy one into the site's contact form or email to its privacy contact, and add your account details if the site needs them."
+              "Prepared message per site. Copy it into the site's contact form or email its privacy contact."
             )}
           </DialogDescription>
         </DialogHeader>

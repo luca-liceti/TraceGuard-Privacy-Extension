@@ -694,7 +694,7 @@ export function DataTable({
     <Card>
       <CardHeader>
         <CardTitle>{t("Activity Log")}</CardTitle>
-        <CardDescription>{t("Every site visit with its score and detected signals. Click a domain to open its details.")}</CardDescription>
+        <CardDescription>{t("Every site visit with its score and signals. Click a domain to open details.")}</CardDescription>
       </CardHeader>
       <CardContent className="p-0">
       {/* ── Toolbar ──────────────────────────────────────────────────────── */}

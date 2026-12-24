@@ -54,13 +54,13 @@ export default function HelpPage() {
     practical: "Practical checks for common problems.",
     permissionsDescription: "What the browser permissions are used for.",
     websiteAccess: "Website access",
-    websiteAccessDescription: "Page access is used to inspect visible site signals, identify form field types, and observe resources needed for local analysis. TraceGuard does not save the text you enter.",
+    websiteAccessDescription: "Uses page content to inspect signals, field types, and resources. TraceGuard does not save what you type.",
     tabs: "Tabs and side panel",
-    tabsDescription: "Tab access follows the active site and opens the dashboard for setup or when you choose it. A local policy report may briefly open one inactive tab only when a page needs browser rendering. The sidePanel permission lets the extension show its side panel when selected.",
+    tabsDescription: "Tab access follows the active site and opens the dashboard when chosen. A policy report may briefly open one inactive fallback tab.",
     localStorage: "Local storage",
-    localStorageDescription: "Storage keeps settings, site analysis, activity records, and score history on this device. Vault data is encrypted after you set a Master Password.",
+    localStorageDescription: "Stores settings, site analysis, activity records, and score history on this device. Vault data is encrypted.",
     optionalRequests: "Optional requests",
-    optionalRequestsDescription: "Live Rating Lookup sends a site domain to ToS;DR when enabled. When Local Policy Reports is enabled, viewing an unrated site starts a report automatically if no saved report exists and a capable Ollama model is loaded. It fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If browser rendering is needed, one inactive tab may open as a fallback using your normal session and may send applicable cookies. Policy text goes only to Ollama on your device.",
+    optionalRequestsDescription: "Live Rating Lookup sends a domain to ToS;DR. Policy reports fetch pages directly; hosts see metadata; fallback tabs may use your session.",
     moreHelp: "Need more help?",
     reportDescription: "Report a reproducible problem or suggest an improvement.",
     searchEmpty: "Try another search term or clear your search.",
@@ -87,26 +87,26 @@ export default function HelpPage() {
       password: "I forgot my Master Password",
     },
     answers: {
-      analyze: "TraceGuard checks sites you visit for known trackers, cookies, form fields, browser security signals, and available community privacy-policy ratings. Results are estimates based on the signals available to the extension.",
-      dashboard: "The side panel shows your current privacy score and the active site's details. The dashboard shows your history, trends, site rankings, and footprint summary. You can choose whether the extension icon opens the side panel or popup in Settings → Appearance.",
+      analyze: "TraceGuard checks visited sites for trackers, cookies, form fields, security headers, and privacy ratings. Results are estimates, not guarantees.",
+      dashboard: "The side panel shows your score and active site. The dashboard shows history, trends, rankings, and footprint. Choose the icon action in Settings → Appearance.",
       blocking: "TraceGuard reports detected privacy and safety signals. It does not block trackers, requests, or websites.",
-      ups: "The User Privacy Score (UPS) is about personal data you enter. It starts at 100. Entering data at a site that is weak on data or safety adds cost and lowers the score. Marking a closed account or deleted data as done removes that site's cost and raises the score. Time alone does not change it. The score covers this browser since you installed TraceGuard.",
-      wss: "Each site has two separate grades, never averaged. Safe from scams uses blacklist reputation and sensitive forms. Respects your data uses trackers, cookies, fingerprinting, and privacy policy. The older combined score still appears in detector details. These grades describe signals in the checks available; they are not a guarantee that a site is safe.",
-      scoreChange: "The score falls when PII Detection identifies personal data entered at a site with a weak grade. It rises when you mark a closed account or deleted data as done in Your Footprint. A sent request does not change it. Visiting a site alone does not lower it. The score never reaches zero.",
-      missingRating: "Community ratings are available only for services in the bundled ToS;DR data. You can enable Live Rating Lookup in Settings → Privacy to request a current rating by sending that site's domain to ToS;DR.",
-      trackers: "TraceGuard matches observed scripts and resources against locally available tracker data. A detection is a signal that a resource is associated with tracking, not proof of what data it collected.",
-      pii: "PII means personally identifiable information. Detection checks recognized form fields and can warn when sensitive information is entered on a site with a low safety score. TraceGuard does not read or save the text you type into a field.",
-      vault: "Your master password encrypts private logs and other vault data stored by TraceGuard. The encryption key stays in temporary browser session storage while the vault is unlocked. If you forget the password, it cannot be recovered.",
-      stored: "TraceGuard stores your settings, site analysis cache, detector logs, score history, and any enabled activity records in browser extension storage. Vault data is encrypted when the vault is set up. You can review, export, or delete stored data in Settings.",
-      network: "Most checks run on this device using bundled data. Optional Live Rating Lookup sends a site's domain to ToS;DR. Optional local AI summaries send selected analysis facts to Ollama on your device. When Local Policy Reports is enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard fetches up to four policy pages without cookies or site credentials; those policy hosts receive ordinary requests and can observe network metadata. If static HTML cannot be read, one inactive tab may open as a fallback using your browser's normal session, possibly sending applicable cookies and appearing in history. Policy text and its page address go only to Ollama on your device.",
-      ai: "When enabled, a summary request sends selected site analysis facts to an Ollama service on your device. Overview summaries use aggregate counts and a limited list of site domains, visits, and scores. They do not send page text or sensitive field types. Ollama must be running and allow the extension origin.",
-      report: "When Local Policy Reports is enabled, TraceGuard automatically starts a provisional estimate for unrated sites shown in the popup or side panel if no saved report exists and a capable Ollama model is loaded. It fetches policy pages without cookies or site credentials when possible, then sends the selected text to Ollama on your device. If browser rendering is needed, one inactive tab may open as a fallback using your normal session. The model picks from a fixed list of cases and points at the sentence that supports each one; the score and grade come from those cases. The report is not a ToS;DR rating and never changes the site's score.",
-      blank: "Reload the extension from the browser's Extensions page, then reopen the panel. If it stays blank, open Settings → About and copy diagnostics to help find the error.",
-      update: "The score changes when you enter recognized personal data at a weak site and when you mark an account closed or data deleted. Visiting sites alone does not change it. Check that PII Detection is enabled in Settings → Privacy.",
-      wrong: "Detection depends on locally bundled lists and the signals visible to the extension. A missing tracker or rating does not prove there is no risk. Check when the site's analysis was last updated, and use Settings → About to copy diagnostics if the issue persists.",
-      liveLookup: "Live Rating Lookup is optional and sends the site's domain to ToS;DR. Confirm it is enabled in Settings → Privacy, then retry on a service with a ToS;DR listing. A service without a community rating may still have no result.",
-      model: "Start Ollama on this device, confirm the selected model is installed, and allow this extension's origin with OLLAMA_ORIGINS=chrome-extension://*, then restart Ollama. Open Settings → Privacy and use the refresh button beside the model list. For policy reports, use a model sized for the job: qwen3.5:9b is functional from 10 GB of GPU memory, gemma4:12b is better from 12 GB, and gemma4:26b is outstanding from 24 GB. The summary default qwen3.5:0.8b cannot do policy reports.",
-      password: "The Master Password cannot be recovered. The reset option on the vault screen deletes the encrypted vault data so you can create a new one. Export anything you still need before resetting, if you can unlock the vault.",
+      ups: "The User Privacy Score (UPS) starts at 100. It falls when weak sites receive personal data and rises when you mark closures done. Time alone does not change it. It covers this browser since install.",
+      wss: "WSS means two grades, never averaged: Safe from scams (blacklist, forms) and Respects your data (trackers, cookies, fingerprinting, policy). The older combined score stays in details.",
+      scoreChange: "The score falls when PII Detection finds personal data at a weak site. It rises when you mark a closure done; sent requests do not count. Visiting alone does not change it. It never reaches zero.",
+      missingRating: "Community ratings cover services in bundled ToS;DR data. Enable Live Rating Lookup in Settings → Privacy to request a current rating by sending the site's domain to ToS;DR.",
+      trackers: "TraceGuard matches observed scripts and resources against local tracker data. A detection is a signal of tracking, not proof of what data was collected.",
+      pii: "PII means personally identifiable information. Detection checks recognized form fields and can warn on low-scoring sites. TraceGuard does not read or save what you type.",
+      vault: "Your Master Password encrypts private logs and vault data. The key stays in temporary browser session storage while unlocked. If you forget it, it cannot be recovered.",
+      stored: "TraceGuard stores settings, site analysis, detector logs, score history, and activity records in browser storage. Vault data is encrypted. Review, export, or delete it in Settings.",
+      network: "Most checks use bundled data. Live Rating Lookup sends a domain to ToS;DR. Local AI and policy reports use Ollama on this device; policy hosts see your IP, and a fallback tab may use your session.",
+      ai: "When enabled, summaries send selected analysis facts to Ollama on this device. Overviews use counts and up to five site domains. No page text or field names are sent.",
+      report: "Local Policy Reports estimates unrated sites with a local Ollama model. It may fetch policy pages or use one fallback tab, cites text, never changes scores, and is not a ToS;DR rating.",
+      blank: "Reload the extension from the Extensions page and reopen the panel. If it stays blank, copy diagnostics from Settings → About.",
+      update: "The score changes when you enter recognized personal data at a weak site or mark a closure done. Visiting alone does not change it. Check that PII Detection is on.",
+      wrong: "Detection depends on local lists and visible signals. A missing tracker or rating does not prove safety. Check when the site was last scanned, then copy diagnostics from Settings → About.",
+      liveLookup: "Live Rating Lookup sends a site domain to ToS;DR. Enable it in Settings → Privacy, then retry a service with a ToS;DR listing.",
+      model: "Start Ollama, install the model, set OLLAMA_ORIGINS=chrome-extension://*, then restart Ollama and refresh the list in Settings → Privacy. Policy reports need a 9B+ model, not 0.8B.",
+      password: "The Master Password cannot be recovered. Reset from the vault screen to delete encrypted vault data and create a new one. Export what you need first if you can.",
     },      categories: {
       trackers: "Trackers & Personal Information",
       vault: "Privacy Vault & Stored Data",
@@ -364,15 +364,15 @@ export default function HelpPage() {
           <PageSectionHeading
             icon={Shield}
             title={t("Report a company that ignores your deletion request")}
-            description={t("TraceGuard cannot contact a site for you. These steps help you escalate a request you already sent.")}
+            description={t("TraceGuard cannot contact sites. These steps help you escalate a request you sent.")}
           />
           <Card>
             <CardContent className="space-y-3 p-6 text-sm leading-relaxed text-muted-foreground">
               <ol className="list-decimal space-y-2 pl-5">
-                <li>{t("Keep your request and any reply or ticket number. Send the request again from the email address on the account if you can.")}</li>
-                <li>{t("In the EU or UK, you can complain to your country's data protection authority. In the US, you can report to the Federal Trade Commission or your state attorney general. Elsewhere, contact your local privacy or consumer authority.")}</li>
-                <li>{t("Include the site name, the date you asked, and what you asked them to delete. Do not send passwords, one-time codes, or full card numbers.")}</li>
-                <li>{t("The site's handovers stay in your open cost and your score stays down until you mark the account done. That is honest: TraceGuard cannot verify a deletion.")}</li>
+                <li>{t("Keep your request and any reply or ticket number. Retry from the account's email address if you can.")}</li>
+                <li>{t("In the EU or UK, contact your data protection authority. In the US, contact the FTC or your state attorney general. Elsewhere, contact your local consumer authority.")}</li>
+                <li>{t("Include the site name, date, and what you asked them to delete. Never send passwords, one-time codes, or full card numbers.")}</li>
+                <li>{t("Handovers stay in your open cost until you mark the account done. TraceGuard cannot verify a deletion.")}</li>
               </ol>
             </CardContent>
           </Card>

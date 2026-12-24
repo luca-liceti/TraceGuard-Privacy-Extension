@@ -337,7 +337,7 @@ export function CompanyBoundaryNote({ className }: { className?: string }) {
   const { t } = useTranslation()
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
-      {t("TraceGuard records the companies that loaded on your sites. It cannot remove them from those sites. Each company's advice lists actions you take in your browser and on the sites themselves.")}
+      {t("TraceGuard records which companies loaded on your sites. It cannot remove them, but lists actions you can take.")}
     </p>
   )
 }

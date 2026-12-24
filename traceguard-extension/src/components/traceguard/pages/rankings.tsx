@@ -284,7 +284,7 @@ function DetectorBreakdown({
           )
         })}
         <p className="border-t pt-3 text-xs text-muted-foreground">
-          {t("Scores run from 0 to 100. Higher is safer. Each detector adds a weighted part to the site score. Unrated privacy policies are left out of the score and the policy average.")}
+          {t("Scores run from 0 to 100; higher is safer. Each detector adds a weighted part. Unrated policies are left out.")}
         </p>
       </CardContent>
     </Card>
@@ -614,7 +614,7 @@ export default function RankingsPage() {
                           . {t("Sorted by {{sort}}", { sort: sortDescription })}.
                         </p>
                         <p>
-                          {t("Findings are recorded detector events from your browsing history; repeat visits add more.")}
+                          {t("Findings are detector events from your browsing history; repeat visits add more.")}
                         </p>
                       </div>
                       {sortedSites.length > visibleSites.length && (

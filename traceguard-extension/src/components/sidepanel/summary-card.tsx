@@ -43,7 +43,7 @@ export function SummaryCard({ request, compact = false }: { request: SummaryRequ
             <CardHeader className={compact ? 'p-4 pb-2' : undefined}>
                 <CardTitle className={compact ? 'text-sm' : undefined}>{t('On-device summary')}</CardTitle>
                 <CardDescription className={compact ? 'text-xs' : undefined}>
-                    {t('Uses stored findings and browsing patterns. Checks for invented details. Runs only through Ollama on this device. Form entries mean typing began, not that data was submitted.')}
+                    {t('Ollama on this device checks stored findings for invented details. Entries mean typing began, not submission.')}
                 </CardDescription>
             </CardHeader>
             <CardContent className={compact ? 'space-y-2 p-4 pt-2' : 'space-y-2'}>

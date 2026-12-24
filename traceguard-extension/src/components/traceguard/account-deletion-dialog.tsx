@@ -180,15 +180,15 @@ export function AccountDeletionDialog({
           <DialogDescription>
             {guide
               ? t(
-                  "If you have an account on {{domain}}, here is what the JustDeleteMe directory lists for closing it.",
+                  "If you have an account on {{domain}}, here is the JustDeleteMe guide for closing it.",
                   { domain }
                 )
               : directoryFailed
                 ? t(
-                    "The account deletion guide could not be loaded. You can still prepare a request and send it to the site's privacy contact."
+                    "The deletion guide could not be loaded. You can still prepare a request for the site's privacy contact."
                   )
                 : t(
-                    "TraceGuard has no deletion guide for this site. You can still prepare a request and send it to the site's privacy contact."
+                    "No deletion guide for this site. You can still prepare a request for the site's privacy contact."
                   )}
           </DialogDescription>
         </DialogHeader>
@@ -294,7 +294,7 @@ export function AccountDeletionDialog({
           )}
           {failed && (
             <p role="alert" className="text-sm text-destructive">
-              {t("Could not copy the removal request. Select the message below and copy it by hand.")}
+              {t("Could not copy the request. Select the message below and copy it by hand.")}
             </p>
           )}
 
@@ -307,7 +307,7 @@ export function AccountDeletionDialog({
 
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
-              "Copy the request and send it yourself from your email or the site's contact form. TraceGuard cannot close the account or check what the site deletes."
+              "Copy the request and send it yourself. TraceGuard cannot close the account or check what the site deletes."
             )}
           </p>
 
@@ -316,7 +316,7 @@ export function AccountDeletionDialog({
               <p className="text-sm font-medium">{t("Marked by you")}</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t(
-                  "TraceGuard cannot confirm what a site deletes. Closing an account also clears its handovers in your Privacy Score after you mark it done. Backups and legal records can stay."
+                  "TraceGuard cannot confirm deletion. Marking done clears the site's handovers; backups and legal records may stay."
                 )}
               </p>
               <div className="flex flex-wrap items-center gap-2">
@@ -343,10 +343,10 @@ export function AccountDeletionDialog({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                {t("A sent request does not change the score. Done is your word that the account is closed or the data is deleted.")}
+                {t("A sent request does not change the score. Done means the account is closed or data deleted.")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t("If the site ignores you, you can report it to a privacy regulator or your local consumer authority.")}{" "}
+                {t("If the site ignores you, report it to a privacy regulator or consumer authority.")}{" "}
                 <a
                   href="#/help?topic=report-company"
                   onClick={() => onOpenChange(false)}

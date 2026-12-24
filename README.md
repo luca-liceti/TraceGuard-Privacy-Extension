@@ -5,30 +5,30 @@
 [![CI](https://github.com/luca-liceti/TraceGuard-Privacy-Extension/actions/workflows/ci.yml/badge.svg)](https://github.com/luca-liceti/TraceGuard-Privacy-Extension/actions/workflows/ci.yml)
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Available-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/traceguard-privacy-extens/memioiifpdmcllgojjglncadobmhdhlo)
 
-TraceGuard is a powerful, real-time privacy scoring and auditing Chrome Extension. It empowers users with transparent insights into how websites interact with their data, helping them make informed decisions about their digital footprint.
+TraceGuard is a Chrome extension that scores the privacy and safety of sites you visit. It shows what sites track you and what personal data you hand over, using data kept on your device.
 
-## Why TraceGuard is Useful
+## What TraceGuard Shows
 
-Unlike traditional blockers that operate silently, TraceGuard provides transparent, quantified privacy analysis through two innovative metrics:
-- **Website Safety Score (WSS)**: A 0-100 safety rating for every site visited based on reputation, tracking, cookies, input fields, and policy strength.
-- **User Privacy Score (UPS)**: A status score derived from the personal data you have entered and how risky each site was. It falls when you hand data to a risky site, and recovers slowly as older entries age.
+TraceGuard shows two scores instead of silently blocking requests:
+- **Website Safety Score (WSS)**: A 0 to 100 score per site from reputation, tracking, cookies, input fields, and policy. The dashboard shows two separate grades, Safe from scams and Respects your data.
+- **User Privacy Score (UPS)**: A status score from the personal data you entered and how risky each site was. It falls when you hand data to a risky site and rises when you mark an account or data deletion done. Time alone does not change it.
 
 ### Key Features
 - **Real-Time Tracker Detection**: Identifies third-party trackers using a curated list plus bundled databases (DuckDuckGo Tracker Radar, EasyPrivacy, Disconnect).
-- **PII Monitoring**: Detects sensitive form inputs and warns you when you start typing into one on a low-trust site. The warning shows what the ledger already knows: whether this site already holds that field type, how many other sites do, and what else the site holds. The detector fires on the first character entered into a field, never on the value itself.
-- **Cookie Auditing**: Detects tracking cookies from `Set-Cookie` headers and the DOM, cookie names and metadata only, never values (no `cookies` permission required).
-- **Policy Grading**: Bundled ToS;DR ratings, optional live lookups, and off-by-default local policy reports for unrated sites when no saved report exists and a capable Ollama model is loaded.
-- **Footprint Ledger**: A dashboard page showing what you have handed over, by field type and site, plus which tracker companies covered how much of your browsing. Built entirely from data already stored locally.
-- **Account Closing**: Every row in your footprint can open a close-account dialog. Sites covered by the bundled JustDeleteMe directory get its difficulty rating, English steps, deletion or help page link, and an email link when a deletion address is listed. Every site gets a ready-made request to copy, and sites outside the directory also link to their privacy policy when one is on record.
-- **Weekly Privacy Digest**: A once-a-week summary of recent personal-info entries, low-scoring sites, and tracker companies from data already on the device. It appears as an in-app toast, opens Your Footprint where the digest sits at the top, and is also kept in the notification list. Turn it off in Settings, **Notifications**.
-- **Modern Dashboard**: An interactive, responsive control center built with React, Vite, Tailwind CSS, and shadcn/ui.
-- **Local-First**: Core analysis runs on-device, with no accounts or telemetry. Optional AI uses your local Ollama server; optional policy reports fetch policy pages from the sites being checked. Sensitive data is encrypted behind a master password (the "vault").
+- **PII Monitoring**: Detects sensitive form inputs on the first character, never the value, and warns on low-trust sites. Warnings show what the ledger already knows about the site.
+- **Cookie Auditing**: Detects tracking cookies from `Set-Cookie` headers and the DOM, with names and metadata only and no cookie values.
+- **Policy Grading**: Bundled ToS;DR ratings, optional live lookups, and off-by-default local policy reports for unrated sites.
+- **Footprint Ledger**: Shows what you handed over by field type and site, plus which tracker companies covered your browsing. Built from locally stored data.
+- **Account Closing**: Every footprint row opens a close-account dialog. Listed sites get JustDeleteMe difficulty, steps, and links; every site gets a ready request to copy.
+- **Weekly Privacy Digest**: A weekly summary of handovers, low-scoring sites, and tracker companies from local data. Shown as a toast, at the top of Your Footprint, and in notifications.
+- **Modern Dashboard**: An interactive, responsive dashboard built with React, Vite, Tailwind CSS, and shadcn/ui.
+- **Local-First**: Core analysis runs on-device with no accounts or telemetry. Optional AI uses local Ollama, and policy reports fetch policy pages from the sites checked. Vault data is encrypted.
 
 ## What TraceGuard does not do
 
 - **It does not block anything.** TraceGuard observes and scores. It has no blocking permission, and a request recorded as blocked was blocked by your browser or by another extension.
 - **It never sees what you type.** It records the type of field you interacted with, never the value, and it records on the first keystroke, so an abandoned form looks the same as a submitted one.
-- **It has no account, backend, or telemetry.** Optional ToS;DR lookups reveal the requested site domain to ToS;DR. When Local Policy Reports is enabled, TraceGuard requests policy pages directly from those sites; the static fetch omits cookies, but a rendered-tab fallback may use your browser session and send applicable cookies. Policy text and selected summary facts go only to Ollama on your device.
+- **It has no account, backend, or telemetry.** Optional ToS;DR lookups send the requested site domain to ToS;DR. Local Policy Reports fetches policy pages from those sites; a fallback tab may use your browser session and cookies. Policy text and selected summary facts go only to Ollama on your device.
 - **It cannot see what a site did with your data afterwards**, or whether you reuse passwords. It can open an account deletion page and prepare a request, but it cannot close an account or confirm that a site deleted anything.
 
 ## Screenshots

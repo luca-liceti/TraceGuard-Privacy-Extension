@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.1
+
+**What was fixed**
+
+- Settings descriptions, About details, help answers, privacy policy paragraphs, dialogs, page descriptions, and README summaries are shorter and easier to scan. Stale score decay notes in the docs now match current behavior. A test now enforces the length limits so long descriptions do not return.
+
 ## v1.37.0
 
 **What's new**

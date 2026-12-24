@@ -428,7 +428,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   <AlertDialogHeader>
                     <AlertDialogTitle>{t("Reset vault?")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("Reset TraceGuard to factory defaults? This permanently deletes ALL data and you'll create a new Master Password.")}
+                      {t("Reset TraceGuard to factory defaults? This deletes ALL data and creates a new Master Password.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

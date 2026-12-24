@@ -135,7 +135,7 @@ export function FootprintPageHeader({
   return (
     <PageHeader
       title={t("Your Footprint")}
-      description={t("What you have handed over, and which tracker companies loaded on those sites. Built from your own browsing, stored only on this device.")}
+      description={t("What you handed over, and which tracker companies loaded there. Stored on this device.")}
       meta={meta}
     />
   )
@@ -147,7 +147,7 @@ export function FootprintEmptyState() {
     <EmptyStateCard
       icon={ShieldCheck}
       title={t("Nothing to show yet")}
-      description={t("This page fills in as you browse. It lists the personal data you enter, the sites that received it, and the companies whose trackers loaded alongside.")}
+      description={t("As you browse, this page lists data you enter, the sites that received it, and tracker companies.")}
     />
   )
 }
@@ -499,7 +499,7 @@ export function AllowNote({ className }: { className?: string }) {
   const { t } = useTranslation()
   return (
     <p className={cn("text-xs text-muted-foreground", className)}>
-      {t("Allow marks a site you trust. New personal-info entries there get no penalty. Nothing is deleted, and past entries stay in this list.")}
+      {t("Allow trusts a site for safety only. New personal-info entries get no penalty; nothing is deleted.")}
     </p>
   )
 }

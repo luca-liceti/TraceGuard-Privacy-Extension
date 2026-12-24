@@ -1407,7 +1407,7 @@ async function askForSiteConfirmation(
             bodySuffix: i18n.t('and this site doesn\u2019t meet our security checks. Make sure it\u2019s the real site before entering anything.'),
             confirm: i18n.t('Trust this site'),
             notSure: i18n.t('Keep warning me'),
-            note: i18n.t('Trusting this site adds it to your allow list and treats it as trusted for safety only. A weak data grade still costs. Closing the account later can clear it.'),
+            note: i18n.t('Trusting this site adds it to your allow list for safety only. A weak data grade still costs. Closing the account later can clear it.'),
             added: i18n.t('Added to allow list'),
             addedNote: i18n.t('{{domain}} was added to your allow list. It is trusted for safety only.', { domain: event.site }),
         };

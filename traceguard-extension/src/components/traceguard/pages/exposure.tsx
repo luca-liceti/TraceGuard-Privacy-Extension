@@ -202,7 +202,7 @@ function AllowNote() {
     const { t } = useTranslation()
     return (
         <p className="text-xs text-muted-foreground">
-            {t("Allowing a site trusts it for safety only. It does not excuse a weak data grade. Nothing is deleted.")}
+            {t("Allowing a site trusts it for safety only, not its data grade. Nothing is deleted.")}
         </p>
     )
 }
@@ -452,7 +452,7 @@ export default function ExposurePage() {
         <>
             <PageHeader
                 title={t("Your Footprint")}
-                description={t("What you have handed over, and which tracker companies loaded on those sites. Built from your own browsing, stored only on this device.")}
+                description={t("What you handed over, and which tracker companies loaded on those sites. Stored on this device.")}
                 meta={!isLoading && report.totals.sitesVisited > 0
                     ? (report.totals.sitesVisited === 1
                         ? t("Based on one site analyzed on this device.")
@@ -466,7 +466,7 @@ export default function ExposurePage() {
                     className="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
                 >
                     <span>
-                        {t("Account deletion guides could not be loaded. You can still prepare a request from any site row.")}
+                        {t("Could not load deletion guides. You can still prepare a request from any site row.")}
                     </span>
                     <Button
                         variant="outline"
@@ -487,7 +487,7 @@ export default function ExposurePage() {
                 <EmptyStateCard
                     icon={ShieldCheck}
                     title={t("Nothing to show yet")}
-                    description={t("This page fills in as you browse. It lists the personal data you enter, the sites that received it, and the companies whose trackers loaded alongside.")}
+                    description={t("As you browse, this page lists the personal data you enter, the sites that received it, and tracker companies.")}
                 />
             ) : (
                 <Card>
@@ -507,7 +507,7 @@ export default function ExposurePage() {
                                             ? t("Every site where you entered personal data. Click a column to sort.")
                                             : tab === 'trackers'
                                                 ? t("Ranked by how many sites you visited loaded each company.")
-                                                : t("Share of page loads on this browser since install. A page load is a visit, not a handover of personal data.")}
+                                                : t("Share of page loads since install. A page load is a visit, not a handover.")}
                                     </CardDescription>
                                 </div>
                                 <TabsList className="w-full flex-wrap sm:w-auto">
@@ -932,7 +932,7 @@ export default function ExposurePage() {
                                         </ul>
                                         <TableFooter>
                                             <span>
-                                                {t("Based on {{count}} page loads recorded on this browser since install. Visits are not handovers.", { count: traffic.totalVisits })}
+                                                {t("Based on {{count}} page loads since install. Visits are not handovers.", { count: traffic.totalVisits })}
                                             </span>
                                         </TableFooter>
                                     </>

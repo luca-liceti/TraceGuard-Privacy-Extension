@@ -66,7 +66,7 @@ export function ExportDataDialog({
                 type: "success",
                 title: t("Data Exported"),
                 description: encrypt
-                    ? t("Your data has been exported and can be restored with your vault password.")
+                    ? t("Your data was exported and can be restored with your vault password.")
                     : t("Your data has been exported in plaintext."),
             })
         } catch (e) {
@@ -96,7 +96,7 @@ export function ExportDataDialog({
                 <DialogHeader>
                     <DialogTitle>{t("Export Data")}</DialogTitle>
                     <DialogDescription>
-                        {t("Export a JSON backup of all your data. It is encrypted with your vault password by default.")}
+                        {t("Export a JSON backup of all your data, encrypted with your vault password by default.")}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -143,7 +143,7 @@ export function ExportDataDialog({
 
                     {!encrypt && (
                         <p className="break-words rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-                            {t("Without encryption, this file contains your browsing analysis in plaintext. Anyone who opens it can read it.")}
+                            {t("Without encryption, anyone who opens this file can read your browsing analysis.")}
                         </p>
                     )}
 

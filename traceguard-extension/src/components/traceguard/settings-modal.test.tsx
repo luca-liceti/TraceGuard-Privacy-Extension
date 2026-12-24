@@ -90,7 +90,7 @@ describe('settings modal', () => {
         // Content-driven wrapping replaces the old fixed-width container query, so
         // the controls never stretch across the card to fill leftover space.
         expect(clearCard).toHaveClass('flex-wrap')
-        expect(within(clearCard as HTMLElement).getByText('Clear activity logs or reset your privacy score and its history')).toBeInTheDocument()
+        expect(within(clearCard as HTMLElement).getByText('Clear logs, or reset your privacy score and history.')).toBeInTheDocument()
         expect(within(clearCard as HTMLElement).getByRole('button', { name: 'Clear Activity Logs' })).not.toHaveClass('w-full')
     })
 
@@ -183,7 +183,7 @@ describe('settings modal', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Delete All Data' }))
 
         const confirmation = await screen.findByRole('alertdialog')
-        expect(within(confirmation).getByText(/all TraceGuard data stored in this browser/i)).toBeInTheDocument()
+        expect(within(confirmation).getByText(/all TraceGuard data in this browser/i)).toBeInTheDocument()
         expect(within(confirmation).queryByText(/delete your account/i)).not.toBeInTheDocument()
     })
 

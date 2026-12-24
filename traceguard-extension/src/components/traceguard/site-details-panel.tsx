@@ -314,7 +314,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-trackers" className={sectionClass('trackers')}>
                             <SectionTitle icon={Activity}>{t("Trackers")}</SectionTitle>
-                            <SectionDescription>{t("Companies that follow your activity across websites to build a profile about you.")}</SectionDescription>
+                            <SectionDescription>{t("Companies that follow you across sites to build a profile.")}</SectionDescription>
 
                             {enriched?.trackers ? (() => {
                                 const { items, summary } = enriched.trackers
@@ -431,7 +431,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-cookies" className={sectionClass('cookies')}>
                             <SectionTitle icon={Cookie}>{t("Cookies")}</SectionTitle>
-                            <SectionDescription>{t("Small files websites store on your device. Some are necessary, others track you for ads.")}</SectionDescription>
+                            <SectionDescription>{t("Files sites store on your device. Some are needed; others track you for ads.")}</SectionDescription>
 
                             {enriched?.cookies ? (() => {
                                 const { items, summary } = enriched.cookies
@@ -579,7 +579,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-network" className={sectionClass('network')}>
                             <SectionTitle icon={Network}>{t("Third-Party Connections")}</SectionTitle>
-                            <SectionDescription>{t("Other companies and servers this page shared data with during your visit.")}</SectionDescription>
+                            <SectionDescription>{t("Other companies and servers this page shared data with.")}</SectionDescription>
 
                             {hasNetwork ? (() => {
                                 const { summary } = enriched!.networkRequests
@@ -680,7 +680,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-inputs" className={sectionClass('inputs')}>
                             <SectionTitle icon={Key}>{t("Personal Data Fields")}</SectionTitle>
-                            <SectionDescription>{t("Forms on this page that ask for sensitive info like passwords, emails, or credit cards.")}</SectionDescription>
+                            <SectionDescription>{t("Forms that ask for sensitive info like passwords, emails, or card numbers.")}</SectionDescription>
 
                             {inputsLegacy ? (() => {
                                 const sensitiveCount = inputsLegacy.sensitive || 0
@@ -735,7 +735,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-fingerprinting" className={sectionClass('fingerprinting')}>
                             <SectionTitle icon={Fingerprint}>{t("Fingerprinting")}</SectionTitle>
-                            <SectionDescription>{t("Techniques used to identify your device without cookies — harder to block and often invisible.")}</SectionDescription>
+                            <SectionDescription>{t("Techniques that identify your device without cookies, often invisibly.")}</SectionDescription>
 
                             {hasFingerprinting ? (() => {
                                 const { items, summary } = enriched!.fingerprinting
@@ -821,7 +821,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-reputation" className={sectionClass('reputation')}>
                             <SectionTitle icon={OctagonAlert}>{t("Reputation")}</SectionTitle>
-                            <SectionDescription>{t("Whether this site has been flagged as unsafe, malicious, or deceptive by security databases.")}</SectionDescription>
+                            <SectionDescription>{t("Whether security databases flag this site as unsafe or deceptive.")}</SectionDescription>
 
                             {reputationLegacy ? (() => {
                                 const isClean = reputationLegacy.status === 'Clean'
@@ -1028,7 +1028,7 @@ export function SiteDetailsPanel({
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-headers" className={sectionClass('headers')}>
                             <SectionTitle icon={Server}>{t("Connection Security")}</SectionTitle>
-                            <SectionDescription>{t("Protections the site uses to keep your connection safe from eavesdropping and tampering.")}</SectionDescription>
+                            <SectionDescription>{t("Protections this site uses against eavesdropping and tampering.")}</SectionDescription>
 
                             {hasHeaders ? (() => {
                                 const { items, summary } = enriched!.headers

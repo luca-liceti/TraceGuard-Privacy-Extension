@@ -293,7 +293,7 @@ export function FootprintAdvisor({
               {t("Companies to look into")}
             </CardTitle>
             <CardDescription>
-              {t("Which companies loaded on the most sites, and which of those sites carry warning signs. Open a company to see its sites and what you can do.")}
+              {t("Companies that loaded on the most sites, and which carry warning signs. Open one to see its sites and actions.")}
             </CardDescription>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -326,7 +326,7 @@ export function FootprintAdvisor({
                     </div>
                     <CompanyRiskChart insights={chartableCompanies} maxItems={6} />
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {t("Bar length is the number of your sites holding data that loaded the company. The highlighted part is sites flagged to review or scoring below {{threshold}}.", {
+                      {t("Bar length shows your sites holding data that loaded the company. Highlighted sites are flagged or score below {{threshold}}.", {
                         threshold: LOW_TRUST_WSS,
                       })}
                     </p>

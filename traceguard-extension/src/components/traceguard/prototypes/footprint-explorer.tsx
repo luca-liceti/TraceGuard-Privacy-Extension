@@ -433,7 +433,7 @@ export function FootprintExplorer({
               description={
                 reviewCount === 0
                   ? t("No site is flagged to review right now.")
-                  : t("Flagged because they might be forgotten, or because you entered data while they scored low. Remove what you no longer need on each site.")
+                  : t("Flagged to review, or data entered while the site scored low. Remove what you no longer need.")
               }
               aside={
                 ledger.length > 0 ? (
@@ -671,7 +671,7 @@ export function FootprintExplorer({
               </h2>
             </CardTitle>
             <CardDescription>
-              {t("Pick a data type to see the sites that hold it. A warning sign means the site is flagged to review or scores below {{threshold}}.", {
+              {t("Pick a data type to see sites that hold it. A warning sign means flagged or score below {{threshold}}.", {
                 threshold: LOW_TRUST_WSS,
               })}
             </CardDescription>
@@ -877,7 +877,7 @@ export function FootprintExplorer({
               </h2>
             </CardTitle>
             <CardDescription>
-              {t("Ranked by the warning signs on your sites or by how many sites loaded each company. Open one to see its sites and what you can do.")}
+              {t("Ranked by warning signs or by how many sites loaded each company. Open one to see sites and actions.")}
             </CardDescription>
           </div>
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:shrink-0">

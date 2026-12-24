@@ -668,7 +668,7 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Live Rating Lookup")}
-                            description={t("When a local rating is missing or over a week old, check ToS;DR for an update. Sends the site's domain.")}
+                            description={t("Check ToS;DR when a local rating is missing or over a week old. Sends the site domain.")}
                             controlId="cloud-tosdr-toggle"
                             controlOnMobileTop
                         >
@@ -684,7 +684,8 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Local AI Summaries")}
-                            description={t("Optional summaries run through Ollama on this device. Requests send site domains and analysis scores and counts. Overview summaries also send up to five visited domains. They do not send page text or personal-info field names.")}
+                            description={t("Optional Ollama summaries on this device. Sends domains, scores, and counts.")}
+                            note={t("Overview summaries also send up to five visited domains. No page text or field names.")}
                             controlId="local-summary-toggle"
                             controlOnMobileTop
                         >
@@ -699,7 +700,8 @@ export function SettingsModal() {
                         </SettingItem>
                         <SettingItem
                             label={t("Local Policy Reports")}
-                            description={t("When enabled and no saved report exists, TraceGuard automatically checks unrated sites shown in the popup or side panel if a policy-capable Ollama model is loaded. It fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If browser rendering is needed, one inactive tab may open as a fallback using your normal session, may send applicable cookies, and may appear in history. Up to 30,000 characters and the page address go only to Ollama on this device. Reports are provisional and do not change the site's score.")}
+                            description={t("Checks unrated policies with Ollama on this device. Reports never change scores.")}
+                            note={t("Fetches policy pages directly; a fallback tab may use your session and appear in history.")}
                             controlId="local-policy-report-toggle"
                             controlOnMobileTop
                         >
@@ -718,7 +720,7 @@ export function SettingsModal() {
                         {(enableLocalSummaries || enableLocalPolicyReports) && (
                             <SettingItem
                                 label={t("Ollama Model")}
-                                description={t("Choose an installed model. The list refreshes when Settings opens. Your saved choice remains visible if the model is unavailable.")}
+                                description={t("Choose an installed model. Saved choices stay visible when unavailable.")}
                                 controlId="local-summary-model"
                                 stacked
                                 note={ollamaModelsError
@@ -823,7 +825,7 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Safety Threshold")}
-                            description={t("Show a warning below this safety score. Sites at 20 or lower are always classed as critical.")}
+                            description={t("Warn below this safety score. Scores of 20 or lower are always critical.")}
                         >
                             <Select
                                 value={String(wssThreshold)}
@@ -847,7 +849,7 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Weekly digest")}
-                            description={t("Show a once-a-week summary of personal-info entries, low-scoring sites, and tracker companies. Computed on this device.")}
+                            description={t("Weekly summary of personal info, low-scoring sites, and tracker companies. Built on this device.")}
                             controlId="weekly-digest"
                             controlOnMobileTop
                         >
@@ -867,14 +869,14 @@ export function SettingsModal() {
                 <TabsContent value="domain-lists" className="min-w-0 w-full space-y-6 mt-0">
                     <SettingsSectionHeader
                         title={t("Allowed and flagged sites")}
-                        description={t("Set reputation overrides for specific domains. Allowed domains also exempt personal-info entries from risk penalties.")}
+                        description={t("Override reputation for domains. Allowed sites also skip personal-info penalties.")}
                     />
                     <Separator />
                     
                     <div className="space-y-6">
                         <div className="space-y-4">
                             <h4 className="text-base font-medium">{t("Allowed sites")}</h4>
-                            <p className="text-sm text-muted-foreground">{t("Reputation is set to clean. Personal-info entries are recorded without risk penalties or alerts.")}</p>
+                            <p className="text-sm text-muted-foreground">{t("Marks the site clean. Personal info is recorded with no penalty or alert.")}</p>
                             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                                 <Input 
                                     id="add-whitelist" 
@@ -929,7 +931,7 @@ export function SettingsModal() {
 
                         <div className="space-y-4">
                             <h4 className="text-base font-medium">{t("Flagged sites")}</h4>
-                            <p className="text-sm text-muted-foreground">{t("These domains receive a critical reputation score and are treated as high risk.")}</p>
+                            <p className="text-sm text-muted-foreground">{t("Marks the site critical and high risk.")}</p>
                             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                                 <Input 
                                     id="add-blacklist" 
@@ -993,7 +995,7 @@ export function SettingsModal() {
                     <div className="space-y-4">
                         <SettingItem
                             label={t("Data Retention")}
-                            description={t("Old activity logs will be automatically deleted after this period")}
+                            description={t("Delete old activity logs after this period.")}
                         >
                             <Select
                                 value={String(logRetentionDays)}
@@ -1018,8 +1020,8 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Ratings Refresh")}
-                            description={t("Refresh the privacy-ratings catalog on this schedule without revealing the sites you visit")}
-                            note={databaseRefreshDays === 0 ? t("With this off, ratings only refresh when the extension updates") : undefined}
+                            description={t("Refresh the ratings catalog on this schedule without sending visited sites.")}
+                            note={databaseRefreshDays === 0 ? t("Off: ratings update only when the extension updates.") : undefined}
                         >
                             <Select value={String(databaseRefreshDays)} onValueChange={(value) => {
                                 setDatabaseRefreshDays(Number(value) as 0 | 1 | 3 | 7 | 14 | 30)
@@ -1038,7 +1040,7 @@ export function SettingsModal() {
                         </SettingItem>
 
                         <p className="text-sm text-muted-foreground break-words">
-                            {t("The threat list updates automatically. This schedule only applies to the privacy-ratings catalog.")}
+                            {t("The threat list updates automatically. This schedule applies only to ratings.")}
                         </p>
 
                         {/* Storage Usage */}
@@ -1071,7 +1073,7 @@ export function SettingsModal() {
                         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                 <Label className="text-base font-medium">{t("Clear Data")}</Label>
-                                <p className="text-sm text-muted-foreground break-words">{t("Clear activity logs or reset your privacy score and its history")}</p>
+                                <p className="text-sm text-muted-foreground break-words">{t("Clear logs, or reset your privacy score and history.")}</p>
                              </div>
                             <div className="flex flex-wrap gap-2">
                                 <AlertDialog>
@@ -1084,7 +1086,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Clear Activity Logs?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("This will delete all of your recorded browsing activity logs. Your overall privacy score will remain intact.")}
+                                                 {t("Deletes all recorded browsing activity logs. Your privacy score stays the same.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1103,7 +1105,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Reset Privacy Score?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("This will reset your privacy score back to 100 and clear your historical score data. Activity logs will not be deleted.")}
+                                                 {t("Resets your privacy score to 100 and clears its history. Activity logs stay.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1118,7 +1120,7 @@ export function SettingsModal() {
                         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                 <Label className="text-base font-medium">{t("Reset to Defaults")}</Label>
-                                <p className="text-sm text-muted-foreground break-words">{t("Restore default settings. Activity logs and site lists stay unchanged.")}</p>
+                                <p className="text-sm text-muted-foreground break-words">{t("Restore defaults. Activity logs and site lists stay unchanged.")}</p>
                             </div>
                             <div className="flex justify-end">
                                 <AlertDialog>
@@ -1131,7 +1133,7 @@ export function SettingsModal() {
                                         <AlertDialogHeader>
                                             <AlertDialogTitle>{t("Reset settings to defaults?")}</AlertDialogTitle>
                                             <AlertDialogDescription>
-                                                {t("This will restore all settings to their factory values. Your activity logs and site lists will not be deleted.")}
+                                                {t("Restores all settings to factory values. Activity logs and site lists stay.")}
                                             </AlertDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
@@ -1146,7 +1148,7 @@ export function SettingsModal() {
                         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-destructive/50 bg-card p-4">
                             <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
                                  <Label className="text-base font-medium text-destructive">{t("Danger Zone")}</Label>
-                                 <p className="text-sm text-muted-foreground break-words">{t("Permanently remove all TraceGuard data from this browser")}</p>
+                                 <p className="text-sm text-muted-foreground break-words">{t("Delete all TraceGuard data from this browser.")}</p>
                              </div>
                             <div className="flex justify-end">
                                 <AlertDialog>
@@ -1159,7 +1161,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Are you absolutely sure?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("This removes all TraceGuard data stored in this browser, including activity, settings, and local vault data. It cannot be undone.")}
+                                                 {t("Deletes all TraceGuard data in this browser: activity, settings, and vault data. Cannot be undone.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1192,9 +1194,18 @@ export function SettingsModal() {
                             </div>
                         </div>
                         <Separator />
-                        <p className="text-sm text-muted-foreground">
-                            {t("TraceGuard stores site-analysis results, personal-info entry events, and privacy scores on this device. Local AI summaries send selected site and score details to Ollama on this device. When Local Policy Reports is enabled, viewing an unrated site in the popup or side panel starts a report automatically if no saved report exists and a capable Ollama model is loaded. TraceGuard first fetches up to four policy pages without cookies or site credentials; those hosts receive ordinary requests and can observe network metadata. If their static HTML cannot be read, it may briefly open one inactive tab as a fallback, using the browser's normal session and possibly sending applicable cookies or appearing in history. Policy text and its page address are sent only to Ollama on this device. Separately, the scheduled ToS;DR catalog refresh and signed threat-feed refresh download public data and do not include sites you visit. If Live Rating Lookup is on, TraceGuard sends a site's domain to ToS;DR when its local rating is missing or over a week old.")}
-                        </p>
+                        <div className="space-y-3 text-sm text-muted-foreground">
+                            <p>{t("TraceGuard stores analysis results, personal-info events, and privacy scores on this device.")}</p>
+                            <ul className="list-disc space-y-1 pl-5">
+                                <li>{t("Local AI summaries send selected site and score details to Ollama on this device.")}</li>
+                                <li>{t("Live Rating Lookup sends a site domain to ToS;DR when its rating is missing or stale.")}</li>
+                                <li>{t("Local Policy Reports fetches up to four policy pages.")}</li>
+                                <li>{t("Policy text and page address go only to Ollama on this device.")}</li>
+                                <li>{t("Policy hosts see request metadata, including your IP address.")}</li>
+                                <li>{t("A fallback tab may use your session, send cookies, and appear in history.")}</li>
+                                <li>{t("Scheduled feeds download public data and never include sites you visit.")}</li>
+                            </ul>
+                        </div>
                     </div>
 
                     <section aria-labelledby="diagnostics-heading" className="space-y-4 rounded-lg border bg-card p-4">
@@ -1204,7 +1215,7 @@ export function SettingsModal() {
                                     {t("Diagnostics")}
                                 </h4>
                                 <p className="break-words text-sm text-muted-foreground">
-                                    {t("Record local errors while you troubleshoot. The list clears when the browser restarts and is never sent anywhere.")}
+                                    {t("Record local errors for troubleshooting. Clears on browser restart and is never sent.")}
                                 </p>
                             </div>
                             <Switch

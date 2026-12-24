@@ -501,7 +501,7 @@ export function PrivacyPlanCard({
           ? {
               title: t("Add a content blocker"),
               tip: t(
-                "Choose one that works in your browser and lets you pause it on sites that stop working. It can stop many ad and tracker requests before they load."
+                "Choose one that works here and can pause on sites that break. It stops many ad and tracker requests early."
               ),
             }
           : {
@@ -576,7 +576,7 @@ export function PrivacyPlanCard({
           </CardTitle>
           <CardDescription>
             {t(
-              "What your browsing shows, and a short plan to lower your exposure. Apply the automatic setup, or take one step at a time."
+              "What your browsing shows, and a short plan to lower exposure. Apply automatic setup or take one step at a time."
             )}
           </CardDescription>
         </div>
@@ -637,7 +637,7 @@ export function PrivacyPlanCard({
                   <>
                     <p className="text-sm text-muted-foreground">
                       {t(
-                        "TraceGuard can add low-score sites to its Flagged sites list, apply its privacy defaults, and draft removal requests for you. You can undo this later."
+                        "TraceGuard can flag low-score sites, apply privacy defaults, and draft removal requests. You can undo this later."
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground">{previewOnlyNote}</p>
@@ -674,7 +674,7 @@ export function PrivacyPlanCard({
                     {autoConfig && (
                       <PlanStatusItem>
                         {t(
-                          "Privacy defaults set: personal-info checks and alerts on, live rating lookup and local AI off, activity logs kept 7 days."
+                          "Privacy defaults set: personal-info checks and alerts on, live rating lookup and local AI off, logs kept 7 days."
                         )}
                       </PlanStatusItem>
                     )}

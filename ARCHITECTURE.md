@@ -10,8 +10,8 @@ tracks the user's own footprint over time. Core analysis and storage run on the 
 backend, account, or telemetry. Optional network features can contact ToS;DR, Ollama on the same
 device, threat-feed hosts, and policy-page hosts, as described in `PRIVACY.md`. Two scores are produced:
 
-- **Website Safety Score (WSS)**, 0 to 100, per site, per analysis.
-- **User Privacy Score (UPS)**, 0 to 100, derived from the user's handovers rather than from browsing, and decaying with age.
+- **Website Safety Score (WSS)**, 0 to 100, per site, per analysis. Site cards show split safety and data grades; the combined score stays in detector details.
+- **User Privacy Score (UPS)**, 0 to 100, derived from the user's handovers rather than browsing. Time alone does not change it; new handovers or closure marks do.
 
 Code lives in `traceguard-extension/`. Build output is `traceguard-extension/dist/`, which is what
 Chrome loads.
@@ -129,25 +129,25 @@ and both caps appear in the `page_analysis_complete` audit trail.
 ### User Privacy Score
 
 The score is derived, not accumulated. `scoreUps` and `buildHandovers` in `src/lib/ups.ts` read the
-handover record (`crossSiteExposure` plus the `piiDetections` journal) and subtract the decayed cost
-of each live handover from 100. Visits contribute nothing, so which sites appear in someone's
-browsing cannot move the number. The worker recomputes it in `deriveUps` on every path that changes
-the record, and the daily cleanup alarm records a history point so the chart shows the rise from
-decay.
+handover record (`crossSiteExposure` plus the `piiDetections` journal), price each open handover by
+field sensitivity and current site grades, and turn the open cost into a score with a shrinking
+scale: `100 * UPS_MIDPOINT / (UPS_MIDPOINT + openCost)`. Visits contribute nothing, so which sites
+appear in someone's browsing cannot move the number. The worker recomputes it in `deriveUps` on
+every path that changes the record.
 
-- **Handover cost:** `handoverBaseWeight` is `basePenalty * (1 + (100 - WSS) / 100)`, so a handover
-  on a flawless site costs its base and one on the worst site costs double. Base penalties: SSN 10,
-  card 9, password 8, phone 5, email 4, address 3, security code 3, OTP 3, username 2, name 1.
+- **Handover cost:** `handoverBaseWeight` is `basePenalty * (1 + (100 - weakestGrade) / 100)`, so
+  a handover on a flawless site costs nothing and one on the worst site costs double. Base
+  penalties: SSN 10, card 9, password 8, phone 5, email 4, address 3, security code 3, OTP 3,
+  username 2, name 1. The allow list can raise only the safety side.
 - **Exemption:** `evaluatePIIEntry` in `src/lib/pii.ts` (threshold `SAFE_WSS_THRESHOLD`, 70) marks
   expected use exempt, so it is recorded but costs nothing. Exemptions are earned by evidence of
   legitimacy: the allow list, a government TLD, a curated or trusted domain, or a demonstrably safe
   site. A blacklisted site overrides every exemption.
-- **Decay:** `decayFactor` halves a handover's weight every `DECAY_HALF_LIFE_MS` (90 days) down to
-  `DECAY_FLOOR` (25% of its original cost), because an old exposure is less actionable but never
-  gone.
+- **No decay:** Time changes nothing. Data does not become safer because it is old. A handover
+  stays priced until a closure mark removes it.
 
-The score can only rise with time. Nothing deletes a handover, so it cannot be improved by editing
-the record. See `adr/0013-no-forget-action.md`.
+The score can only rise when a closure mark removes a handover. Nothing deletes a handover, so it
+cannot be improved by editing the record. See `adr/0013-no-forget-action.md`.
 
 ## Databases and feeds
 

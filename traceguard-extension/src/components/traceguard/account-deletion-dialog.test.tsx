@@ -67,7 +67,7 @@ describe("AccountDeletionDialog", () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "If you have an account on www.whatsapp.com, here is what the JustDeleteMe directory lists for closing it."
+        "If you have an account on www.whatsapp.com, here is the JustDeleteMe guide for closing it."
       )
     ).toBeInTheDocument()
     expect(screen.getByText("Medium")).toBeInTheDocument()
@@ -90,7 +90,7 @@ describe("AccountDeletionDialog", () => {
 
     expect(
       screen.getByText(
-        "Copy the request and send it yourself from your email or the site's contact form. TraceGuard cannot close the account or check what the site deletes."
+        "Copy the request and send it yourself. TraceGuard cannot close the account or check what the site deletes."
       )
     ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "JustDeleteMe" })).toHaveAttribute(
@@ -148,7 +148,7 @@ describe("AccountDeletionDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy request" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Could not copy the removal request. Select the message below and copy it by hand."
+      "Could not copy the request. Select the message below and copy it by hand."
     )
     expect(screen.getByText(/I would like to delete my account/)).toHaveTextContent(
       "www.whatsapp.com"
@@ -183,7 +183,7 @@ describe("AccountDeletionDialog", () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "TraceGuard has no deletion guide for this site. You can still prepare a request and send it to the site's privacy contact."
+        "No deletion guide for this site. You can still prepare a request for the site's privacy contact."
       )
     ).toBeInTheDocument()
 
@@ -203,7 +203,7 @@ describe("AccountDeletionDialog", () => {
 
     expect(
       screen.getByText(
-        "The account deletion guide could not be loaded. You can still prepare a request and send it to the site's privacy contact."
+        "The deletion guide could not be loaded. You can still prepare a request for the site's privacy contact."
       )
     ).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Open privacy policy" })).not.toBeInTheDocument()
