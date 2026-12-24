@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.9
+
+**What was fixed**
+
+- Removed the Expand All and Collapse All button from the dashboard Overview activity table. Each multi-visit site keeps its own row arrow to show its visits.
+
 ## v1.36.8
 
 **What was fixed**

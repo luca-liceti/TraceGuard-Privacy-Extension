@@ -13,8 +13,6 @@ import {
   ChevronsRightIcon,
   MoreVerticalIcon,
   DownloadIcon,
-  ChevronsDownUpIcon,
-  ChevronsUpDownIcon,
 } from "lucide-react"
 import { z } from "zod"
 import { toast } from "@/components/ui/toast"
@@ -637,8 +635,6 @@ export function DataTable({
 
   // Accordion expand state
   const [expandedDomains, setExpandedDomains] = React.useState<Set<string>>(new Set())
-  const allExpandable = pagedGroups.filter(g => g.visitCount > 1).map(g => g.domain)
-  const allExpanded = allExpandable.length > 0 && allExpandable.every(d => expandedDomains.has(d))
 
   const toggleDomain = (domain: string) => {
     setExpandedDomains(prev => {
@@ -647,14 +643,6 @@ export function DataTable({
       else next.add(domain)
       return next
     })
-  }
-
-  const toggleAll = () => {
-    if (allExpanded) {
-      setExpandedDomains(new Set())
-    } else {
-      setExpandedDomains(new Set(allExpandable))
-    }
   }
 
   const [exportDataOpen, setExportDataOpen] = React.useState(false)
@@ -745,22 +733,6 @@ export function DataTable({
               className="h-9 pl-8"
             />
           </div>
-          {/* Expand / Collapse All, only shown when there are multi-visit groups */}
-          {allExpandable.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleAll}
-              className="min-h-9 gap-1.5 text-xs"
-              aria-label={allExpanded ? t("Collapse All") : t("Expand All")}
-              title={allExpanded ? t("Collapse All") : t("Expand All")}
-            >
-              {allExpanded
-                ? <><ChevronsDownUpIcon className="size-3.5" /><span className="hidden sm:inline">{t("Collapse All")}</span></>
-                : <><ChevronsUpDownIcon className="size-3.5" /><span className="hidden sm:inline">{t("Expand All")}</span></>
-              }
-            </Button>
-          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
