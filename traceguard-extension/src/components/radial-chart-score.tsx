@@ -73,13 +73,13 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
   
   const timeText = timeRange === "1d" ? t("today") : timeRange === "7d" ? t("this week") : t("this month")
 
-  // The score is not a mystery number: it moves when personal data is entered on
-  // a risky site, and with the safety of the sites you visit. Naming the most
-  // recent handover that cost points is the attribution the reader needs, and it
-  // is recorded, so it does not have to be inferred.
-  const lastDrop = (piiEvents || [])
-    .filter(event => event.scoreImpact < 0 && event.timestamp >= targetDate.getTime())
+  // Name the most recent handover in the window. The score is now based on open
+  // weak-site handovers, so the old per-event point impact no longer measures
+  // a drop. The site and field type are still useful context.
+  const lastHandover = (piiEvents || [])
+    .filter(event => typeof event.site === 'string' && event.timestamp >= targetDate.getTime())
     .sort((a, b) => b.timestamp - a.timestamp)[0]
+  const openSites = state?.upsOpenSites ?? 0
 
   const hasHistory = Boolean(history && history.length > 0)
 
@@ -95,7 +95,7 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
           : "items-center p-6 pb-0"}
       >
         <CardTitle>{t("Privacy Score")}</CardTitle>
-        <CardDescription>{t("From the data you entered and how risky each site was")}</CardDescription>
+        <CardDescription>{t("Open handovers at weak sites lower it. Closing an account raises it.")}</CardDescription>
       </CardHeader>
       <CardContent
         className={hasHistory
@@ -195,13 +195,19 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
             {isUp ? <TrendingUp className="h-4 w-4 shrink-0" /> : <TrendingDown className="h-4 w-4 shrink-0" />}
           </div>
           <div className="leading-none text-muted-foreground text-center min-[480px]:text-left md:text-center">
-            {lastDrop
-              ? t("Last drop: {{points}} pts from {{fieldType}} on {{site}}", {
-                  points: Math.abs(lastDrop.scoreImpact),
-                  fieldType: t(lastDrop.fieldType),
-                  site: lastDrop.site,
+            {lastHandover
+              ? t("Last handover: {{fieldType}} on {{site}}", {
+                  fieldType: t(lastHandover.fieldType),
+                  site: lastHandover.site,
                 })
-              : t("No drop from data you entered {{period}}", { period: timeText })}
+              : t("No handover from data you entered {{period}}", { period: timeText })}
+          </div>
+          <div className="text-xs leading-none text-muted-foreground text-center min-[480px]:text-left md:text-center">
+            {openSites === 1
+              ? t("{{count}} site with open handovers", { count: openSites })
+              : t("{{count}} sites with open handovers", { count: openSites })}
+            {' · '}
+            {t("This browser, since install")}
           </div>
         </CardFooter>
       )}

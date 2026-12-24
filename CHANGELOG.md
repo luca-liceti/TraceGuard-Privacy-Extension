@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.35.2
+
+**What was fixed**
+
+- The Overview Privacy Score card now describes the closure-based score, names the last handover without an outdated point amount, and shows the number of sites with open handovers and that the score covers this browser since install.
+
 ## v1.35.1
 
 **What's new**
