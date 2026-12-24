@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.6
+
+**What was fixed**
+
+- The side panel Privacy Score card now shows the score out of 100, with the same "/ 100" scale as the site grades.
+
 ## v1.36.5
 
 **What was fixed**

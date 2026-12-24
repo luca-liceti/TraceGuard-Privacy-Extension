@@ -19,8 +19,11 @@ export function ScoreRing({ ups }: { ups: number }) {
                 <CardTitle className="text-sm">{t("Privacy Score")}</CardTitle>
             </CardHeader>
             <CardContent className="p-4 pt-0">
-                <div className={`text-3xl font-bold tabular-nums ${getStatusConfig(ups).color}`}>
-                    {ups}
+                <div className="flex items-baseline gap-1">
+                    <span className={`text-3xl font-bold tabular-nums ${getStatusConfig(ups).color}`}>
+                        {ups}
+                    </span>
+                    <span className="text-xs text-muted-foreground">/ 100</span>
                 </div>
                 <Progress value={progressUps} className="h-1.5 mt-2" />
             </CardContent>
