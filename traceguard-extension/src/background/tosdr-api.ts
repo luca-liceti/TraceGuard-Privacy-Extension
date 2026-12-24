@@ -61,7 +61,7 @@ interface TosDRResult {
  * - antigravity.google -> google (new-style brand TLD)
  * - example.co.uk -> example.co.uk
  */
-function extractMainDomain(url: string): string {
+export function extractMainDomain(url: string): string {
     try {
         const urlObj = new URL(url);
         const hostname = urlObj.hostname.toLowerCase();
@@ -79,7 +79,14 @@ function extractMainDomain(url: string): string {
         }
 
         // Handle common multi-part TLDs (co.uk, com.au, etc.)
-        const multiPartTLDs = ['co.uk', 'com.au', 'co.nz', 'co.jp', 'com.br', 'co.in', 'org.uk'];
+        const multiPartTLDs = [
+            'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au',
+            'co.nz', 'net.nz', 'org.nz', 'co.jp', 'ne.jp', 'or.jp', 'com.br',
+            'co.in', 'net.in', 'org.in', 'com.mx', 'com.ar', 'com.tr', 'com.cn',
+            'com.hk', 'com.sg', 'com.tw', 'co.kr', 'co.za', 'co.il', 'com.ua',
+            'co.ke', 'com.ng', 'com.ph', 'com.my', 'com.vn', 'com.pk', 'com.eg',
+            'com.sa', 'com.co', 'com.pe', 'com.ve', 'co.th',
+        ];
         for (const tld of multiPartTLDs) {
             if (hostname.endsWith('.' + tld)) {
                 return parts.slice(-3).join('.');

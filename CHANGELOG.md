@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.32.3
+
+**What was fixed**
+
+- Google no longer gets the privacy-policy rating of an unrelated service. The ToS;DR index now keeps the service that owns a domain over one that only lists a subdomain, so `google.com` maps to Google (grade E) instead of a service hosted on `sites.google.com`. The build script uses the same rule for future builds.
+- Domains with two-part suffixes such as `com.ua` and `co.ke` are now read correctly when looking up privacy-policy ratings.
+
 ## v1.32.2
 
 **What was fixed**

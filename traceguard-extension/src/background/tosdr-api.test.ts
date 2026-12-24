@@ -19,9 +19,19 @@ vi.mock('../lib/rate-limiter', () => ({
     rateLimiters: { tosdr: { execute: (fn: () => Promise<unknown>) => fn() } },
 }));
 
-import { checkTosDR, clearTosDRCache, refreshTosdrCatalog } from './tosdr-api';
+import { checkTosDR, clearTosDRCache, extractMainDomain, refreshTosdrCatalog } from './tosdr-api';
 import { getTosDRRecord, getTosdrCatalogMeta } from './services/database-loader';
 import { fetchWithTimeout } from '../lib/utils';
+
+describe('extractMainDomain', () => {
+    it('collapses subdomains to the main domain, including two-part public suffixes', () => {
+        expect(extractMainDomain('https://www.google.com/search?q=x')).toBe('google.com');
+        expect(extractMainDomain('https://sites.google.com/view/x')).toBe('google.com');
+        expect(extractMainDomain('https://shop.example.co.uk/cart')).toBe('example.co.uk');
+        expect(extractMainDomain('https://news.example.com.ua/story')).toBe('example.com.ua');
+        expect(extractMainDomain('https://example.co.ke/')).toBe('example.co.ke');
+    });
+});
 
 describe('checkTosDR', () => {
     beforeEach(async () => {

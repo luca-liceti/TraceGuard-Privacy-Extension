@@ -139,7 +139,14 @@ function normalizeDomain(raw) {
         if (parts.length === 2 && brandTLDs.includes(parts[1])) return parts[1];
 
         // Multi-part TLDs: example.co.uk -> "example.co.uk"
-        const multiPartTLDs = ['co.uk', 'com.au', 'co.nz', 'co.jp', 'com.br', 'co.in', 'org.uk'];
+        const multiPartTLDs = [
+            'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au',
+            'co.nz', 'net.nz', 'org.nz', 'co.jp', 'ne.jp', 'or.jp', 'com.br',
+            'co.in', 'net.in', 'org.in', 'com.mx', 'com.ar', 'com.tr', 'com.cn',
+            'com.hk', 'com.sg', 'com.tw', 'co.kr', 'co.za', 'co.il', 'com.ua',
+            'co.ke', 'com.ng', 'com.ph', 'com.my', 'com.vn', 'com.pk', 'com.eg',
+            'com.sa', 'com.co', 'com.pe', 'com.ve', 'co.th',
+        ];
         for (const tld of multiPartTLDs) {
             if (host.endsWith('.' + tld)) return parts.slice(-3).join('.');
         }
@@ -156,6 +163,27 @@ function normalizeDomain(raw) {
  * lands in the same file, and the shard number is recorded in the index so the
  * loader never has to reimplement this.
  */
+/**
+ * How strong a service's claim on a domain is. A URL on the domain itself
+ * (google.com) owns it; a URL on a subdomain (sites.google.com) is a weaker
+ * claim. Without this, a service hosted on a shared subdomain overwrote the
+ * real owner: Google was replaced by a service listing sites.google.com.
+ * Lower numbers win.
+ */
+function claimRank(rawUrl, domain) {
+    let host = String(rawUrl || '').toLowerCase().trim();
+    host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split('/')[0].split(':')[0];
+    host = host.replace(/^www\./, '');
+    return host === domain ? 0 : 1;
+}
+
+/** True when the new claim should replace the stored entry. */
+function strongerClaim(existingRank, newRank) {
+    if (newRank !== existingRank) return newRank < existingRank;
+    // Equal strength: keep the first service, matching catalog order.
+    return false;
+}
+
 function bucketFor(domain) {
     let hash = 0;
     for (let i = 0; i < domain.length; i++) {
@@ -373,6 +401,7 @@ async function buildDatabase() {
 
     const limit = MAX_SERVICES > 0 ? Math.min(MAX_SERVICES, candidates.length) : candidates.length;
     const indexEntries = {};
+    const claimRanks = {};
     const shards = Array.from({ length: SHARD_COUNT }, () => ({}));
 
     let fetched = 0;
@@ -464,6 +493,15 @@ async function buildDatabase() {
         // found, no rating" score.
         const score = grade ? gradeToScore(grade) : UNRATED_SCORE;
         for (const domain of domains) {
+            const rank = Math.min(
+                ...(service.urls || [])
+                    .filter((u) => normalizeDomain(u) === domain)
+                    .map((u) => claimRank(u, domain)),
+            );
+            if (claimRanks[domain] !== undefined
+                && !strongerClaim(claimRanks[domain], rank)) {
+                continue;
+            }
             const shard = bucketFor(domain);
             indexEntries[domain] = {
                 grade,
@@ -473,6 +511,7 @@ async function buildDatabase() {
                 shard,
                 serviceUpdatedAt: updatedAt,
             };
+            claimRanks[domain] = rank;
             shards[shard][domain] = { points, documents };
         }
     }
