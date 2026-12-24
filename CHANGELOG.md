@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.35.0
+
+**What's new**
+
+- Your Footprint now has a **Traffic** tab. It shows the share of page loads by company from the visits recorded on this browser since install, with each company's weakest data grade among its sites. The tab states that a page load is a visit, not a handover of personal data, and that visits are not handovers.
+
 ## v1.34.0
 
 **What's new**

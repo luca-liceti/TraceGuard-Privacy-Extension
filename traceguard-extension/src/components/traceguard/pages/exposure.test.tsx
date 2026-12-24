@@ -121,7 +121,7 @@ describe('allow control on Your Footprint', () => {
 
         // The footer explains what allowing does, so the control never reads as
         // deleting data or as a block.
-        expect(await screen.findByText('Allowing a site exempts it from the handover penalty. Nothing is deleted.')).toBeInTheDocument()
+        expect(await screen.findByText('Allowing a site trusts it for safety only. It does not excuse a weak data grade. Nothing is deleted.')).toBeInTheDocument()
 
         const allow = await screen.findByRole('button', { name: 'Allow: once.com' })
         // The control stays disabled until the stored allow list has loaded.

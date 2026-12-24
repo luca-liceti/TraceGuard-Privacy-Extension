@@ -35,6 +35,7 @@ import { sanitizeURL } from "@/lib/sanitize"
 import { buildWeeklyDigest } from "@/lib/digest"
 import type { WeeklyDigest } from "@/lib/digest"
 import { buildSiteLedger, categoryLabelKey } from "@/lib/exposure"
+import { buildTrafficSummary } from "@/lib/traffic"
 import type { SiteLedgerEntry, SurpriseReason } from "@/lib/exposure"
 import { storage } from "@/lib/storage"
 import type { UserSettings } from "@/lib/types"
@@ -56,7 +57,7 @@ import { cn } from "@/lib/utils"
  * the browsing they covered and expands to the sites each was seen on.
  */
 
-type TabKey = 'sites' | 'trackers'
+type TabKey = 'sites' | 'trackers' | 'traffic'
 type SortKey = 'site' | 'lastSeen' | 'score'
 type SortDir = 'asc' | 'desc'
 
@@ -354,6 +355,7 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
 export default function ExposurePage() {
     const { t, i18n } = useTranslation()
     const { report, siteCache, piiEvents, isLoading } = useExposureReport()
+    const traffic = React.useMemo(() => buildTrafficSummary(siteCache), [siteCache])
     const reasonLabel = useReasonLabel()
     const settings = useSettings()
     const threshold = settings?.wssThreshold ?? 60
@@ -508,7 +510,7 @@ export default function ExposurePage() {
 
             {isLoading ? (
                 <div className="text-sm text-muted-foreground"><LoadingSpinner label={t("Loading...")} /></div>
-            ) : !report.hasData ? (
+            ) : !report.hasData && !traffic.hasData ? (
                 <EmptyStateCard
                     icon={ShieldCheck}
                     title={t("Nothing to show yet")}
@@ -523,17 +525,22 @@ export default function ExposurePage() {
                                     <CardTitle>
                                         {tab === 'sites'
                                             ? t("Sites that hold your data")
-                                            : t("Tracker companies on your sites")}
+                                            : tab === 'trackers'
+                                                ? t("Tracker companies on your sites")
+                                                : t("Page loads by company")}
                                     </CardTitle>
                                     <CardDescription>
                                         {tab === 'sites'
                                             ? t("Every site where you entered personal data. Click a column to sort.")
-                                            : t("Ranked by how many sites you visited loaded each company.")}
+                                            : tab === 'trackers'
+                                                ? t("Ranked by how many sites you visited loaded each company.")
+                                                : t("Share of page loads on this browser since install. A page load is a visit, not a handover of personal data.")}
                                     </CardDescription>
                                 </div>
                                 <TabsList className="w-full flex-wrap sm:w-auto">
                                     <TabsTrigger value="sites">{t("Sites")} ({siteLedger.length})</TabsTrigger>
                                     <TabsTrigger value="trackers">{t("Tracker companies")} ({report.totals.organizations})</TabsTrigger>
+                                    <TabsTrigger value="traffic">{t("Traffic")} ({traffic.companies.length})</TabsTrigger>
                                 </TabsList>
                             </div>
                         </CardHeader>
@@ -890,6 +897,51 @@ export default function ExposurePage() {
                                                 shown: filteredWatchers.length,
                                                 total: report.totals.organizations,
                                             })}
+                                        </div>
+                                    </>
+                                )}
+                            </CardContent>
+                        </TabsContent>
+                        <TabsContent value="traffic" className="mt-0">
+                            <CardContent className="border-t p-0">
+                                {!traffic.hasData ? (
+                                    <p className="px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
+                                        {t("No page loads recorded yet.")}
+                                    </p>
+                                ) : (
+                                    <>
+                                        <ul className="divide-y">
+                                            {traffic.companies.slice(0, 12).map(company => (
+                                                <li key={company.company} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate text-sm font-medium">{company.company}</p>
+                                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                                            {company.siteCount === 1
+                                                                ? t("{{count}} site", { count: company.siteCount })
+                                                                : t("{{count}} sites", { count: company.siteCount })}
+                                                            {' · '}
+                                                            {company.visits === 1
+                                                                ? t("{{count}} page load", { count: company.visits })
+                                                                : t("{{count}} page loads", { count: company.visits })}
+                                                        </p>
+                                                    </div>
+                                                    <div className="w-full sm:w-40">
+                                                        <Progress value={company.share} className="h-1.5" aria-label={t("{{percent}}% of page loads", { percent: company.share })} />
+                                                    </div>
+                                                    <div className="flex items-center gap-2 text-right text-xs text-muted-foreground sm:w-40 sm:justify-end">
+                                                        <span className="tabular-nums">{t("{{percent}}%", { percent: company.share })}</span>
+                                                        <span
+                                                            className="rounded-full border px-2 py-0.5 font-medium text-foreground"
+                                                            title={t("Respects your data: weakest data grade among this company's sites")}
+                                                        >
+                                                            {company.dataGrade === null ? t("Data grade unknown") : t("Data {{score}}", { score: company.dataGrade })}
+                                                        </span>
+                                                    </div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <div className="border-t px-4 py-3 text-xs text-muted-foreground sm:px-6">
+                                            {t("Based on {{count}} page loads recorded on this browser since install. Visits are not handovers.", { count: traffic.totalVisits })}
                                         </div>
                                     </>
                                 )}
