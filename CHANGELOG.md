@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.1
+
+**What was fixed**
+
+- Updated DOMPurify to 3.5.2, parse5 to 8.1.1, and React Router to 7.18.8 to fix high-severity security advisories reported by the production dependency audit.
+
 ## v1.36.0
 
 **What was added**
