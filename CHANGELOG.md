@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.8
+
+**What was fixed**
+
+- The site grades in the details header and side panel are now a plain two-column summary. Each column shows only the grade name and its score out of 100, without boxes, band labels, or bars.
+
 ## v1.36.7
 
 **What was fixed**
