@@ -37,6 +37,7 @@
 
 import type { CrossSiteExposure, PIIDetectionEvent, SiteRiskData } from './types';
 import { SAFE_WSS_THRESHOLD } from './pii';
+import { siteGradesFor } from './scoring';
 
 // =============================================================================
 // TUNING CONSTANTS
@@ -166,6 +167,10 @@ export interface SiteLedgerEntry {
     domain: string;
     /** Site safety score from the cache, or null when the domain is not cached. */
     wss: number | null;
+    /** Safe from scams grade, or null when the domain has no breakdown. */
+    safetyGrade?: number | null;
+    /** Respects your data grade, or null when the domain has no breakdown. */
+    dataGrade?: number | null;
     /** Visits recorded in the site cache; 0 when the domain is no longer cached. */
     visitCount: number;
     /** Most recent entry of any data type here, or null if unknown. */
@@ -594,6 +599,8 @@ export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): Si
                 entry = {
                     domain: site.domain,
                     wss: null,
+                    safetyGrade: null,
+                    dataGrade: null,
                     visitCount: 0,
                     lastSeen: null,
                     fields: [],
@@ -623,6 +630,9 @@ export function buildSiteLedger({ report, siteCache }: BuildSiteLedgerInput): Si
     for (const entry of entries) {
         entry.surprising = entry.reasons.length > 0;
         entry.trackerCount = countSiteTrackers(siteCache?.[entry.domain]);
+        const grades = siteGradesFor(siteCache?.[entry.domain]);
+        entry.safetyGrade = grades.safety;
+        entry.dataGrade = grades.data;
     }
 
     entries.sort((a, b) => {

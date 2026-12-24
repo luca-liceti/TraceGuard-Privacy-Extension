@@ -679,6 +679,14 @@ export default function ExposurePage() {
                                                         </TableCell>
                                                         <TableCell className="py-3 text-right">
                                                             <ScoreBadge wss={site.wss} />
+                                                            {site.dataGrade != null && (
+                                                                <div
+                                                                    className="mt-1 whitespace-nowrap text-[11px] text-muted-foreground"
+                                                                    title={t("Respects your data: {{score}} of 100", { score: site.dataGrade })}
+                                                                >
+                                                                    {t("Data")} {site.dataGrade}
+                                                                </div>
+                                                            )}
                                                         </TableCell>
                                                         <TableCell className="py-3 text-right">
                                                             {deletionState.status !== 'loading' && (

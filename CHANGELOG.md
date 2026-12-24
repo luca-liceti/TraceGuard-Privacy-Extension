@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.33.0
+
+**What's new**
+
+- Each site now has two separate grades, never averaged: **Safe from scams** (blacklist reputation and sensitive forms) and **Respects your data** (trackers, cookies, fingerprinting, and privacy policy). The side panel shows both above the existing score, and Your Footprint shows the data grade beside the score. A poor or missing policy lowers only the data grade; plain HTTP lowers only the safety grade.
+- A site with a password, card, or SSN form and no rated policy can no longer get a good safety grade. This keeps a fresh phishing page from reading as safe now that the policy score belongs to the data grade.
+
 ## v1.32.3
 
 **What was fixed**

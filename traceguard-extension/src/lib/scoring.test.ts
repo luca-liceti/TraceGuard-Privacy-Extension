@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateFingerprintingScore, calculateTrackingScore, calculateWSS, explainWSS, MAX_WSS_WITHOUT_HTTPS, MAX_WSS_WITHOUT_POLICY, POLICY_MISSING_SCORE, POLICY_UNRATED_SCORE } from './scoring';
+import { calculateFingerprintingScore, calculateSiteGrades, calculateTrackingScore, calculateWSS, explainWSS, isWeakGrade, MAX_DATA_WITHOUT_POLICY, MAX_SAFETY_UNVERIFIED_FORM, MAX_SAFETY_WITHOUT_HTTPS, MAX_WSS_WITHOUT_HTTPS, MAX_WSS_WITHOUT_POLICY, POLICY_MISSING_SCORE, POLICY_UNRATED_SCORE, siteGradesFor } from './scoring';
 import type { ScoreBreakdown } from './types';
 
 const perfect: ScoreBreakdown = {
@@ -106,6 +106,53 @@ describe('explainWSS', () => {
                 expect(calculateWSS(breakdown)).toBe(explainWSS(breakdown).total);
             }
         }
+    });
+});
+
+describe('calculateSiteGrades', () => {
+    it('keeps the two grades separate instead of averaging them', () => {
+        const grades = calculateSiteGrades({ ...perfect, reputation: 20, tracking: 100, policy: 80 });
+        expect(grades.safety).toBeLessThan(60);
+        expect(grades.data).toBeGreaterThan(80);
+    });
+
+    it('lowers only the data grade when the policy is poor', () => {
+        const strong = calculateSiteGrades({ ...perfect, policy: 100 });
+        const poor = calculateSiteGrades({ ...perfect, policy: 20 });
+        expect(poor.safety).toBe(strong.safety);
+        expect(poor.data).toBeLessThan(strong.data);
+    });
+
+    it('lowers only the safety grade on plain HTTP', () => {
+        const secure = calculateSiteGrades(perfect, { secure: true });
+        const insecure = calculateSiteGrades(perfect, { secure: false });
+        expect(insecure.safety).toBe(MAX_SAFETY_WITHOUT_HTTPS);
+        expect(insecure.data).toBe(secure.data);
+    });
+
+    it('does not let a site with a sensitive form and no rated policy read safe', () => {
+        const grades = calculateSiteGrades({ ...perfect, input: 65, policy: POLICY_UNRATED_SCORE });
+        expect(grades.safety).toBe(MAX_SAFETY_UNVERIFIED_FORM);
+        const missing = calculateSiteGrades({ ...perfect, input: 65, policy: POLICY_MISSING_SCORE });
+        expect(missing.safety).toBe(MAX_SAFETY_UNVERIFIED_FORM);
+    });
+
+    it('caps the data grade when there is no policy at all', () => {
+        expect(calculateSiteGrades({ ...perfect, policy: POLICY_MISSING_SCORE }).data).toBe(MAX_DATA_WITHOUT_POLICY);
+    });
+
+    it('treats an unknown grade as weak and a grade at the line as good', () => {
+        expect(isWeakGrade(null)).toBe(true);
+        expect(isWeakGrade(undefined)).toBe(true);
+        expect(isWeakGrade(59)).toBe(true);
+        expect(isWeakGrade(60)).toBe(false);
+    });
+
+    it('derives grades for an older cached site without stored grades', () => {
+        const grades = siteGradesFor({ breakdown: { ...perfect, tracking: 0 } });
+        expect(grades.safety).toBe(100);
+        expect(grades.data).toBeLessThan(100);
+        expect(siteGradesFor(undefined)).toEqual({ safety: null, data: null });
     });
 });
 

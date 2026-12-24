@@ -211,6 +211,10 @@ export interface ScoreBreakdown {
 export interface SiteRiskData {
     domain: string;              // The website's domain (e.g., "google.com")
     wss: number;                 // Website Safety Score (0-100, higher = safer)
+    /** Safe from scams grade, 0-100. Older cached entries omit it and derive it from breakdown. */
+    safetyGrade?: number;
+    /** Respects your data grade, 0-100. Older cached entries omit it and derive it from breakdown. */
+    dataGrade?: number;
     breakdown: ScoreBreakdown;   // Individual scores from each detector
     lastAnalyzed: number | string; // When we analyzed it (timestamp or ISO date string)
     visitCount?: number;         // How many times you've visited (optional)

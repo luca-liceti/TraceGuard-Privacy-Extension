@@ -39,7 +39,7 @@
  * =============================================================================
  */
 
-import { ScoreBreakdown } from './types';
+import { ScoreBreakdown, SiteRiskData } from './types';
 import { logEvent } from './diagnostics';
 
 export const WSS_WEIGHTS = {
@@ -79,6 +79,104 @@ export const MAX_WSS_WITHOUT_POLICY = 79;
  * is applied to the total rather than to one detector.
  */
 export const MAX_WSS_WITHOUT_HTTPS = 49;
+
+// =============================================================================
+// TWO SITE GRADES
+// The single score above stays for the detector log, but users see two grades
+// that never get averaged: "Safe from scams" and "Respects your data".
+// =============================================================================
+
+/** A site grade at or above this value reads as good; below it reads as weak. */
+export const SITE_GRADE_GOOD = 60;
+
+/** Safety grade weights: blacklist reputation and sensitive form attack surface. */
+export const SAFETY_WEIGHTS = {
+    reputation: 0.6,
+    input: 0.4,
+} as const;
+
+/** Data grade weights: observed tracking, cookies, fingerprinting, and policy. */
+export const DATA_WEIGHTS = {
+    tracking: 0.35,
+    cookies: 0.20,
+    fingerprinting: 0.20,
+    policy: 0.25,
+} as const;
+
+/** A page served over plain HTTP cannot get a good safety grade. */
+export const MAX_SAFETY_WITHOUT_HTTPS = 49;
+
+/**
+ * A site with a password, card, or SSN form and no rated policy cannot get a
+ * good safety grade. Without this rule a fresh phishing page with clean
+ * reputation reads as safe even though nothing vouches for it. The rule lives
+ * in the safety grade so a missing policy lowers both grades but a poor policy
+ * rating lowers only the data grade.
+ */
+export const MAX_SAFETY_UNVERIFIED_FORM = 49;
+
+/** A site with no privacy policy at all cannot get a good data grade. */
+export const MAX_DATA_WITHOUT_POLICY = 49;
+
+export interface SiteGrades {
+    /** Safe from scams: 0 to 100. */
+    safety: number;
+    /** Respects your data: 0 to 100. */
+    data: number;
+    safetyCap: number | null;
+    dataCap: number | null;
+}
+
+/**
+ * Calculates the two separate grades for one site from the same detectors.
+ * The grades are never averaged. A trusted site can still have a weak data
+ * grade; that only changes its safety grade.
+ */
+export function calculateSiteGrades(breakdown: ScoreBreakdown, context: WssContext = {}): SiteGrades {
+    const reputation = validateScore(breakdown.reputation);
+    const tracking = validateScore(breakdown.tracking);
+    const cookies = validateScore(breakdown.cookies);
+    const fingerprinting = validateScore(breakdown.fingerprinting ?? 100);
+    const input = validateScore(breakdown.input);
+    const policy = validateScore(breakdown.policy);
+
+    const safetyWeighted = reputation * SAFETY_WEIGHTS.reputation + input * SAFETY_WEIGHTS.input;
+    const policyUnrated = policy === POLICY_UNRATED_SCORE;
+    const dataWeighted = policyUnrated
+        ? (tracking * DATA_WEIGHTS.tracking + cookies * DATA_WEIGHTS.cookies + fingerprinting * DATA_WEIGHTS.fingerprinting) / (1 - DATA_WEIGHTS.policy)
+        : tracking * DATA_WEIGHTS.tracking + cookies * DATA_WEIGHTS.cookies + fingerprinting * DATA_WEIGHTS.fingerprinting + policy * DATA_WEIGHTS.policy;
+
+    const safetyCaps = [
+        context.secure === false ? MAX_SAFETY_WITHOUT_HTTPS : null,
+        input < 80 && policy <= POLICY_UNRATED_SCORE ? MAX_SAFETY_UNVERIFIED_FORM : null,
+    ].filter((value): value is number => value !== null);
+    const dataCaps = [
+        policy === POLICY_MISSING_SCORE ? MAX_DATA_WITHOUT_POLICY : null,
+    ].filter((value): value is number => value !== null);
+
+    return {
+        safety: safetyCaps.length > 0 ? Math.min(validateScore(safetyWeighted), ...safetyCaps) : validateScore(safetyWeighted),
+        data: dataCaps.length > 0 ? Math.min(validateScore(dataWeighted), ...dataCaps) : validateScore(dataWeighted),
+        safetyCap: safetyCaps.length > 0 ? Math.min(...safetyCaps) : null,
+        dataCap: dataCaps.length > 0 ? Math.min(...dataCaps) : null,
+    };
+}
+
+/** True when a grade is unknown or below the good line. Unknown counts as weak. */
+export function isWeakGrade(grade: number | null | undefined): boolean {
+    return typeof grade !== 'number' || !Number.isFinite(grade) || grade < SITE_GRADE_GOOD;
+}
+
+/** Grades stored on the site, or calculated from its detector breakdown for older entries. */
+export function siteGradesFor(site: Pick<SiteRiskData, 'breakdown' | 'safetyGrade' | 'dataGrade'> | null | undefined): { safety: number | null; data: number | null } {
+    if (!site) return { safety: null, data: null };
+    if (typeof site.safetyGrade === 'number' && typeof site.dataGrade === 'number') {
+        return { safety: site.safetyGrade, data: site.dataGrade };
+    }
+    if (!site.breakdown) return { safety: null, data: null };
+    const grades = calculateSiteGrades(site.breakdown);
+    return { safety: grades.safety, data: grades.data };
+}
 
 /** Facts about the page that are not detector scores. */
 export interface WssContext {

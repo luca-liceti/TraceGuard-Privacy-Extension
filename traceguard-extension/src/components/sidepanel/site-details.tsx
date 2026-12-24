@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Loader2 } from "lucide-react"
 import { PendingLabel } from "@/components/ui/pending"
 import { getSafetyConfig, scoreToGrade, SAFETY_CONFIGS } from "@/lib/risk-utils"
-import { POLICY_UNRATED_SCORE, WSS_WEIGHTS } from "@/lib/scoring"
+import { POLICY_UNRATED_SCORE, WSS_WEIGHTS, siteGradesFor } from "@/lib/scoring"
 import { getGradeTextColor, getIndicatorTextColor } from "@/lib/theme-utils"
 import { SiteRiskData } from "@/lib/types"
 import { stoppedCount } from "@/lib/tracker-status"
@@ -134,6 +134,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
         };
     }, [needsPolicyCapableModel]);
     const currentSiteWSS = currentSite?.wss ?? null;
+    const siteGrades = siteGradesFor(currentSite);
 
     // ToS;DR points, worst classification first.
     const policyPoints = currentSite?.detectionDetails?.policy?.points ?? [];
@@ -302,6 +303,20 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                         {currentSite.domain}
                     </button>
                 </CardDescription>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="rounded-md border p-2">
+                        <div className="text-[11px] leading-tight text-muted-foreground">{t("Safe from scams")}</div>
+                        <div className={`text-lg font-semibold tabular-nums ${siteGrades.safety === null ? 'text-muted-foreground' : getSafetyConfig(siteGrades.safety).color}`}>
+                            {siteGrades.safety ?? '?'}
+                        </div>
+                    </div>
+                    <div className="rounded-md border p-2">
+                        <div className="text-[11px] leading-tight text-muted-foreground">{t("Respects your data")}</div>
+                        <div className={`text-lg font-semibold tabular-nums ${siteGrades.data === null ? 'text-muted-foreground' : getSafetyConfig(siteGrades.data).color}`}>
+                            {siteGrades.data ?? '?'}
+                        </div>
+                    </div>
+                </div>
             </CardHeader>
             <CardContent className="p-0">
                 {/* Collapsible Detector Breakdown */}

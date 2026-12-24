@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { storage, readBuffer, writeBuffer } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
-import { calculateWSS, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
+import { calculateWSS, calculateSiteGrades, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
 import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
 import { checkReputation } from '../services/reputation';
 import { readSiteEntry, writeSiteCacheEntry } from '../../lib/site-cache';
@@ -203,10 +203,16 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         wss = calculateWSS(finalScores, scoreContext);
     }
 
+    // Two separate grades, never averaged. Stored so the side panel and the
+    // privacy score read the exact same numbers for this analysis.
+    const siteGrades = calculateSiteGrades(finalScores, scoreContext);
+
     // Step 3: Create a data object with all the site's information
     const siteData: SiteRiskData = {
         domain,                                    // The website's domain name
         wss,                                       // Website Safety Score (0-100, higher = safer)
+        safetyGrade: siteGrades.safety,            // Safe from scams (0-100)
+        dataGrade: siteGrades.data,                // Respects your data (0-100)
         breakdown: finalScores,                    // Individual scores for each detector
         lastAnalyzed: Date.now(),                  // When we analyzed it (timestamp)
         detectionDetails: message.detectionDetails,// Detailed info about what was detected
@@ -441,6 +447,9 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     logEvent('scoring', 'debug', 'page_analysis_complete', `${domain} scored ${wss}`, {
         host: domain,
         wss,
+        safetyGrade: siteGrades.safety,
+        dataGrade: siteGrades.data,
+        siteGradeCaps: { safety: siteGrades.safetyCap, data: siteGrades.dataCap },
         isNewNavigation,
         detectorScores: {
             reputation: finalScores.reputation,
