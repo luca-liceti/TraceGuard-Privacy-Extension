@@ -20,6 +20,8 @@ import { z } from 'zod';
 
 import {
     decryptData,
+    decryptDataStrict,
+    DECRYPT_FAILED,
     deriveKeyFromPassword,
     encryptData,
     generateSalt,
@@ -155,7 +157,13 @@ export async function exportAllData(password: string | null, vaultKey?: CryptoKe
     } else {
         for (const [field, kind] of VAULT_FIELDS) {
             if (typeof allData[field] === 'string') {
-                allData[field] = (await decryptData(key, allData[field] as string)) ?? (kind === 'object' ? {} : []);
+                const decrypted = await decryptDataStrict(key, allData[field] as string);
+                if (decrypted === DECRYPT_FAILED) {
+                    // Never write a "successful" backup that silently replaced an
+                    // unreadable field with an empty one.
+                    throw new Error(`Your backup could not be completed because ${field} could not be decrypted.`);
+                }
+                allData[field] = decrypted ?? (kind === 'object' ? {} : []);
             }
         }
         allData.siteCache = await readSiteCache(key);
@@ -323,7 +331,10 @@ export async function importAllData(text: string, password: string | null): Prom
     if ('state' in data) {
         const result = AppStateSchema.safeParse(data.state);
         if (!result.success) throw new Error('This backup contains an invalid app state.');
-        plain.push(['state', result.data]);
+        // Do not restore the old active-site view: the side panel resolves the
+        // real active tab itself and an imported stale domain would flash first.
+        const { currentSite: _currentSite, ...stateWithoutCurrentSite } = result.data as Record<string, unknown>;
+        plain.push(['state', stateWithoutCurrentSite]);
     }
     if ('tosdr_cache' in data) {
         const value = data.tosdr_cache;

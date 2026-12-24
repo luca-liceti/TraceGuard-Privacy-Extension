@@ -12,29 +12,33 @@ export function SummaryCard({ request, compact = false }: { request: SummaryRequ
     const { t, i18n } = useTranslation()
     const settings = useSettings()
     const [summary, setSummary] = useState<SummaryResult | null>(null)
-    const [busy, setBusy] = useState(false)
-    const [error, setError] = useState('')
+    const [busyKey, setBusyKey] = useState('')
+    const [error, setError] = useState<{ key: string; message: string } | null>(null)
     const [summaryKey, setSummaryKey] = useState('')
     const currentKey = request ? JSON.stringify(request.facts) : ''
 
     if (!settings?.enableLocalSummaries || !request) return null
 
+    const busy = busyKey === currentKey
+    const visibleError = error?.key === currentKey ? error.message : ''
+
     const generate = async () => {
-        setBusy(true)
-        setError('')
+        const requestKey = currentKey
+        setBusyKey(requestKey)
+        setError((previous) => previous?.key === requestKey ? null : previous)
         try {
             const result = await summarizeWithOllama(request, settings.localSummaryModel ?? '')
             setSummary(result)
-            setSummaryKey(currentKey)
+            setSummaryKey(requestKey)
         } catch (caught) {
             const message = (caught as OllamaSummaryError).message || t('The local summary could not be created.')
-            setError(message)
+            setError({ key: requestKey, message })
             logEvent('ui', 'warn', 'ai_summary_ui_failed', 'The summary card could not produce a checked summary', {
                 subject: request.subject,
                 error: message,
             })
         } finally {
-            setBusy(false)
+            setBusyKey((current) => current === requestKey ? '' : current)
         }
     }
 
@@ -58,7 +62,7 @@ export function SummaryCard({ request, compact = false }: { request: SummaryRequ
                         </p>
                     </div>
                 )}
-                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                {visibleError && <p role="alert" className="text-sm text-destructive">{visibleError}</p>}
                 <Button size={compact ? 'sm' : 'default'} variant="outline" onClick={generate} disabled={busy}>
                     {busy
                         ? <PendingLabel label={t('Creating summary…')} />

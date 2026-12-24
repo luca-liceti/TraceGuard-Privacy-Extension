@@ -70,7 +70,16 @@ function WeeklyDigestContent({ threshold }: { threshold: number }) {
 
         const now = Date.now();
         const digest = buildWeeklyDigest({ piiEvents, siteCache, now, threshold });
-        if (!digest.hasActivity) return;
+        if (!digest.hasActivity) {
+            // Record the quiet week too, so every dashboard visit does not
+            // decrypt all site shards again just to find nothing to show.
+            void chrome.storage.local
+                .set({ [WEEKLY_DIGEST_KEY]: now })
+                .catch((error) => {
+                    logEvent('ui', 'warn', 'weekly_digest_state_write_failed', error instanceof Error ? error.message : String(error));
+                });
+            return;
+        }
 
         // Each count is spelled out in its own singular or plural form. A
         // shared "{{count}} sites" key rendered "1 sites" for a quiet week, and

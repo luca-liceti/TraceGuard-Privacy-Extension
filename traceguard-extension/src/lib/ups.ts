@@ -238,7 +238,10 @@ export function buildHandovers(
             const closedAt = closures[domain]?.closedAt;
             if (typeof closedAt === 'number') {
                 const lastSeen = typeof event?.timestamp === 'number' ? event.timestamp : null;
-                if (lastSeen === null || lastSeen <= closedAt) continue;
+                // Same boundary as isActiveDuplicate: a handover at the exact
+                // closure millisecond still counts as active, so the journal
+                // and the score agree on whether a new entry is needed.
+                if (lastSeen === null || lastSeen < closedAt) continue;
             }
             const grades = siteGrades[domain];
             handovers.push({

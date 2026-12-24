@@ -463,6 +463,10 @@ describe('storage clear/reset paths', () => {
         await storage.setSiteClosure('a.com', 'done', key);
         expect(await storage.getSiteClosures(key)).toMatchObject({ 'a.com': { closedAt: expect.any(Number) } });
         expect(await storage.getSiteClosures(wrong)).toBeNull();
+        // Locked vault must not read encrypted marks as empty or overwrite them.
+        expect(await storage.getSiteClosures(null)).toBeNull();
+        await expect(storage.setSiteClosure('b.com', 'done', null)).rejects.toThrow('siteClosures');
+        expect(await storage.getSiteClosures(key)).toMatchObject({ 'a.com': { closedAt: expect.any(Number) } });
     });
 });
 

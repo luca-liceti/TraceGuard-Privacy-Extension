@@ -103,6 +103,20 @@ describe('importAllData', () => {
         expect(local.state).toEqual({ ups: 90 });
     });
 
+    it('does not restore the stale active-site view from a backup', async () => {
+        const backup = JSON.stringify({ state: { ups: 90, currentSite: { domain: 'old.example.com', wss: 40 } } });
+
+        await importAllData(backup, null);
+
+        const local = (await chrome.storage.local.get(null)) as Record<string, any>;
+        expect(local.state).toEqual({ ups: 90 });
+    });
+
+    it('fails an export when a vault field cannot be decrypted', async () => {
+        await chrome.storage.local.set({ crossSiteExposure: 'not-valid-ciphertext' });
+        await expect(exportAllData(null)).rejects.toThrow('could not be decrypted');
+    });
+
     it('restores closure marks as a domain map and encrypts them', async () => {
         const backup = JSON.stringify({ siteClosures: { 'example.com': { closedAt: 5 } } });
 

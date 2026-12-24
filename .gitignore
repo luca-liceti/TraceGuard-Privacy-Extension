@@ -18,6 +18,7 @@ docs/
 
 # Extension build artifacts
 traceguard-extension/dist/
+traceguard-extension/dist-dev/
 traceguard-extension/build/
 traceguard-extension/*.log
 traceguard-extension/error.txt

@@ -55,7 +55,7 @@ import { captureError, installGlobalErrorHandlers, logEvent, setDevMode, setDiag
  * visited site. Most policy captures now use tab-free static HTML fetching.
  */
 const POLICY_CAPTURE_HASH = '#tg-policy-capture';
-const isPolicyCaptureTab = window.location.hash === POLICY_CAPTURE_HASH;
+const isPolicyCaptureTab = window.location.hash === POLICY_CAPTURE_HASH || new URLSearchParams(window.location.search).has('tg-policy-capture');
 
 // The script also runs in subframes so card and login fields inside a payment
 // frame are seen. A subframe only monitors its fields: it never sends a page
@@ -101,6 +101,7 @@ async function runAnalysis(isInitialLoad: boolean) {
         // of the pipeline, including each detector's observations, is dropped, and
         // nothing the content script sees can reach an exported bundle.
         setDevMode(settings?.devMode === true);
+        piiMonitoringSetting = settings?.enabled !== false && settings?.enablePIIDetection !== false;
 
         if (settings?.enabled === false) {
             logEvent('content', 'debug', 'analysis_skipped', 'Analysis skipped: extension disabled', { host: window.location.hostname });
@@ -147,6 +148,10 @@ async function runAnalysis(isInitialLoad: boolean) {
         captureError('content', error, 'page_analysis_failed', { host: window.location.hostname });
     }
 }
+
+// Track the setting so a change made in Settings takes effect on already-open
+// pages immediately, not only after the next reload.
+let piiMonitoringSetting = true;
 
 const debouncedAnalysis = debounce(runAnalysis, 1000);
 
@@ -229,6 +234,20 @@ window.addEventListener('beforeunload', () => {
  * Currently, this is used to show toast notifications on the webpage
  * when something important happens (like PII detection on a risky site).
  */
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local' || !changes.settings) return;
+    const next = changes.settings.newValue as { enabled?: boolean; enablePIIDetection?: boolean } | undefined;
+    const active = next?.enabled !== false && next?.enablePIIDetection !== false;
+    if (!active) {
+        piiDetector.stopMonitoring();
+    } else if (!piiMonitoringSetting) {
+        // Field monitoring was off; analyze again to attach listeners to the
+        // fields already on the page.
+        void runAnalysis(false);
+    }
+    piiMonitoringSetting = active;
+});
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Candidate policy links on this page, ranked by the background. The list is
     // returned raw and bounded; ordering rules live in lib/policy-links.ts.

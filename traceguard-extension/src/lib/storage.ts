@@ -512,7 +512,11 @@ export const storage = {
     getSiteClosures: async (key?: CryptoKey | null): Promise<import('./types').SiteClosureMap | null> => {
         const result = await chrome.storage.local.get('siteClosures');
         const raw = result.siteClosures;
-        if (key && typeof raw === 'string') {
+        if (typeof raw === 'string') {
+            // Encrypted closure marks cannot be read without the vault key.
+            // Returning an empty map would read as "nothing was closed" and let
+            // a plaintext write replace every stored mark.
+            if (!key) return null;
             const decrypted = await decryptDataStrict<import('./types').SiteClosureMap>(key, raw);
             if (decrypted === DECRYPT_FAILED) {
                 captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
@@ -520,7 +524,7 @@ export const storage = {
             }
             return decrypted || {};
         }
-        return (typeof raw === 'string' ? {} : raw || {}) as import('./types').SiteClosureMap;
+        return (raw || {}) as import('./types').SiteClosureMap;
     },
 
     setSiteClosure: async (

@@ -2,6 +2,21 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.4
+
+**What was fixed**
+
+- The side panel and popup now ask the background worker for the active tab when they open, so a loaded website shows its score instead of the "Navigate to a website" message. The active site also follows the focused browser window and switches when you change tabs.
+- `npm run dev` now writes to `dist-dev`, so a running dev server no longer overwrites the production `dist` folder and breaks the content script.
+- Import Data now waits for an explicit Import click, so an encrypted backup can be selected before the password is typed. Importing settings applies them to the background worker and clears cached policy reports from the previous setup.
+- Reset restores notifications, keeps allow and block list changes made elsewhere, and clears cached policy reports when the feature is off or the model changed. Turning diagnostics off clears errors only when the change is saved.
+- Exporting a backup fails with an error when a vault field cannot be decrypted instead of writing an empty field. Restoring a backup no longer brings back the old active-site view.
+- The dashboard, side panel, and popup apply a theme change without remounting, so open dialogs and generated summaries stay open. Unknown dashboard routes now return to Overview.
+- Site details opened from search, rankings, or the digest now fall back to the stored site analysis, show cookie totals correctly, and reset the policy filter and report between sites. The Open model settings button opens the Privacy settings tab.
+- The Grades column in Your Footprint sorts by the two grades shown, Traffic lists every tracker company, Help search finds the report-company guide and permission sections, and tables return to the last valid page after rows are deleted.
+- Background fixes: daily threat feed refresh is separate from the ratings refresh, auto-lock rearms on every activity, notifications reuse their stored ID so clicks open the right page, policy capture fallback keeps hash routes, turning off PII detection stops monitoring immediately, late tab analysis cannot overwrite the current site or badge, accepted threat feed domains survive a worker restart, allow and block lists match `www` and subdomains, and cookie counts are deduplicated and enrich the data grade.
+- Local log summaries no longer claim privacy-score points were deducted by each recorded entry, and a quiet weekly digest records its check so the dashboard does not repeat the work on every visit.
+
 ## v1.37.3
 
 **What was fixed**

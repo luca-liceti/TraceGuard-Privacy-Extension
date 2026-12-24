@@ -66,9 +66,10 @@ export function findRecordIndex(records: PIIJournalRecord[], site: string, field
 }
 
 /**
- * True when the newest entry for this pair is still active. A handover older
- * than a closure mark is cleared, so a new handover after the mark starts a new
- * entry instead of being rejected as a duplicate.
+ * True when the newest entry for this pair is still active. A handover strictly
+ * older than a closure mark is cleared, so a new handover at or after the mark
+ * starts a new entry instead of being rejected as a duplicate. This boundary
+ * matches buildHandovers in ups.ts.
  */
 export function isActiveDuplicate(
     records: PIIJournalRecord[],

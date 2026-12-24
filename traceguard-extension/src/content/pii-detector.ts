@@ -77,6 +77,7 @@ class PIIDetector {
     }>;
 
     private pageContext: PageContext = { isLoginPage: false, isCheckoutPage: false };
+    private fieldSequence = 0;
 
     constructor() {
         this.monitoredFields = new Map();
@@ -138,7 +139,10 @@ class PIIDetector {
     }
 
     private generateFieldId(element: HTMLInputElement | HTMLTextAreaElement): string {
-        return `${element.tagName}_${element.name || element.id || 'unnamed'}_${element.type}`;
+        // Element names and ids repeat across forms (and can be empty), so a
+        // per-element sequence keeps every field's listener key unique.
+        this.fieldSequence += 1;
+        return `${element.tagName}_${element.name || element.id || 'unnamed'}_${element.type}_${this.fieldSequence}`;
     }
 
     private onPIIDetected(element: HTMLInputElement | HTMLTextAreaElement, sensitivity: 'HIGH' | 'MEDIUM' | 'LOW', semanticType: string) {

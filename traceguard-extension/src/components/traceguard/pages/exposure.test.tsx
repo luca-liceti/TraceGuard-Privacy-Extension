@@ -215,8 +215,8 @@ describe('site-first ledger', () => {
         await seed({
             exposure: { email: ['alpha.com', 'beta.com', 'gamma.com'] },
             siteCache: {
-                'alpha.com': site('alpha.com', { wss: 90, lastAnalyzed: Date.now() - 30 * DAY, visitCount: 50 }),
-                'beta.com': site('beta.com', { wss: 40, lastAnalyzed: Date.now() - 30 * DAY, visitCount: 50 }),
+                'alpha.com': site('alpha.com', { wss: 90, safetyGrade: 90, dataGrade: 90, lastAnalyzed: Date.now() - 30 * DAY, visitCount: 50 }),
+                'beta.com': site('beta.com', { wss: 40, safetyGrade: 40, dataGrade: 40, lastAnalyzed: Date.now() - 30 * DAY, visitCount: 50 }),
                 // gamma.com is not in the cache, so it has no score.
             },
         })

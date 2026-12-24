@@ -655,6 +655,29 @@ export function useCurrentSite(): SiteRiskData | undefined {
     const domain = state?.currentSite?.domain;
     const shardKey = domain ? siteCacheShardKey(siteCacheShard(domain)) : null;
 
+    // Opening the panel must resolve the active tab itself. Tab events can be
+    // missed while the worker is asleep or after an extension reload/update.
+    useEffect(() => {
+        let cancelled = false;
+        const syncActiveSite = async () => {
+            try {
+                let windowId: number | undefined;
+                try {
+                    const win = await chrome.windows?.getCurrent?.();
+                    if (win && typeof win.id === 'number') windowId = win.id;
+                } catch (error) {
+                    logEvent('ui', 'warn', 'current_window_read_failed', error instanceof Error ? error.message : String(error));
+                }
+                if (cancelled) return;
+                await chrome.runtime.sendMessage({ type: 'SYNC_ACTIVE_SITE', windowId });
+            } catch (error) {
+                logEvent('ui', 'warn', 'active_site_sync_request_failed', error instanceof Error ? error.message : String(error));
+            }
+        };
+        void syncActiveSite();
+        return () => { cancelled = true; };
+    }, []);
+
     useEffect(() => {
         if (!domain) {
             setSite(undefined);
@@ -665,7 +688,8 @@ export function useCurrentSite(): SiteRiskData | undefined {
         const load = async () => {
             const key = await getSessionKey();
             const entry = await readSiteEntry(domain, key);
-            if (isMounted) setSite(entry);
+            if (!isMounted) return;
+            setSite(entry && entry.domain === domain ? entry : undefined);
         };
 
         load().catch((error) => {
@@ -684,5 +708,10 @@ export function useCurrentSite(): SiteRiskData | undefined {
         };
     }, [domain, shardKey]);
 
-    return site;
+    // Never show the previous domain's details, and never flash the empty state
+    // while the encrypted shard loads: the slim currentSite already has enough
+    // to render the score, and stays usable if the shard is unreadable.
+    if (site && site.domain === domain) return site;
+    if (state?.currentSite && state.currentSite.domain === domain) return state.currentSite;
+    return undefined;
 }

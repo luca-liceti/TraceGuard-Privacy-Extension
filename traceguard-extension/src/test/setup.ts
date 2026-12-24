@@ -178,7 +178,12 @@ const chromeMock = {
         onErrorOccurred: { addListener: vi.fn(), removeListener: vi.fn() },
     },
     windows: {
+        WINDOW_ID_NONE: -1,
         update: vi.fn().mockResolvedValue({}),
+        get: vi.fn().mockResolvedValue({ id: 1, focused: true, type: 'normal' }),
+        getCurrent: vi.fn().mockResolvedValue({ id: 1, focused: true, type: 'normal' }),
+        getLastFocused: vi.fn().mockResolvedValue({ id: 1, focused: true, type: 'normal' }),
+        onFocusChanged: { addListener: vi.fn(), removeListener: vi.fn() },
     },
     downloads: {
         download: vi.fn().mockResolvedValue(1),

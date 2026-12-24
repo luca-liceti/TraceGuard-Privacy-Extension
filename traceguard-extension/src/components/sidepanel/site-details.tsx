@@ -121,8 +121,11 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
     // warning applies, so a correctly configured user pays nothing for it.
     const selectedModel = settings?.localSummaryModel ?? SUMMARY_ONLY_MODEL;
     const needsPolicyCapableModel = !isPolicyCapableModel(selectedModel);
+    // Hardware detection creates a WebGL context or WebGPU adapter, so only run
+    // it when local policy reports are enabled and the warning can be shown.
+    const shouldDetectPolicyHardware = Boolean(settings?.enableLocalPolicyReports) && needsPolicyCapableModel;
     React.useEffect(() => {
-        if (!needsPolicyCapableModel) {
+        if (!shouldDetectPolicyHardware) {
             setRecommendedPolicyModel(null);
             return;
         }
@@ -133,7 +136,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
         return () => {
             active = false;
         };
-    }, [needsPolicyCapableModel]);
+    }, [shouldDetectPolicyHardware]);
     const currentSiteWSS = currentSite?.wss ?? null;
     const siteGrades = siteGradesFor(currentSite);
 
@@ -483,7 +486,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                                 variant="outline"
                                                                                 size="sm"
                                                                                 className="h-6 px-2 text-xs"
-                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/settings?tab=privacy') })}
+                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/overview?openSettings=privacy') })}
                                                                             >
                                                                                 {t('Open model settings')}
                                                                             </Button>

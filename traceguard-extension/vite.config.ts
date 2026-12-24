@@ -20,7 +20,7 @@
  * - Content scripts: Code injected into web pages
  * 
  * TO BUILD: Run `npm run build` - output goes to the /dist folder
- * TO DEV: Run `npm run dev` - starts a dev server with hot reload
+ * TO DEV: Run `npm run dev` - starts a dev server and writes to /dist-dev
  * =============================================================================
  */
 import { defineConfig } from 'vite'
@@ -34,6 +34,9 @@ import rawManifest from './manifest.json'
 import pkg from './package.json'
 
 const DEV_SERVER_PORT = 5173
+// CRXJS writes dev artifacts into the build outDir. Keep them out of `dist` so a
+// running dev server can never replace the unpacked production extension.
+const DEV_OUT_DIR = 'dist-dev'
 
 // CRXJS serves the extension from the Vite dev server while developing, and the
 // background worker proxies the popup's own request there. The packaged manifest
@@ -154,6 +157,8 @@ export default defineConfig(({ command }) => {
       },
     },
     build: {
+      outDir: isDev ? DEV_OUT_DIR : 'dist',
+      emptyOutDir: true,
       chunkSizeWarningLimit: 500,
       rollupOptions: {
         input: {

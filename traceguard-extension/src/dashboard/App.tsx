@@ -105,6 +105,8 @@ function AppContent() {
                         <Route path="/rankings" element={<PageWrapper><RankingsPage /></PageWrapper>} />
                         <Route path="/help" element={<PageWrapper><HelpPage /></PageWrapper>} />
                         <Route path="/privacy-policy" element={<PageWrapper><PrivacyPolicyPage /></PageWrapper>} />
+                        {/* Unknown hash routes return to Overview instead of a blank page */}
+                        <Route path="*" element={<Navigate to="/overview" replace />} />
                     </Routes>
                 </Suspense>
                 </SiteDetailsProvider>

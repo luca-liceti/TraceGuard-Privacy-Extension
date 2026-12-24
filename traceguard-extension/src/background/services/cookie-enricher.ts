@@ -16,7 +16,9 @@ export async function enrichCookies(
     networkSetCookies: SetCookieRecord[]
 ): Promise<CookieDetail[]> {
     const enriched: CookieDetail[] = [];
-    const seenNames = new Set<string>();
+    // Deduplicate by domain and name: the same cookie name set by two
+    // different domains is two cookies, not one.
+    const seenCookies = new Set<string>();
     // A cookie classified by the Open Cookie Database and one classified by the
     // name-length heuristic look identical in the result, so keep them apart.
     const source = { database: 0, heuristic: 0 };
@@ -25,8 +27,9 @@ export async function enrichCookies(
     
     // Helper to process a cookie
     const processCookie = async (name: string, domain: string, httpOnly: boolean, secure: boolean, sameSite: string, expirationDate: number | null, status: LoadStatus = 'active') => {
-        if (seenNames.has(name)) return;
-        seenNames.add(name);
+        const cookieKey = `${(domain || pageHost).toLowerCase()}|${name.toLowerCase()}`;
+        if (seenCookies.has(cookieKey)) return;
+        seenCookies.add(cookieKey);
         
         // Lookup in Cookie Database
         const dbEntry = await lookupCookie(name);
@@ -98,9 +101,7 @@ export async function enrichCookies(
     // 2. Process DOM cookies (first-party, non-HttpOnly fallback for cookies set
     //    via document.cookie, which never emit a Set-Cookie header).
     for (const c of rawDomCookies) {
-        if (!seenNames.has(c.name)) {
-            await processCookie(c.name, pageHost, false, false, 'unspecified', null, 'active');
-        }
+        await processCookie(c.name, pageHost, false, false, 'unspecified', null, 'active');
     }
     
     logEvent('enrich', 'debug', 'cookies_enriched', 'Cookies classified', {

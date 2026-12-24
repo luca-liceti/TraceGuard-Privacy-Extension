@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { storage, readBuffer, writeBuffer } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
 import { calculateWSS, calculateSiteGrades, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
-import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
+import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry, CookieDetail } from '../../lib/types';
 import { checkReputation } from '../services/reputation';
 import { readSiteEntry, writeSiteCacheEntry } from '../../lib/site-cache';
 import { slimSiteData } from '../../lib/site-sync';
@@ -33,6 +33,19 @@ export interface PageAnalysisDeps {
         domain: string,
         key: CryptoKey | null,
     ) => Promise<{ wss: number; reputation: number | undefined }>;
+}
+
+// Cookies seen in network Set-Cookie headers include HttpOnly and third-party
+// cookies the page detector cannot read from document.cookie. Score them with
+// the same logarithmic curve as the cookie detector (K=12) so enriched cookies
+// affect the Cookies score and grades, not only the detail panel.
+function calculateEnrichedCookieScore(cookies: CookieDetail[]): number {
+    const weighted = cookies.reduce((sum, cookie) => {
+        const weight = Number.isFinite(cookie.invasivenessWeight) ? cookie.invasivenessWeight : 0;
+        return sum + Math.max(0, weight);
+    }, 0);
+    if (weighted <= 0) return 100;
+    return Math.max(0, Math.round(100 - 12 * Math.log2(weighted + 1)));
 }
 
 const PageAnalysisSchema = z.object({
@@ -106,10 +119,33 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // Extract just the domain name from the full URL
     // For example: "https://www.example.com/page" becomes "www.example.com"
     const domain = new URL(message.url).hostname;
-    // Retrieve network data for this tab
     const tabId = sender.tab?.id;
+    // A slow analysis can land after the tab navigated elsewhere. Check the tab's
+    // current host before using its network data or claiming it as currentSite.
+    let isActiveTab = true;
+    let tabMatchesDomain = true;
+    if (tabId !== undefined) {
+        try {
+            const currentTab = await chrome.tabs.get(tabId);
+            isActiveTab = Boolean(currentTab?.active);
+            let currentHost = '';
+            if (currentTab?.url) {
+                try {
+                    currentHost = new URL(currentTab.url).hostname;
+                } catch {
+                    currentHost = '';
+                }
+            }
+            tabMatchesDomain = currentHost === domain;
+        } catch {
+            // Tab might be closed
+            isActiveTab = false;
+            tabMatchesDomain = false;
+        }
+    }
+    // Retrieve network data for this tab only while it still shows this page.
     let networkData = null;
-    if (tabId) {
+    if (tabId !== undefined && tabMatchesDomain) {
         networkData = await getAndClearNetworkData(tabId);
     }
 
@@ -117,6 +153,13 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     let enrichedDetails: EnrichedDetectionDetails | undefined = undefined;
     if (message.rawForEnrichment) {
         const cookies = await enrichCookies(message.url, message.rawForEnrichment.cookies, networkData?.setCookies || []);
+        finalScores.cookies = calculateEnrichedCookieScore(cookies);
+        message.detectionDetails.cookies = {
+            ...(message.detectionDetails.cookies || {}),
+            total: cookies.length,
+            tracking: cookies.filter(c => c.category === 'marketing' || c.category === 'analytics').length,
+            thirdParty: cookies.filter(c => c.isThirdParty).length,
+        };
         const trackers = await enrichTrackers(message.url, message.rawForEnrichment.trackers, networkData?.requests || {});
         const headers = analyzeHeaders(networkData?.responseHeaders || []);
         
@@ -265,18 +308,6 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
 
     // Step 5: Update the user's privacy state
 
-    // Check if the tab that sent this analysis is the currently active tab
-    let isActiveTab = true;
-    if (sender.tab?.id) {
-        try {
-            const currentTab = await chrome.tabs.get(sender.tab.id);
-            isActiveTab = currentTab.active;
-        } catch {
-            // Tab might be closed
-            isActiveTab = false;
-        }
-    }
-
     // The User Privacy Score is derived from the handover record, not from
     // visits (see lib/ups.ts). Visiting a site never moves it: only a handover
     // does, in finalizePIIDetection. So nothing here scores the navigation.
@@ -293,11 +324,12 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     await storage.updateState((current) => ({
         sitesAnalyzed: current.sitesAnalyzed + (isUniqueDomain ? 1 : 0),           // Increment the counter only for unique sites today
         trackersDetected: (current.trackersDetected || 0) + (isNewNavigation ? newTrackersCount : 0), // Accumulate once per genuine navigation
-        ...(isActiveTab ? { currentSite: slimSiteData(siteData) } : {}),
+        ...(isActiveTab && tabMatchesDomain ? { currentSite: slimSiteData(siteData) } : {}),
     }));
 
     // Update the toolbar badge for this tab now that the final WSS is known.
-    if (tabId !== undefined) {
+    // A late analysis for a page the tab already left must not label the new page.
+    if (tabId !== undefined && tabMatchesDomain) {
         await updateTabBadge(tabId, wss);
     }
 

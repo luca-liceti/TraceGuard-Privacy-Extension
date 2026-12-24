@@ -256,6 +256,33 @@ export default function HelpPage() {
     `${item.problem} ${item.solution}`.toLocaleLowerCase().includes(query)
   )
 
+  const reportGuide = useMemo(() => ({
+    title: t("Report a company that ignores your deletion request"),
+    description: t("TraceGuard cannot contact sites. These steps help you escalate a request you sent."),
+    steps: [
+      t("Keep your request and any reply or ticket number. Retry from the account's email address if you can."),
+      t("In the EU or UK, contact your data protection authority. In the US, contact the FTC or your state attorney general. Elsewhere, contact your local consumer authority."),
+      t("Include the site name, date, and what you asked them to delete. Never send passwords, one-time codes, or full card numbers."),
+      t("Handovers stay in your open cost until you mark the account done. TraceGuard cannot verify a deletion."),
+    ],
+  }), [t])
+  const reportGuideMatches = !query || `${reportGuide.title} ${reportGuide.description} ${reportGuide.steps.join(' ')}`.toLocaleLowerCase().includes(query)
+
+  const permissionCards = useMemo(() => [
+    { icon: ScanEye, title: t(helpText.websiteAccess), description: t(helpText.websiteAccessDescription) },
+    { icon: PanelRight, title: t(helpText.tabs), description: t(helpText.tabsDescription) },
+    { icon: Database, title: t(helpText.localStorage), description: t(helpText.localStorageDescription) },
+    { icon: ShieldCheck, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
+  ], [t])
+  const filteredPermissionCards = permissionCards.filter(card =>
+    !query || `${card.title} ${card.description}`.toLocaleLowerCase().includes(query)
+  )
+  const permissionsHeadingMatches = !query || t("Permission Transparency").toLocaleLowerCase().includes(query)
+  const showPermissions = permissionsHeadingMatches || filteredPermissionCards.length > 0
+  const showMoreHelp = !query || `${t(helpText.moreHelp)} ${t(helpText.reportDescription)} ${t("Report an Issue")}`.toLocaleLowerCase().includes(query)
+  const noResults = Boolean(query) && filteredFaq.length === 0 && filteredTroubleshooting.length === 0
+    && !reportGuideMatches && !showPermissions && !showMoreHelp
+
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
 
   return (
@@ -359,36 +386,28 @@ export default function HelpPage() {
         </section>
       )}
 
-      {!query && (
+      {reportGuideMatches && (
         <section id="report-company" className="scroll-mt-6 space-y-4">
           <PageSectionHeading
             icon={Shield}
-            title={t("Report a company that ignores your deletion request")}
-            description={t("TraceGuard cannot contact sites. These steps help you escalate a request you sent.")}
+            title={reportGuide.title}
+            description={reportGuide.description}
           />
           <Card>
             <CardContent className="space-y-3 p-6 text-sm leading-relaxed text-muted-foreground">
               <ol className="list-decimal space-y-2 pl-5">
-                <li>{t("Keep your request and any reply or ticket number. Retry from the account's email address if you can.")}</li>
-                <li>{t("In the EU or UK, contact your data protection authority. In the US, contact the FTC or your state attorney general. Elsewhere, contact your local consumer authority.")}</li>
-                <li>{t("Include the site name, date, and what you asked them to delete. Never send passwords, one-time codes, or full card numbers.")}</li>
-                <li>{t("Handovers stay in your open cost until you mark the account done. TraceGuard cannot verify a deletion.")}</li>
+                {reportGuide.steps.map((step) => <li key={step}>{step}</li>)}
               </ol>
             </CardContent>
           </Card>
         </section>
       )}
 
-      {!query && (
+      {showPermissions && (
         <section className="space-y-4">
           <PageSectionHeading icon={Shield} title={t("Permission Transparency")} description={t(helpText.permissionsDescription)} />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {[
-              { icon: ScanEye, title: t(helpText.websiteAccess), description: t(helpText.websiteAccessDescription) },
-              { icon: PanelRight, title: t(helpText.tabs), description: t(helpText.tabsDescription) },
-              { icon: Database, title: t(helpText.localStorage), description: t(helpText.localStorageDescription) },
-              { icon: ShieldCheck, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
-            ].map(({ icon: Icon, title, description }) => (
+            {filteredPermissionCards.map(({ icon: Icon, title, description }) => (
               <Card key={title}>
                 <CardContent className="flex gap-4 p-6">
                   <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
@@ -403,7 +422,7 @@ export default function HelpPage() {
         </section>
       )}
 
-      {!query && (
+      {showMoreHelp && (
         <Card>
           <CardHeader className="flex flex-col gap-4 space-y-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1.5">
@@ -417,7 +436,7 @@ export default function HelpPage() {
         </Card>
       )}
 
-      {query && filteredFaq.length === 0 && filteredTroubleshooting.length === 0 && (
+      {noResults && (
         <Card>
           <CardContent className="p-0">
             <EmptyFilterState

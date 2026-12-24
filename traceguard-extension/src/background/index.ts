@@ -78,7 +78,7 @@ async function createNotification(
     // The record is always written. The budget below decides only whether the
     // user is interrupted, so a rationed notification still appears in the
     // in-app list and the history stays complete.
-    await storage.addNotification(notification, key);
+    const recordId = await storage.addNotification(notification, key);
     const settings = await storage.getSettings();
     try {
         const session = await chrome.storage.session.get('notificationBudget');
@@ -105,7 +105,9 @@ async function createNotification(
         }
         const title = notification.titleKey ? i18n.t(notification.titleKey, params) : notification.title;
         const message = notification.messageKey ? i18n.t(notification.messageKey, params) : notification.message;
-        await chrome.notifications.create(`notif-${Date.now()}`, {
+        // Reuse the stored record id so clicking the OS notification finds its
+        // actionUrl instead of always opening the dashboard home.
+        await chrome.notifications.create(recordId || `notif-${Date.now()}`, {
             type: 'basic', iconUrl: 'src/assets/icons/icon-128.png', title,
             message, priority: notification.severity === 'critical' ? 2 : 1,
         });
@@ -142,25 +144,43 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
 });
 
 const DATABASE_REFRESH_ALARM = 'databaseRefresh';
+const THREAT_FEED_REFRESH_ALARM = 'threatFeedRefresh';
 const CLEANUP_ALARM = 'cleanupLogs';
 const DATABASE_REFRESH_OPTIONS = new Set([0, 1, 3, 7, 14, 30]);
-// The phishing feed is security, not a preference, so its alarm always runs.
-// With the ratings refresh off, it still fires daily to refresh only the feed.
+// The phishing feed is security, not a preference, so its alarm always runs
+// daily. The ratings refresh schedule applies only to preWarmDatabases and the
+// ToS;DR catalog, never to the threat feed.
 const THREAT_FEED_REFRESH_MINUTES = 24 * 60;
 
 async function configureDatabaseRefresh(days: number | undefined) {
     // An unknown value falls back to off rather than to a network fetch.
     const refreshDays = DATABASE_REFRESH_OPTIONS.has(days ?? 0) ? days ?? 0 : 0;
-    const periodInMinutes = refreshDays === 0 ? THREAT_FEED_REFRESH_MINUTES : refreshDays * 24 * 60;
-    await chrome.alarms.create(DATABASE_REFRESH_ALARM, { periodInMinutes });
+    await chrome.alarms.create(THREAT_FEED_REFRESH_ALARM, { periodInMinutes: THREAT_FEED_REFRESH_MINUTES });
+    if (refreshDays === 0) {
+        await chrome.alarms.clear(DATABASE_REFRESH_ALARM);
+        return;
+    }
+    await chrome.alarms.create(DATABASE_REFRESH_ALARM, { periodInMinutes: refreshDays * 24 * 60 });
 }
 
 // =============================================================================
 // TAB TRACKING
 // Keeps the global state in sync with the active tab for the UI (Sidebar/Popup)
 // =============================================================================
+function siteDomainFromUrl(tabUrl: string | undefined): string | null {
+    if (!tabUrl) return null;
+    try {
+        const url = new URL(tabUrl);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+        return url.hostname;
+    } catch {
+        return null;
+    }
+}
+
 async function syncActiveTabSiteData(tabUrl: string | undefined) {
-    if (!tabUrl || tabUrl.startsWith('chrome://') || tabUrl.startsWith('chrome-extension://') || tabUrl.startsWith('edge://') || tabUrl.startsWith('about:')) {
+    const domain = siteDomainFromUrl(tabUrl);
+    if (!domain) {
         const currentState = await storage.getState();
         if (currentState.currentSite) {
             // Pass only the changed field so concurrent counter writes are never clobbered.
@@ -169,7 +189,6 @@ async function syncActiveTabSiteData(tabUrl: string | undefined) {
         return;
     }
     try {
-        const domain = new URL(tabUrl).hostname;
         const key = await getCryptoKey();
         let siteData: SiteRiskData | undefined;
         if (key) {
@@ -197,34 +216,64 @@ async function syncActiveTabSiteData(tabUrl: string | undefined) {
     }
 }
 
-chrome.tabs.onActivated.addListener(async (activeInfo) => {
+async function syncActiveTabFromWindow(windowId: number, requireFocus = false): Promise<void> {
     try {
-        const tab = await chrome.tabs.get(activeInfo.tabId);
-        await syncActiveTabSiteData(tab.url);
+        if (requireFocus) {
+            const win = await chrome.windows.get(windowId);
+            if (win && win.focused === false) return;
+        }
+        const tabs = await chrome.tabs.query({ active: true, windowId });
+        if (tabs[0]) await syncActiveTabSiteData(tabs[0].url);
     } catch (error) {
-        logEvent('background', 'warn', 'tab_activation_read_failed', 'Could not read the activated tab', { error: String(error) });
+        logEvent('background', 'warn', 'tab_window_sync_failed', 'Could not sync the active tab for a window', {
+            windowId, error: String(error),
+        });
     }
+}
+
+async function syncActiveTabFromLastFocusedWindow(): Promise<void> {
+    try {
+        const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        if (tabs[0]) await syncActiveTabSiteData(tabs[0].url);
+    } catch (error) {
+        logEvent('background', 'warn', 'tab_focus_sync_failed', 'Could not sync the active tab for the focused window', {
+            error: String(error),
+        });
+    }
+}
+
+chrome.tabs.onActivated.addListener((activeInfo) => {
+    // Only the focused window decides what the side panel shows. A background
+    // window opening an extension page must not clear the focused window's site.
+    void syncActiveTabFromWindow(activeInfo.windowId, true);
 });
 
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     if (changeInfo.status === 'complete' && tab.active) {
-        await syncActiveTabSiteData(tab.url);
+        void syncActiveTabFromWindow(tab.windowId, true);
     }
 });
 
-async function refreshPrivacyDatabases() {
-    try {
-        await preWarmDatabases();
-    } catch (error) {
-        // Bundled/last-known snapshots remain available when an update is offline.
-        logEvent('background', 'warn', 'database_refresh_failed', 'Scheduled database refresh failed; keeping current data', { error: String(error) });
-    }
+chrome.windows.onFocusChanged.addListener((windowId) => {
+    if (windowId === chrome.windows.WINDOW_ID_NONE) return;
+    void syncActiveTabFromWindow(windowId);
+});
 
+async function refreshThreatFeedScheduled() {
     // Best-effort signed threat-feed refresh; bundled snapshot remains on failure.
     try {
         await refreshBlacklistFromRemote();
     } catch (error) {
         logEvent('background', 'warn', 'threat_feed_refresh_failed', 'Threat-feed refresh failed; keeping bundled snapshot', { error: String(error) });
+    }
+}
+
+async function refreshRatingsScheduled() {
+    try {
+        await preWarmDatabases();
+    } catch (error) {
+        // Bundled/last-known snapshots remain available when an update is offline.
+        logEvent('background', 'warn', 'database_refresh_failed', 'Scheduled database refresh failed; keeping current data', { error: String(error) });
     }
 
     // Pull ToS;DR ratings that changed since the bundled catalog shipped. This
@@ -236,6 +285,11 @@ async function refreshPrivacyDatabases() {
     } catch (error) {
         logEvent('background', 'warn', 'tosdr_catalog_sync_failed', 'Catalog sync failed; keeping bundled ratings', { error: String(error) });
     }
+}
+
+async function refreshPrivacyDatabases() {
+    await refreshRatingsScheduled();
+    await refreshThreatFeedScheduled();
 }
 
 async function getCryptoKey(): Promise<CryptoKey | null> {
@@ -537,6 +591,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
+    await syncActiveTabFromLastFocusedWindow();
 });
 
 /**
@@ -570,6 +625,7 @@ chrome.runtime.onStartup.addListener(async () => {
 
     // Sync corrupted/missing state from cache
     await syncStateWithCache();
+    await syncActiveTabFromLastFocusedWindow();
 });
 
 // =============================================================================
@@ -652,10 +708,7 @@ async function syncStateWithCache() {
 // dashboard/sidepanel/popup messages). `armAutoLock` resets the countdown; the
 // one-shot alarm fires only if no activity occurs before it expires.
 // =============================================================================
-let lastAutoLockArm = 0;
-const AUTO_LOCK_ARM_THROTTLE_MS = 10_000;
-
-async function armAutoLock(force = false): Promise<void> {
+async function armAutoLock(): Promise<void> {
     try {
         const settings = await storage.getSettings();
         const timeout = settings.autoLockTimeout ?? 0;
@@ -669,10 +722,8 @@ async function armAutoLock(force = false): Promise<void> {
             await chrome.alarms.clear('autoLockTimer');
             return;
         }
-        // Throttle so bursts of re-analysis messages don't churn the alarm.
-        const now = Date.now();
-        if (!force && now - lastAutoLockArm < AUTO_LOCK_ARM_THROTTLE_MS) return;
-        lastAutoLockArm = now;
+        // Every activity message resets the full timeout. Throttling resets made
+        // the timer fire up to the throttle window early relative to activity.
         await chrome.alarms.create('autoLockTimer', { delayInMinutes: timeout });
     } catch (err) {
         captureError('background', err, 'auto_lock_arm_failed');
@@ -769,7 +820,17 @@ const policyCaptureDeps: PolicyCaptureDeps = {
         try {
             // The fragment makes the content script skip analysis, so reading a
             // policy does not record its domain as a visited site.
-            const marked = url.includes('#') ? url : `${url}#tg-policy-capture`;
+            // Mark the tab in the query string so hash-routed policy pages keep
+            // their route. The content script skips analysis when this marker is
+            // present, so the capture tab never records a visited site.
+            let marked = url;
+            try {
+                const target = new URL(url);
+                target.searchParams.set('tg-policy-capture', '1');
+                marked = target.toString();
+            } catch {
+                marked = url.includes('#') ? url : `${url}#tg-policy-capture`;
+            }
             const tab = await chrome.tabs.create({ url: marked, active: false });
             return typeof tab?.id === 'number' ? tab.id : null;
         } catch (error) {
@@ -830,6 +891,35 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     // Any message from the extension counts as activity, reset the idle timer.
     armAutoLock();
+
+    // The side panel and popup ask for this when they open so they never rely
+    // only on tab events that may have fired before the worker existed.
+    if (message.type === 'SYNC_ACTIVE_SITE') {
+        (async () => {
+            const requestedWindowId = typeof message.windowId === 'number' ? message.windowId : undefined;
+            let tab: chrome.tabs.Tab | undefined;
+            if (requestedWindowId !== undefined) {
+                try {
+                    const tabs = await chrome.tabs.query({ active: true, windowId: requestedWindowId });
+                    tab = tabs[0];
+                } catch (error) {
+                    logEvent('background', 'warn', 'active_site_window_query_failed', 'Could not query the panel window', {
+                        windowId: requestedWindowId, error: String(error),
+                    });
+                }
+            }
+            if (!tab) {
+                const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+                tab = tabs[0];
+            }
+            await syncActiveTabSiteData(tab?.url);
+            sendResponse({ success: true });
+        })().catch((error) => {
+            captureError('background', error, 'active_site_sync_failed');
+            sendResponse({ success: false, error: String(error) });
+        });
+        return true;
+    }
 
     if (message.type === 'GET_PRIVACY_POLICY_TEXT') {
         if (_sender.tab || typeof message.expectedDomain !== 'string') {
@@ -1122,7 +1212,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // UNLOCK VAULT: Flushes buffered telemetry to disk
     // -------------------------------------------------------------------------
     if (message.type === 'UNLOCK_VAULT') {
-        armAutoLock(true);
+        armAutoLock();
         flushBufferedTelemetry()
             // The vault key is only available now, so a handover left waiting on
             // a card the previous worker took with it is settled from here.
@@ -1197,7 +1287,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
         const newSettings = parsedSettings.data.settings;
 
-        armAutoLock(true);
+        armAutoLock();
 
         // Update the display mode and refresh schedule immediately.
         setNetworkMonitorEnabled(newSettings.enabled !== false);
@@ -1490,11 +1580,15 @@ async function recordPIIDetection(
     }
 
     const closures = await storage.getSiteClosures(key);
-    if (closures === null) {
+    // While the vault is locked the encrypted closure marks cannot be read.
+    // Continue without closure clearing instead of dropping the buffered
+    // handover; a missing key is not corrupt data. A decrypt failure with a
+    // key aborts so an unreadable map never counts as empty.
+    if (closures === null && key) {
         captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
         return 'unreadable';
     }
-    if (isActiveDuplicate(records, event.site, event.fieldType, closures[event.site]?.closedAt)) {
+    if (isActiveDuplicate(records, event.site, event.fieldType, closures?.[event.site]?.closedAt)) {
         logEvent('pii', 'debug', 'pii_duplicate_skipped', 'Duplicate PII event skipped in the journal', {
             host: event.site,
             fieldType: event.fieldType,
@@ -1568,6 +1662,15 @@ async function settleAbandonedPIIConfirmations(): Promise<void> {
  * settled with the answer the user actually gave, rather than dropped.
  */
 async function answerAbandonedPIIConfirmation(domain: string, safe: boolean): Promise<void> {
+    // A late "Trust this site" answer must still add the domain to the allow
+    // list, even when its record already settled or the vault is locked.
+    if (safe) {
+        const settings = await storage.getSettings();
+        const whitelist = settings.whitelist || [];
+        const matches = whitelist.some(w => domain === w.toLowerCase() || domain.endsWith('.' + w.toLowerCase()));
+        if (!matches) await storage.updateSettings({ whitelist: [...whitelist, domain] });
+    }
+
     const key = await getCryptoKey();
     if (!key) return;
 
@@ -1589,6 +1692,10 @@ async function answerAbandonedPIIConfirmation(domain: string, safe: boolean): Pr
             pageContext: { isLoginPage: false, isCheckoutPage: false },
         }, safe);
     }
+    if (safe) {
+        const derived = await deriveUps(key);
+        if (derived !== null) await storage.updateState({ ups: derived });
+    }
 }
 
 async function handlePIIDetection(message: any, tabId?: number, topSite?: string) {
@@ -1605,9 +1712,10 @@ async function handlePIIDetection(message: any, tabId?: number, topSite?: string
     const event = topSite ? { ...parsed.data.data, site: topSite } : parsed.data.data;
     const settings = await storage.getSettings();
     // The master switch covers the whole extension, including this path. The
-    // content script can still emit a PII event while paused, so the worker must
-    // refuse it here rather than record and score a paused browsing session.
-    if (!settings.enabled) return;
+    // content script can still emit a PII event while paused or after personal
+    // info detection is turned off, so the worker must refuse it here rather
+    // than record and score a paused browsing session.
+    if (!settings.enabled || settings.enablePIIDetection === false) return;
     logEvent('pii', 'debug', 'pii_detected', 'PII entry detected', {
         host: event.site,
         fieldType: event.fieldType,
@@ -1765,7 +1873,7 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
     }
 
     const closures = await storage.getSiteClosures(key);
-    if (closures === null) {
+    if (closures === null && key) {
         captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
         return;
     }
@@ -1782,7 +1890,7 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
     // was deferred.
     const existingIndex = findRecordIndex(piiDetections, event.site, event.fieldType);
     if (existingIndex !== -1 && !isPending(piiDetections[existingIndex])
-        && isActiveDuplicate(piiDetections, event.site, event.fieldType, closures[event.site]?.closedAt)) {
+        && isActiveDuplicate(piiDetections, event.site, event.fieldType, closures?.[event.site]?.closedAt)) {
         logEvent('pii', 'debug', 'pii_duplicate_skipped', 'Duplicate PII event skipped in the journal', {
             host: event.site,
             fieldType: event.fieldType,
@@ -1986,7 +2094,9 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
         logEvent('background', 'debug', 'auto_lock_fired', 'Auto-lock timer expired; locking vault');
         await chrome.storage.session.remove('cryptoKeyHex');
     } else if (alarm.name === DATABASE_REFRESH_ALARM) {
-        await refreshPrivacyDatabases();
+        await refreshRatingsScheduled();
+    } else if (alarm.name === THREAT_FEED_REFRESH_ALARM) {
+        await refreshThreatFeedScheduled();
     } else if (alarm.name === CLEANUP_ALARM) {
         const key = await getCryptoKey();
         await storage.cleanupOldLogs(key);

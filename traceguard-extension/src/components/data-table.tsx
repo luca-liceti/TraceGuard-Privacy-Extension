@@ -653,6 +653,12 @@ export function DataTable({
   // Reset to first page when filter or page size changes
   React.useEffect(() => { setPageIndex(0) }, [domainFilter, pageSize])
 
+  // Deleting rows on the last page can leave pageIndex past the end; clamp it
+  // so the table never shows an empty page while rows exist earlier.
+  React.useEffect(() => {
+    if (pageIndex > pageCount - 1) setPageIndex(Math.max(0, pageCount - 1))
+  }, [pageIndex, pageCount])
+
   const handleViewDetails = (visit: SiteVisit, section?: string) => {
     openSiteDetails(visit.domain, { visit, highlightSection: section })
   }

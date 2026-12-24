@@ -11,7 +11,7 @@
 
 import { logEvent } from '../../lib/diagnostics';
 
-const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 // Ordered upgrade steps, keyed by the version they migrate FROM.
 const MIGRATIONS: Record<number, () => Promise<void>> = {

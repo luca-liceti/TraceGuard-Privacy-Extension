@@ -33,6 +33,8 @@ duplicate is the one that gets followed.
    ```
 
 4. Load `traceguard-extension/dist` as an unpacked extension in Chrome to verify your changes.
+   `npm run dev` writes its hot-reload build to `traceguard-extension/dist-dev` instead, so it
+   cannot replace the production `dist` folder while the server runs.
 5. Open a pull request against `main` for fixes and small changes. Work that is still in progress,
    such as anything described in `ROADMAP.md`, targets `dev` instead: see
    record [0009](adr/0009-dev-branch-workflow.md).

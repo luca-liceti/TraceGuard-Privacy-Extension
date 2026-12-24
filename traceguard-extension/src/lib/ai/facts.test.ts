@@ -116,7 +116,8 @@ describe('summary audit fact builders', () => {
         expect(request.facts.find(item => item.label === 'Recorded personal-info form entries (not proof of submission; field names and values excluded)')?.value).toBe('4');
         expect(request.facts.find(item => item.label.startsWith('Cross-site tracking audit'))?.value).toBe('7 below 60/100; 0 at least 80/100');
         expect(request.facts.some(item => item.value.includes('site0.example: 2 entries'))).toBe(false);
-        expect(request.facts.some(item => item.value.includes('site6.example: 2 entries on pages averaging 94/100 safety; 3 score points deducted'))).toBe(true);
+        expect(request.facts.some(item => item.value.includes('site6.example: 2 entries on pages averaging 94/100 safety'))).toBe(true);
+        expect(request.facts.some(item => /points? deducted/i.test(item.label + item.value))).toBe(false);
         expect(request.facts.some(item => item.label.startsWith('Lowest-scoring analyzed site') && item.value.includes('adverse policy point: The service can share account data with advertisers.'))).toBe(true);
 
         const serialized = JSON.stringify(request);

@@ -38,6 +38,10 @@ const THREAT_FEED_URL =
 const MAX_FEED_AGE_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 
 const LAST_ACCEPTED_KEY = 'threatFeedLastUpdated';
+// Keep the accepted domains alongside the timestamp. Holding them only in the
+// worker's memory meant a worker restart fell back to the bundled list while the
+// timestamp still rejected the same signed feed, losing the update permanently.
+const ACCEPTED_DOMAINS_KEY = 'threatFeedDomains';
 
 interface SignedPhishlist {
     version: string;
@@ -128,7 +132,10 @@ export async function refreshThreatFeed(): Promise<string[] | null> {
 
         if (!(await verifySignedFeed(data, THREAT_FEED_PUBLIC_KEY_HEX))) throw new Error('Invalid signature');
 
-        await chrome.storage.local.set({ [LAST_ACCEPTED_KEY]: data.updated });
+        await chrome.storage.local.set({
+            [LAST_ACCEPTED_KEY]: data.updated,
+            [ACCEPTED_DOMAINS_KEY]: data.domains,
+        });
         logEvent('enrich', 'debug', 'threat_feed_accepted', 'Signed threat feed accepted', {
             version: data.version,
             domains: data.domains.length,

@@ -1,6 +1,6 @@
 # Project Rules
 
-- Always recompile the project when finished editing.
+- Always recompile the project when finished editing. `npm run build` owns `traceguard-extension/dist`; `npm run dev` writes to `traceguard-extension/dist-dev` because CRXJS's dev writer overwrites its build outDir. Never point dev output at `dist`, and verify the shipped build by loading `dist` after `npm run build`.
 - When dealing with colors, always ensure they respect the light and dark theme toggle.
 - `<html lang>` must follow the selected language. `src/lib/i18n.ts` sets it from a `languageChanged` listener, so every entry point (dashboard, popup, side panel) must import that module, and new code must not set `document.documentElement.lang` itself.
 - When adding or replacing a UI section, it must be grabbed from an existing popular shadcn template.

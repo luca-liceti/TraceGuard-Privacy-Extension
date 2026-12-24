@@ -76,6 +76,41 @@ let blacklistLoadPromise: Promise<void> | null = null;
  * - The extension is first installed
  * - The browser starts up
  */
+const LAST_ACCEPTED_KEY = 'threatFeedLastUpdated';
+const ACCEPTED_DOMAINS_KEY = 'threatFeedDomains';
+
+function normalizeDomain(domain: string): string {
+    return domain.trim().toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+}
+
+function normalizeDomainList(domains: unknown): Set<string> {
+    const set = new Set<string>();
+    if (!Array.isArray(domains)) return set;
+    for (const domain of domains) {
+        if (typeof domain !== 'string') continue;
+        const normalized = normalizeDomain(domain);
+        if (normalized) set.add(normalized);
+    }
+    return set;
+}
+
+// The bundled snapshot strips www. Build lists often do too, while the visited
+// host may be www.example.com or app.example.com. Check the host and each parent
+// suffix on dot boundaries.
+function matchesStaticBlacklist(domain: string): boolean {
+    const normalized = normalizeDomain(domain);
+    if (!normalized) return false;
+    if (staticBlacklist.has(normalized)) return true;
+    let candidate = normalized;
+    let dot = candidate.indexOf('.');
+    while (dot !== -1) {
+        candidate = candidate.slice(dot + 1);
+        if (staticBlacklist.has(candidate)) return true;
+        dot = candidate.indexOf('.');
+    }
+    return false;
+}
+
 export async function loadBlacklist() {
     try {
         // Load the phishing/malware domain feed (built from OpenPhish + phishunt).
@@ -84,10 +119,26 @@ export async function loadBlacklist() {
         // Fetch and parse the JSON file
         const response = await fetch(url);
         const data: Blacklist = await response.json();
+        let domains = normalizeDomainList(data.domains);
+
+        // Prefer a newer signed feed accepted before the worker restarted.
+        try {
+            const stored = await chrome.storage.local.get([LAST_ACCEPTED_KEY, ACCEPTED_DOMAINS_KEY]);
+            const storedTs = typeof stored[LAST_ACCEPTED_KEY] === 'string' ? Date.parse(stored[LAST_ACCEPTED_KEY]) : NaN;
+            const bundledTs = Date.parse(String(data.updated ?? ''));
+            const accepted = normalizeDomainList(stored[ACCEPTED_DOMAINS_KEY]);
+            if (accepted.size > 0 && Number.isFinite(storedTs) && (!Number.isFinite(bundledTs) || storedTs > bundledTs)) {
+                domains = accepted;
+            }
+        } catch (error) {
+            logEvent('enrich', 'warn', 'threat_feed_cache_read_failed', 'Could not read the persisted threat feed; using bundled snapshot', {
+                error: String(error),
+            });
+        }
 
         // Store domains in a Set for fast lookup
         // (Checking if something is in a Set is much faster than searching an array)
-        staticBlacklist = new Set(data.domains);
+        staticBlacklist = domains;
         blacklistLoaded = true;
 
         logEvent('enrich', 'debug', 'blacklist_loaded', 'Threat blocklist loaded', {
@@ -138,7 +189,7 @@ export function __resetBlacklistForTests(): void {
 export async function refreshBlacklistFromRemote(): Promise<boolean> {
     const domains = await refreshThreatFeed();
     if (domains && domains.length > 0) {
-        staticBlacklist = new Set(domains);
+        staticBlacklist = normalizeDomainList(domains);
         blacklistLoaded = true;
         logEvent('enrich', 'debug', 'blacklist_refreshed', 'Threat blocklist refreshed', {
             domains: staticBlacklist.size,
@@ -166,6 +217,7 @@ export async function checkReputation(url: string): Promise<ReputationResult> {
         // point at which the bundled list is guaranteed to be in memory.
         await ensureBlacklistLoaded();
         const domain = new URL(url).hostname;
+        const host = domain.toLowerCase();
 
         // One event per check, naming the layer that decided the score and the
         // size of the loaded blacklist. A blacklistSize of 0 means reputation
@@ -190,17 +242,17 @@ export async function checkReputation(url: string): Promise<ReputationResult> {
         const domainMatches = (dom: string, pattern: string) => dom === pattern || dom.endsWith('.' + pattern);
 
         // LAYER 1: Whitelist takes absolute priority (force safe)
-        if (userWhitelist.some(w => domainMatches(domain, w))) {
+        if (userWhitelist.some(w => domainMatches(host, String(w).toLowerCase()))) {
             return decide('user-whitelist', 100, ['Whitelisted by user']);
         }
 
         // LAYER 2: User blacklist (force critical)
-        if (userBlacklist.some(b => domainMatches(domain, b))) {
+        if (userBlacklist.some(b => domainMatches(host, String(b).toLowerCase()))) {
             return decide('user-blacklist', 0, ['Found in user blacklist']);
         }
 
         // LAYER 3: Static blacklist (known malicious domains)
-        if (staticBlacklist.has(domain)) {
+        if (matchesStaticBlacklist(domain)) {
             return decide('static-blacklist', 0, ['Found in static blacklist of known malicious domains']);
         }
 
@@ -221,7 +273,7 @@ export async function checkReputation(url: string): Promise<ReputationResult> {
 export function checkReputationSync(url: string): ReputationResult {
     try {
         const domain = new URL(url).hostname;
-        if (staticBlacklist.has(domain)) {
+        if (matchesStaticBlacklist(domain)) {
             return { score: 0, checks: ['Found in static blacklist of known malicious domains'] };
         }
         return { score: 100, checks: [] };

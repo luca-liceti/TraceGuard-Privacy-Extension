@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 import { importAllData, MAX_BACKUP_BYTES } from "@/lib/export"
-import { captureError } from "@/lib/diagnostics"
+import { captureError, logEvent } from "@/lib/diagnostics"
+import { clearCachedPolicyReports } from "@/lib/ai/policy-report-cache"
 
 export function ImportDataDialog({
     open,
@@ -28,30 +29,58 @@ export function ImportDataDialog({
 }) {
     const { t } = useTranslation()
     const [password, setPassword] = useState("")
-    const [fileName, setFileName] = useState("")
+    const [selectedFile, setSelectedFile] = useState<File | null>(null)
     const [error, setError] = useState("")
     const [importing, setImporting] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
 
     const reset = () => {
         setPassword("")
-        setFileName("")
+        setSelectedFile(null)
         setError("")
+        if (fileInputRef.current) fileInputRef.current.value = ""
     }
 
-    const handleFile = async (file: File | undefined) => {
+    const handleFileSelection = (file: File | undefined) => {
         if (!file) return
         setError("")
-        setFileName(file.name)
-        if (file.size > MAX_BACKUP_BYTES) {
+        setSelectedFile(file)
+    }
+
+    const handleImport = async () => {
+        if (!selectedFile) return
+        setError("")
+        if (selectedFile.size > MAX_BACKUP_BYTES) {
             setError(t("This backup is too large to import (50 MB limit)."))
-            if (fileInputRef.current) fileInputRef.current.value = ""
             return
         }
         setImporting(true)
         try {
-            const text = await file.text()
+            const text = await selectedFile.text()
             const restored = await importAllData(text, password.length > 0 ? password : null)
+
+            // Imported settings are written straight to storage by importAllData.
+            // The worker still has to apply display mode and refresh schedules,
+            // and the dashboard follows the settings storage change for the theme.
+            if (restored.includes('settings')) {
+                const stored = await chrome.storage.local.get<{ settings?: unknown }>('settings')
+                if (stored.settings && typeof stored.settings === 'object') {
+                    // The backup does not carry the local policy report cache, so
+                    // drop reports from the previous setup before applying this one.
+                    void clearCachedPolicyReports()
+                    try {
+                        await chrome.runtime.sendMessage({
+                            type: 'SETTINGS_CHANGED',
+                            settings: stored.settings,
+                        })
+                    } catch (error) {
+                        logEvent('ui', 'warn', 'import_settings_apply_failed', 'Imported settings could not be applied to the background worker', {
+                            error: error instanceof Error ? error.message : String(error),
+                        })
+                    }
+                }
+            }
+
             toast.add({
                 type: "success",
                 title: t("Data Imported"),
@@ -64,7 +93,6 @@ export function ImportDataDialog({
             setError(e instanceof Error ? e.message : t("Could not import data. Please try again."))
         } finally {
             setImporting(false)
-            if (fileInputRef.current) fileInputRef.current.value = ""
         }
     }
 
@@ -92,7 +120,7 @@ export function ImportDataDialog({
                             id="import-file"
                             type="file"
                             accept="application/json,.json"
-                            onChange={(e) => handleFile(e.target.files?.[0])}
+                            onChange={(e) => handleFileSelection(e.target.files?.[0])}
                             disabled={importing}
                             className="cursor-pointer text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary-foreground hover:file:bg-primary/90"
                         />
@@ -110,7 +138,7 @@ export function ImportDataDialog({
                         />
                     </div>
 
-                    {fileName && <p className="text-sm text-muted-foreground">{t("Selected:")} {fileName}</p>}
+                    {selectedFile && <p className="text-sm text-muted-foreground">{t("Selected:")} {selectedFile.name}</p>}
                     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 </div>
 
@@ -121,11 +149,12 @@ export function ImportDataDialog({
                             onOpenChange(false)
                             reset()
                         }}
+                        disabled={importing}
                     >
                         {t("Cancel")}
                     </Button>
-                    <Button onClick={() => fileInputRef.current?.click()} disabled={importing}>
-                        {t("Choose File")}
+                    <Button onClick={() => void handleImport()} disabled={importing || !selectedFile}>
+                        {t("Import")}
                     </Button>
                 </DialogFooter>
             </DialogContent>

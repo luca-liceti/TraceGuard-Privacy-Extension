@@ -207,10 +207,11 @@ export function SiteDetailsPanel({
     // side panel, so the dashboard reads it here instead of from the site record.
     const [localPolicyReport, setLocalPolicyReport] = React.useState<PolicyReportResult | null>(null)
     React.useEffect(() => {
-        if (!domain) {
-            setLocalPolicyReport(null)
-            return
-        }
+        // Reset per-site view state before loading the next site so a filter or
+        // report from the previous domain never flashes on this one.
+        setPolicyFilter("all")
+        setLocalPolicyReport(null)
+        if (!domain) return
         let active = true
         void readCachedPolicyReport(domain).then((cached) => {
             if (active) setLocalPolicyReport(cached)
@@ -222,11 +223,14 @@ export function SiteDetailsPanel({
     const enriched = siteData?.enrichedDetails
     const grades = siteGradesFor(siteData)
 
-    const cookiesLegacy = legacyDetails?.cookies?.details ?? legacyDetails?.cookies
-    const trackingLegacy = legacyDetails?.tracking?.details ?? legacyDetails?.tracking
-    const inputsLegacy = legacyDetails?.inputs?.details ?? legacyDetails?.inputs
-    const reputationLegacy = legacyDetails?.reputation?.details ?? legacyDetails?.reputation
-    const policyStored = legacyDetails?.policy?.details ?? legacyDetails?.policy
+    // Openings from Your Footprint, Rankings, deep links, or the digest have
+    // no visit-log row, so fall back to the analysis stored on the site itself.
+    const detection = siteData?.detectionDetails
+    const cookiesLegacy = legacyDetails?.cookies?.details ?? legacyDetails?.cookies ?? detection?.cookies
+    const trackingLegacy = legacyDetails?.tracking?.details ?? legacyDetails?.tracking ?? detection?.tracking
+    const inputsLegacy = legacyDetails?.inputs?.details ?? legacyDetails?.inputs ?? detection?.input
+    const reputationLegacy = legacyDetails?.reputation?.details ?? legacyDetails?.reputation ?? detection?.reputation
+    const policyStored = legacyDetails?.policy?.details ?? legacyDetails?.policy ?? detection?.policy
     const policyRatedByTosdr = policyStored?.source === 'tosdr' && Boolean(policyStored?.grade)
     // A ToS;DR rating wins; otherwise show the report this device generated.
     const policyLegacy = policyStored && (policyRatedByTosdr || !localPolicyReport)
@@ -540,9 +544,16 @@ export function SiteDetailsPanel({
                                     </div>
                                 )
                             })() : cookiesLegacy ? (() => {
-                                const crossSite = cookiesLegacy['cross-site-tracker'] || 0
-                                const analytics = (cookiesLegacy.analytics || 0) + (cookiesLegacy['third-party'] || 0)
-                                const firstParty = cookiesLegacy['first-party'] || 0
+                                // Older visit rows store category keys; the current
+                                // analysis stores summary counts (total/tracking/thirdParty).
+                                const legacyShape = 'cross-site-tracker' in cookiesLegacy || 'analytics' in cookiesLegacy || 'first-party' in cookiesLegacy || 'third-party' in cookiesLegacy
+                                const crossSite = legacyShape ? (cookiesLegacy['cross-site-tracker'] || 0) : (cookiesLegacy.tracking || 0)
+                                const analytics = legacyShape
+                                    ? (cookiesLegacy.analytics || 0) + (cookiesLegacy['third-party'] || 0)
+                                    : (cookiesLegacy.thirdParty || 0)
+                                const firstParty = legacyShape
+                                    ? (cookiesLegacy['first-party'] || 0)
+                                    : Math.max(0, (cookiesLegacy.total || 0) - crossSite - analytics)
                                 return (
                                     <div className="flex flex-col gap-1.5">
                                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm mb-1">

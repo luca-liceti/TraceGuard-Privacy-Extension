@@ -4,7 +4,7 @@ import type { Root } from 'react-dom/client'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import App from './App'
 import { AuthProvider } from '@/components/traceguard/auth-provider'
-import { ThemeProvider } from '@/components/theme-provider'
+import { ThemeProvider, useTheme } from '@/components/theme-provider'
 import { useSettings } from '@/lib/useStorage'
 import { redirectToDashboardIfFirstRun } from '@/lib/first-run'
 import '@/styles/globals.css'
@@ -17,6 +17,18 @@ installGlobalErrorHandlers()
 setDiagnosticContext('sidepanel')
 applySavedThemeClass()
 void syncDevModeFromSettings()
+
+/**
+ * Applies a saved theme change without remounting the tree. Keying the
+ * provider on the theme closed open accordions and dropped generated summaries.
+ */
+function ThemeSync({ theme }: { theme?: string }) {
+    const { setTheme } = useTheme();
+    useEffect(() => {
+        if (theme) setTheme(theme);
+    }, [theme, setTheme]);
+    return null;
+}
 
 /**
  * First-run UX: like the popup, a fresh install opens the full dashboard tab
@@ -40,13 +52,13 @@ function Root() {
 
     return (
         <ThemeProvider
-            key={settings?.theme || "system"}
             attribute="class"
             defaultTheme={settings?.theme || "system"}
             enableSystem={true}
             storageKey={THEME_STORAGE_KEY}
             disableTransitionOnChange
         >
+            <ThemeSync theme={settings?.theme} />
             <AuthProvider>
                 <App />
             </AuthProvider>

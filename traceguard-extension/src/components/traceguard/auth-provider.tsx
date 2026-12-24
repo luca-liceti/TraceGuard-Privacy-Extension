@@ -84,12 +84,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     checkAuth()
     
-    // Listen for alarms or messages that might lock the vault
+    // Listen for alarms or messages that might lock or unlock the vault.
     const listener = (changes: any, namespace: string) => {
       // chrome.storage.onChanged reports each key as { oldValue, newValue },
       // so a removal has newValue === undefined (never the key === undefined).
-      if (namespace === "session" && changes.cryptoKeyHex?.newValue === undefined) {
-        // Key was removed from session (e.g. by auto-lock)
+      if (namespace === "session" && "cryptoKeyHex" in changes) {
+        // Key added or removed by another view (unlock, setup, or auto-lock).
+        checkAuth()
+      } else if (namespace === "local" && (changes.cryptoSalt || changes.validator)) {
+        // Vault created or reset in another extension view.
         checkAuth()
       }
     }

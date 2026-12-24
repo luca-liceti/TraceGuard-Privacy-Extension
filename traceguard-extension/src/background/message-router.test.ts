@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportKey, generateAesKey } from '../lib/crypto';
-import { readSiteEntry } from '../lib/site-cache';
+import { readSiteEntry, writeSiteCacheEntry } from '../lib/site-cache';
 
 type MessageListener = (
     message: unknown,
@@ -64,6 +64,38 @@ describe('background message router', () => {
             domain: 'router-site.com',
             visitCount: 1,
         });
+    });
+
+    it('resolves the active tab site when the side panel asks on open', async () => {
+        await import('./index');
+
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        await chrome.storage.local.set({
+            settings: { enabled: true, wssThreshold: 60, whitelist: [], blacklist: [], theme: 'system' },
+            state: { ups: 100, sitesAnalyzed: 0, trackersDetected: 0, piiEventsCount: 0 },
+        });
+        await writeSiteCacheEntry({
+            domain: 'active-site.example',
+            wss: 63,
+            breakdown: SCORES,
+            lastAnalyzed: 5000,
+        }, key);
+        (chrome.tabs.query as any).mockResolvedValue([{ id: 3, url: 'https://active-site.example/page', active: true }]);
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'SYNC_ACTIVE_SITE', windowId: 1 },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toEqual({ success: true });
+        const stored = await chrome.storage.local.get('state') as { state: { currentSite?: { domain: string } } };
+        expect(stored.state.currentSite?.domain).toBe('active-site.example');
     });
 
     it('does not record PII while the extension is paused', async () => {

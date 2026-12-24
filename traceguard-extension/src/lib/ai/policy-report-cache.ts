@@ -1,3 +1,4 @@
+import { logEvent } from '../diagnostics';
 import type { PolicyReportResult } from './policy-report';
 
 /**
@@ -23,7 +24,10 @@ async function readAll(): Promise<CacheMap> {
         const stored = await chrome.storage.local.get(POLICY_REPORT_CACHE_KEY);
         const value = stored?.[POLICY_REPORT_CACHE_KEY];
         return value && typeof value === 'object' ? { ...(value as CacheMap) } : {};
-    } catch {
+    } catch (error) {
+        logEvent('storage', 'warn', 'policy_report_cache_read_failed', 'Could not read cached policy reports', {
+            error: error instanceof Error ? error.message : String(error),
+        });
         return {};
     }
 }
@@ -68,8 +72,11 @@ export async function saveCachedPolicyReport(domain: string, report: PolicyRepor
     }
     try {
         await chrome.storage.local.set({ [POLICY_REPORT_CACHE_KEY]: all });
-    } catch {
+    } catch (error) {
         // A full or unavailable store only costs a second analysis.
+        logEvent('storage', 'warn', 'policy_report_cache_write_failed', 'Could not save a cached policy report', {
+            error: error instanceof Error ? error.message : String(error),
+        });
     }
 }
 
@@ -77,7 +84,10 @@ export async function saveCachedPolicyReport(domain: string, report: PolicyRepor
 export async function clearCachedPolicyReports(): Promise<void> {
     try {
         await chrome.storage.local.remove(POLICY_REPORT_CACHE_KEY);
-    } catch {
+    } catch (error) {
         // Nothing stored, nothing to clear.
+        logEvent('storage', 'warn', 'policy_report_cache_clear_failed', 'Could not clear cached policy reports', {
+            error: error instanceof Error ? error.message : String(error),
+        });
     }
 }

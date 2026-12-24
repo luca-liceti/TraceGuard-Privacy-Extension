@@ -232,11 +232,17 @@ function sortSites(sites: SiteLedgerEntry[], sort: SortState): SiteLedgerEntry[]
                 return (a.lastSeen - b.lastSeen) * direction || a.domain.localeCompare(b.domain)
             }
             case 'score': {
-                // A site with no score always sorts last, in either direction.
-                if (a.wss === null && b.wss === null) return a.domain.localeCompare(b.domain)
-                if (a.wss === null) return 1
-                if (b.wss === null) return -1
-                return (a.wss - b.wss) * direction || a.domain.localeCompare(b.domain)
+                // Sort by the two grades shown in the column, not the hidden WSS.
+                // A site with no grade always sorts last, in either direction.
+                const aScored = a.safetyGrade !== null || a.dataGrade !== null
+                const bScored = b.safetyGrade !== null || b.dataGrade !== null
+                if (!aScored && !bScored) return a.domain.localeCompare(b.domain)
+                if (!aScored) return 1
+                if (!bScored) return -1
+                const safetyDiff = (a.safetyGrade ?? -1) - (b.safetyGrade ?? -1)
+                if (safetyDiff !== 0) return safetyDiff * direction || a.domain.localeCompare(b.domain)
+                const dataDiff = (a.dataGrade ?? -1) - (b.dataGrade ?? -1)
+                return dataDiff !== 0 ? dataDiff * direction : a.domain.localeCompare(b.domain)
             }
         }
     })
@@ -879,7 +885,7 @@ export default function ExposurePage() {
                                 ) : (
                                     <>
                                         <ul className="divide-y">
-                                            {traffic.companies.slice(0, 12).map(company => {
+                                            {traffic.companies.map(company => {
                                                 // Every row has at least one site. The heading is the
                                                 // busiest site and names exactly the site it opens.
                                                 // The remaining sites sit below as links, and the

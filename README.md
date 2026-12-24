@@ -85,13 +85,16 @@ Rotation invalidates old signatures: regenerate, re-sign, and redeploy the publi
    ```bash
    npm run build
    ```
-   *(For active development with hot-reloading, run `npm run dev`)*
+   The production build goes to `traceguard-extension/dist`.
+
+   *(For active development with hot-reloading, run `npm run dev`. It writes its own build to `traceguard-extension/dist-dev`, so it never overwrites the production `dist` folder.)*
 
 4. **Load into Chrome**
    - Open Chrome and navigate to `chrome://extensions/`
    - Enable **Developer mode** in the top right corner
    - Click **Load unpacked**
    - Select the `dist` folder located inside the `traceguard-extension` directory
+   - For development, load `dist-dev` instead and keep `npm run dev` running
 
 ### Usage Example
 Once installed, TraceGuard runs in the background. Open the side panel from the extension icon. Use the Command Palette (`Cmd+K` or `Ctrl+K`) in the dashboard to switch pages.

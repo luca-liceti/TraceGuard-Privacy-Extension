@@ -26,27 +26,21 @@ describe('checkReputation', () => {
     });
 
     it('forces safe (100) for a whitelisted domain', async () => {
-        (chrome.storage.local.get as any).mockResolvedValueOnce({
-            settings: { whitelist: ['example.com'] },
-        });
+        await chrome.storage.local.set({ settings: { whitelist: ['example.com'] } });
         const result = await checkReputation('https://example.com');
         expect(result.score).toBe(100);
         expect(result.checks).toContain('Whitelisted by user');
     });
 
     it('forces critical (0) for a user-blacklisted domain', async () => {
-        (chrome.storage.local.get as any).mockResolvedValueOnce({
-            settings: { blacklist: ['evil.com'] },
-        });
+        await chrome.storage.local.set({ settings: { blacklist: ['evil.com'] } });
         const result = await checkReputation('https://evil.com');
         expect(result.score).toBe(0);
         expect(result.checks).toContain('Found in user blacklist');
     });
 
     it('matches subdomains against the whitelist', async () => {
-        (chrome.storage.local.get as any).mockResolvedValueOnce({
-            settings: { whitelist: ['example.com'] },
-        });
+        await chrome.storage.local.set({ settings: { whitelist: ['example.com'] } });
         const result = await checkReputation('https://sub.example.com/path');
         expect(result.score).toBe(100);
     });
@@ -59,6 +53,28 @@ describe('static blacklist', () => {
         const result = await checkReputation('https://malware.example.com');
         expect(result.score).toBe(0);
         expect(result.checks).toContain('Found in static blacklist of known malicious domains');
+    });
+
+    it('matches www and subdomains of a listed domain', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(feed(['malware.example.com'])));
+        await loadBlacklist();
+        expect((await checkReputation('https://www.malware.example.com')).score).toBe(0);
+        expect((await checkReputation('https://login.malware.example.com')).score).toBe(0);
+        expect(checkReputationSync('https://www.malware.example.com').score).toBe(0);
+    });
+
+    it('keeps a previously accepted remote feed after a worker restart', async () => {
+        await chrome.storage.local.set({
+            threatFeedLastUpdated: '2030-01-01T00:00:00.000Z',
+            threatFeedDomains: ['persisted.example.com'],
+        });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            json: async () => ({ version: '1.0.0', updated: '2020-01-01T00:00:00.000Z', domains: [] }),
+        }));
+
+        await loadBlacklist();
+
+        expect((await checkReputation('https://persisted.example.com')).score).toBe(0);
     });
 
     it('loads the feed on the first check after a worker restart', async () => {

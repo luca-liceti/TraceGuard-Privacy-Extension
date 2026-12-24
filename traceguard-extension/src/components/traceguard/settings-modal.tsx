@@ -42,7 +42,7 @@
 
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { useAppState, useSettings } from "@/lib/useStorage"
 import { ExportDataDialog } from "./export-data-dialog"
@@ -80,6 +80,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { ModelRecommendation } from "./model-recommendation"
 import { useSettingsModal } from "./settings-context"
 import { getIndicatorTextColor } from "@/lib/theme-utils"
+import { CURRENT_SCHEMA_VERSION } from "@/background/services/migrations"
 
 
 // Validates a bare domain (e.g. example.com, sub.example.co.uk). Rejects
@@ -193,7 +194,7 @@ export function SettingsModal() {
     const [discardOpen, setDiscardOpen] = useState(false)
     const [storageInfo, setStorageInfo] = useState({ bytesInUse: 0, quota: 0 })
     const [manifestVersion, setManifestVersion] = useState("1.0.0")
-    const [schemaVersion, setSchemaVersion] = useState(1)
+    const [schemaVersion, setSchemaVersion] = useState(CURRENT_SCHEMA_VERSION)
 
     // Local state for settings
     const [themeLocal, setThemeLocal] = useState(settings?.theme || "system")
@@ -224,6 +225,9 @@ export function SettingsModal() {
     const [devMode, setDevModeLocal] = useState(settings?.devMode === true)
     const [exportOpen, setExportOpen] = useState(false)
     const [importOpen, setImportOpen] = useState(false)
+    // Stored lists at the last sync, used to merge external allow/block list
+    // updates without overwriting edits made in this draft.
+    const baseListsRef = useRef({ whitelist: settings?.whitelist || [], blacklist: settings?.blacklist || [] })
 
     const refreshOllamaModels = useCallback(async () => {
         setOllamaModelsLoading(true)
@@ -256,7 +260,7 @@ export function SettingsModal() {
     // Fetch schema version from storage
     useEffect(() => {
         chrome.storage.local.get<{ schemaVersion?: number }>('schemaVersion').then((result) => {
-            setSchemaVersion(result.schemaVersion || 1)
+            setSchemaVersion(result.schemaVersion || CURRENT_SCHEMA_VERSION)
         })
     }, [])
 
@@ -302,16 +306,20 @@ export function SettingsModal() {
         setEnableLocalPolicyReports(s.enableLocalPolicyReports ?? false)
         setDisplayMode(s.displayMode || "sidebar")
         setAutoLockTimeout(s.autoLockTimeout === 0 ? -1 : (s.autoLockTimeout ?? -1))
+        baseListsRef.current = { whitelist: s.whitelist || [], blacklist: s.blacklist || [] }
         setWhitelist(s.whitelist || [])
         setBlacklist(s.blacklist || [])
         setDevModeLocal(s.devMode === true)
         setDevMode(s.devMode === true)
     }, [])
 
-    // Sync local state with stored settings when they load
+    // Sync local state with stored settings when they load. While the user has
+    // unsaved edits, an external update (for example a site added to the allow
+    // list from the PII card) must not wipe the draft; saveSettings merges the
+    // lists against the freshest stored values instead.
     useEffect(() => {
-        if (settings) syncLocalFromSettings(settings)
-    }, [settings, syncLocalFromSettings])
+        if (settings && !hasChanges) syncLocalFromSettings(settings)
+    }, [settings, hasChanges, syncLocalFromSettings])
 
     if (!state || !settings) return <div className="p-4"><LoadingSpinner label={t("Loading...")} /></div>
 
@@ -328,8 +336,11 @@ export function SettingsModal() {
     }
 
     const saveSettings = async () => {
+        const latest = await storage.getSettings()
+        const whitelistEdited = JSON.stringify(whitelist) !== JSON.stringify(baseListsRef.current.whitelist)
+        const blacklistEdited = JSON.stringify(blacklist) !== JSON.stringify(baseListsRef.current.blacklist)
         const updatedSettings = {
-            ...settings,
+            ...latest,
             theme: themeLocal,
             notificationLevel,
             enabled,
@@ -344,15 +355,21 @@ export function SettingsModal() {
             enableLocalPolicyReports,
             displayMode,
             autoLockTimeout,
-            whitelist,
-            blacklist,
+            whitelist: whitelistEdited ? whitelist : latest.whitelist,
+            blacklist: blacklistEdited ? blacklist : latest.blacklist,
             devMode,
         }
 
         await chrome.storage.local.set({ settings: updatedSettings })
-        // Turning the feature off should not leave analyzed policies behind.
-        if (settings.enableLocalPolicyReports && !enableLocalPolicyReports) {
+        // Turning the feature off, or choosing a different model, should not
+        // leave reports generated under the previous configuration behind.
+        const previousModel = latest.localSummaryModel ?? 'qwen3.5:0.8b'
+        if ((latest.enableLocalPolicyReports && !enableLocalPolicyReports) || previousModel !== localSummaryModel) {
             void clearCachedPolicyReports()
+        }
+        if (latest.devMode === true && !devMode) {
+            await clearErrorLog()
+            setErrorLog([])
         }
         applyTheme(themeLocal)
 
@@ -374,6 +391,7 @@ export function SettingsModal() {
             theme: "system" as const,
             notificationLevel: "balanced" as const,
             enabled: true,
+            notifications: true,
             logRetentionDays: 30,
             databaseRefreshDays: 7 as const,
             wssThreshold: 60,
@@ -407,16 +425,26 @@ export function SettingsModal() {
         setDevModeLocal(defaultPreferences.devMode)
         setDevMode(defaultPreferences.devMode)
 
-        // Merge defaults with existing settings to preserve other data (whitelist, blacklist, etc.)
+        // Merge defaults with the freshest stored settings to preserve other
+        // data (allow and block lists, notifications flag, etc.).
+        const latest = await storage.getSettings()
         const newSettings = {
-            ...settings,
+            ...latest,
             ...defaultPreferences
         }
+        baseListsRef.current = { whitelist: newSettings.whitelist || [], blacklist: newSettings.blacklist || [] }
 
         await chrome.storage.local.set({ settings: newSettings })
-        // Reset disables local policy reports, so cached analyses must not
-        // outlive the opt-in here either.
-        if (settings.enableLocalPolicyReports) void clearCachedPolicyReports()
+        // Reset disables local policy reports and restores the default model,
+        // so cached analyses must not outlive the previous configuration.
+        const previousModel = latest.localSummaryModel ?? 'qwen3.5:0.8b'
+        if (latest.enableLocalPolicyReports || previousModel !== defaultPreferences.localSummaryModel) {
+            void clearCachedPolicyReports()
+        }
+        if (latest.devMode === true) {
+            await clearErrorLog()
+            setErrorLog([])
+        }
 
         chrome.runtime.sendMessage({
             type: 'SETTINGS_CHANGED',
@@ -1237,14 +1265,11 @@ export function SettingsModal() {
                                 onCheckedChange={(checked) => {
                                     // Apply immediately so the list starts filling
                                     // right away; persisted with the other settings.
+                                    // Stored errors are cleared only when the change
+                                    // is saved, so Discard leaves diagnostics intact.
                                     setDevModeLocal(checked)
                                     setDevMode(checked)
                                     handleChange()
-                                    if (!checked) {
-                                        // Turning diagnostics off discards the
-                                        // errors rather than leaving a hidden log.
-                                        void clearErrorLog().then(() => setErrorLog([]))
-                                    }
                                 }}
                             />
                         </SettingItem>
