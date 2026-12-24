@@ -26,6 +26,7 @@ import { SUMMARY_ONLY_MODEL, detectHardware, isPolicyCapableModel } from "@/lib/
 import { ratePrivacyPolicyLocally, type PolicyReportResult } from "@/lib/ai/policy-report"
 import { listRunningOllamaModels } from "@/lib/ai/ollama"
 import { logEvent } from "@/lib/diagnostics"
+import { SiteGradesSummary } from "@/components/traceguard/site-grades"
 
 // Icon follows the safety bands: Good and above is safe, Fair is a caution,
 // Poor and Critical (an unsafe site) is the X. It inherits the score color.
@@ -303,20 +304,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                         {currentSite.domain}
                     </button>
                 </CardDescription>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                    <div className="rounded-md border p-2">
-                        <div className="text-[11px] leading-tight text-muted-foreground">{t("Safe from scams")}</div>
-                        <div className={`text-lg font-semibold tabular-nums ${siteGrades.safety === null ? 'text-muted-foreground' : getSafetyConfig(siteGrades.safety).color}`}>
-                            {siteGrades.safety ?? '?'}
-                        </div>
-                    </div>
-                    <div className="rounded-md border p-2">
-                        <div className="text-[11px] leading-tight text-muted-foreground">{t("Respects your data")}</div>
-                        <div className={`text-lg font-semibold tabular-nums ${siteGrades.data === null ? 'text-muted-foreground' : getSafetyConfig(siteGrades.data).color}`}>
-                            {siteGrades.data ?? '?'}
-                        </div>
-                    </div>
-                </div>
+                <SiteGradesSummary safety={siteGrades.safety} data={siteGrades.data} />
             </CardHeader>
             <CardContent className="p-0">
                 {/* Collapsible Detector Breakdown */}

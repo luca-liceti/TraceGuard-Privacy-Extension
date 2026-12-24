@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.5
+
+**What was fixed**
+
+- The site details header and side panel now show the two site grades in one compact strip. Each grade shows its score out of 100, its band label, and a color bar, and a missing grade says "No score" instead of a question mark.
+
 ## v1.36.4
 
 **What was fixed**

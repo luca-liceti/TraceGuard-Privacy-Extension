@@ -47,7 +47,6 @@ import {
     getHeaderRatingBadge, getGradeTextColor, getRiskLevelBadge,
     getIndicatorTextColor, getStatusBadgeClass
 } from "@/lib/theme-utils"
-import { getSafetyLabel, getSafetyConfig } from "@/lib/risk-utils"
 import { siteGradesFor } from "@/lib/scoring"
 import { filterPolicyPoints, normalizePolicyPointClassification, type PolicyPointFilter } from "@/lib/policy-points"
 import { readCachedPolicyReport } from "@/lib/ai/policy-report-cache"
@@ -56,6 +55,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "@/lib/i18n";
 import { SectionTitle, SectionDescription, SummaryStat, InsightRow } from "./site-details-helpers";
 import { formatDisplayDate } from "./site-display";
+import { SiteGradesSummary } from "./site-grades";
 
 // =============================================================================
 // TYPE HELPERS
@@ -306,20 +306,7 @@ export function SiteDetailsPanel({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                         <span className="text-sm text-muted-foreground">{timestamp ? new Date(timestamp).toLocaleString(i18n.language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : t("Recent visit")}</span>
                     </div>
-                    <div className="mt-2 grid max-w-md grid-cols-2 gap-2">
-                        <div className="rounded-md border p-2">
-                            <div className="text-[11px] leading-tight text-muted-foreground">{t("Safe from scams")}</div>
-                            <div className={`text-lg font-semibold tabular-nums ${grades.safety === null ? 'text-muted-foreground' : getSafetyConfig(grades.safety).color}`}>
-                                {grades.safety ?? '?'}
-                            </div>
-                        </div>
-                        <div className="rounded-md border p-2">
-                            <div className="text-[11px] leading-tight text-muted-foreground">{t("Respects your data")}</div>
-                            <div className={`text-lg font-semibold tabular-nums ${grades.data === null ? 'text-muted-foreground' : getSafetyConfig(grades.data).color}`}>
-                                {grades.data ?? '?'}
-                            </div>
-                        </div>
-                    </div>
+                    <SiteGradesSummary safety={grades.safety} data={grades.data} />
                 </SheetHeader>
 
                 {/* ─── Scrollable Content ───────────────────────────── */}
