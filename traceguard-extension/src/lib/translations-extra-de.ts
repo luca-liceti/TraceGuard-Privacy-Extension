@@ -184,4 +184,6 @@ export const de: Record<string, string> = {
   "{{entries}} on {{sites}}": "{{entries}} auf {{sites}}",
   "{{model}} writes summaries but cannot hold a whole policy.": "{{model}} schreibt Zusammenfassungen, kann aber keine ganze Richtlinie verarbeiten.",
   "{{size}} download": "{{size}} Download",
+  "Handed over: {{fields}}": "Übergeben: {{fields}}",
+  "Visited, no handover recorded": "Besucht, keine Übergabe erfasst",
 };

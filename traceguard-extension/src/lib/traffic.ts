@@ -1,14 +1,14 @@
 /**
  * Traffic summary: which companies your page loads went to, as a share of the
- * visits TraceGuard recorded on this browser since install.
+ * visits TraceGuard recorded on this browser since install, and which of those
+ * companies actually received personal data.
  *
- * A page load is not a handover. This summary is context only: it says where
- * you browsed, never that the site received personal data. The grade beside a
- * company is the weakest current data grade among the sites that company owns.
+ * A page load is not a handover. The visit count and the handover list are kept
+ * separate so a visited site never reads as if it got your data.
  */
 
 import { siteGradesFor } from './scoring';
-import type { SiteRiskData } from './types';
+import type { CrossSiteExposure, SiteRiskData } from './types';
 
 const MULTI_PART_TLDS = new Set([
     'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au',
@@ -38,6 +38,10 @@ export interface TrafficCompany {
     /** Share of all recorded page loads, 0 to 100, rounded. */
     share: number;
     siteCount: number;
+    /** Distinct data types handed over to this company, sorted. */
+    handoverFields: string[];
+    /** True when at least one handover was recorded for this company. */
+    receivedData: boolean;
     /** Weakest current data grade among its sites, or null when none has a breakdown. */
     dataGrade: number | null;
     /** Weakest current safety grade among its sites, or null when none has a breakdown. */
@@ -50,21 +54,34 @@ export interface TrafficSummary {
     hasData: boolean;
 }
 
-export function buildTrafficSummary(siteCache: Record<string, SiteRiskData> | null | undefined): TrafficSummary {
-    const byCompany = new Map<string, { visits: number; sites: Set<string>; dataGrades: number[]; safetyGrades: number[] }>();
+export function buildTrafficSummary(
+    siteCache: Record<string, SiteRiskData> | null | undefined,
+    exposure?: CrossSiteExposure | null,
+): TrafficSummary {
+    const byCompany = new Map<string, {
+        visits: number;
+        sites: Set<string>;
+        dataGrades: number[];
+        safetyGrades: number[];
+        handoverFields: Set<string>;
+    }>();
     let totalVisits = 0;
+
+    const companyEntry = (company: string) => {
+        let entry = byCompany.get(company);
+        if (!entry) {
+            entry = { visits: 0, sites: new Set(), dataGrades: [], safetyGrades: [], handoverFields: new Set() };
+            byCompany.set(company, entry);
+        }
+        return entry;
+    };
 
     for (const [domain, site] of Object.entries(siteCache ?? {})) {
         const visits = typeof site?.visitCount === 'number' && Number.isFinite(site.visitCount)
             ? Math.max(0, Math.floor(site.visitCount))
             : 0;
         if (visits <= 0) continue;
-        const company = companyDomain(domain);
-        let entry = byCompany.get(company);
-        if (!entry) {
-            entry = { visits: 0, sites: new Set(), dataGrades: [], safetyGrades: [] };
-            byCompany.set(company, entry);
-        }
+        const entry = companyEntry(companyDomain(domain));
         entry.visits += visits;
         entry.sites.add(domain);
         const grades = siteGradesFor(site);
@@ -73,15 +90,33 @@ export function buildTrafficSummary(siteCache: Record<string, SiteRiskData> | nu
         totalVisits += visits;
     }
 
+    // Handovers are counted separately from visits. A domain that received data
+    // appears here even when its visit count is missing.
+    for (const [fieldType, domains] of Object.entries(exposure ?? {})) {
+        if (!Array.isArray(domains)) continue;
+        for (const domain of domains) {
+            if (typeof domain !== 'string' || domain.length === 0) continue;
+            const entry = companyEntry(companyDomain(domain));
+            entry.sites.add(domain);
+            entry.handoverFields.add(fieldType);
+        }
+    }
+
     const companies: TrafficCompany[] = [...byCompany.entries()].map(([company, entry]) => ({
         company,
         visits: entry.visits,
         share: totalVisits > 0 ? Math.round((entry.visits / totalVisits) * 100) : 0,
         siteCount: entry.sites.size,
+        handoverFields: [...entry.handoverFields].sort(),
+        receivedData: entry.handoverFields.size > 0,
         dataGrade: entry.dataGrades.length > 0 ? Math.min(...entry.dataGrades) : null,
         safetyGrade: entry.safetyGrades.length > 0 ? Math.min(...entry.safetyGrades) : null,
     }));
 
     companies.sort((a, b) => b.visits - a.visits || a.company.localeCompare(b.company));
-    return { totalVisits, companies, hasData: companies.length > 0 };
+    return {
+        totalVisits,
+        companies,
+        hasData: companies.some(company => company.visits > 0 || company.receivedData),
+    };
 }

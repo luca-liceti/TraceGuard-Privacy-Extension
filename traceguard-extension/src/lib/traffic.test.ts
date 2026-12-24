@@ -42,4 +42,36 @@ describe('buildTrafficSummary', () => {
         const summary = buildTrafficSummary({ 'example.com': site('example.com', 0, 80) });
         expect(summary.hasData).toBe(false);
     });
+
+    it('keeps handovers separate from visits and lists the fields per company', () => {
+        const summary = buildTrafficSummary(
+            {
+                'www.example.com': site('www.example.com', 4, 80),
+                'google.com': site('google.com', 6, 90),
+            },
+            { password: ['example.com'], email: ['mail.google.com', 'example.com'] },
+        );
+        const example = summary.companies.find(c => c.company === 'example.com');
+        expect(example).toMatchObject({
+            visits: 4,
+            share: 40,
+            receivedData: true,
+            handoverFields: ['email', 'password'],
+        });
+        const google = summary.companies.find(c => c.company === 'google.com');
+        expect(google).toMatchObject({ visits: 6, share: 60, receivedData: true, handoverFields: ['email'] });
+    });
+
+    it('lists a handover-only company with zero visits', () => {
+        const summary = buildTrafficSummary({}, { 'credit card': ['shop.example.com'] });
+        expect(summary.hasData).toBe(true);
+        expect(summary.totalVisits).toBe(0);
+        expect(summary.companies[0]).toMatchObject({
+            company: 'example.com',
+            visits: 0,
+            share: 0,
+            receivedData: true,
+            handoverFields: ['credit card'],
+        });
+    });
 });

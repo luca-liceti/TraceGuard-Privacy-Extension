@@ -57,6 +57,17 @@ import { captureError, installGlobalErrorHandlers, logEvent, setDevMode, setDiag
 const POLICY_CAPTURE_HASH = '#tg-policy-capture';
 const isPolicyCaptureTab = window.location.hash === POLICY_CAPTURE_HASH;
 
+// The script also runs in subframes so card and login fields inside a payment
+// frame are seen. A subframe only monitors its fields: it never sends a page
+// analysis, so the frame's own host is not recorded as a visited site. The
+// background credits each handover to the tab's top-level site.
+let isSubframe = false;
+try {
+    isSubframe = window.top !== window;
+} catch {
+    isSubframe = true;
+}
+
 // Utility: Debounce function to prevent running analysis too often
 function debounce(func: (...args: any[]) => void, wait: number) {
     let timeout: ReturnType<typeof setTimeout>;
@@ -110,6 +121,10 @@ async function runAnalysis(isInitialLoad: boolean) {
         } else {
             piiDetector.stopMonitoring();
         }
+
+        // A subframe stops here. Its fields are monitored, but its URL is not a
+        // page the user visited and must not be scored or added to the footprint.
+        if (isSubframe) return;
 
         // STEP 3: Send the analysis results to the background service worker
         await chrome.runtime.sendMessage({

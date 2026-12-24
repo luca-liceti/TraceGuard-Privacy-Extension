@@ -184,4 +184,6 @@ export const translationKeys = [
   "{{entries}} on {{sites}}",
   "{{model}} writes summaries but cannot hold a whole policy.",
   "{{size}} download",
+  "Handed over: {{fields}}",
+  "Visited, no handover recorded",
 ] as const;

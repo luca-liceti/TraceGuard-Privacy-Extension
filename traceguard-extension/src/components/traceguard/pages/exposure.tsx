@@ -354,8 +354,8 @@ function WeeklyDigestStrip({ digest }: { digest: WeeklyDigest }) {
 
 export default function ExposurePage() {
     const { t, i18n } = useTranslation()
-    const { report, siteCache, piiEvents, isLoading } = useExposureReport()
-    const traffic = React.useMemo(() => buildTrafficSummary(siteCache), [siteCache])
+    const { report, siteCache, piiEvents, exposure, isLoading } = useExposureReport()
+    const traffic = React.useMemo(() => buildTrafficSummary(siteCache, exposure), [siteCache, exposure])
     const reasonLabel = useReasonLabel()
     const settings = useSettings()
     const threshold = settings?.wssThreshold ?? 60
@@ -644,7 +644,7 @@ export default function ExposurePage() {
                                                         <SortHeader label={t("Last seen")} sortKey="lastSeen" sort={sort} onSort={handleSort} />
                                                     </TableHead>
                                                     <TableHead className="text-right" aria-sort={ariaSort(sort, 'score')}>
-                                                        <SortHeader label={t("Score")} sortKey="score" sort={sort} onSort={handleSort} />
+                                                        <SortHeader label={t("Grades")} sortKey="score" sort={sort} onSort={handleSort} />
                                                     </TableHead>
                                                     <TableHead className="text-right">{t("Close account")}</TableHead>
                                                     <TableHead className="pr-4 text-right sm:pr-6">{t("Allow")}</TableHead>
@@ -706,15 +706,20 @@ export default function ExposurePage() {
                                                             {formatDisplayDate(site.lastSeen, i18n.language) ?? t("Unknown")}
                                                         </TableCell>
                                                         <TableCell className="py-3 text-right">
-                                                            <ScoreBadge wss={site.wss} />
-                                                            {site.dataGrade != null && (
-                                                                <div
-                                                                    className="mt-1 whitespace-nowrap text-[11px] text-muted-foreground"
-                                                                    title={t("Respects your data: {{score}} of 100", { score: site.dataGrade })}
-                                                                >
-                                                                    {t("Data")} {site.dataGrade}
+                                                            <div className="flex flex-col items-end gap-1">
+                                                                <div className="flex items-center justify-end gap-1.5" title={t("Safe from scams")}>
+                                                                    <span className="text-[11px] text-muted-foreground">{t("Safety")}</span>
+                                                                    {site.safetyGrade != null
+                                                                        ? <ScoreBadge wss={site.safetyGrade} />
+                                                                        : <span className="text-xs text-muted-foreground">{t("No score")}</span>}
                                                                 </div>
-                                                            )}
+                                                                <div className="flex items-center justify-end gap-1.5" title={t("Respects your data")}>
+                                                                    <span className="text-[11px] text-muted-foreground">{t("Data")}</span>
+                                                                    {site.dataGrade != null
+                                                                        ? <ScoreBadge wss={site.dataGrade} />
+                                                                        : <span className="text-xs text-muted-foreground">{t("No score")}</span>}
+                                                                </div>
+                                                            </div>
                                                         </TableCell>
                                                         <TableCell className="py-3 text-right">
                                                             {deletionState.status !== 'loading' && (
@@ -923,6 +928,13 @@ export default function ExposurePage() {
                                                             {company.visits === 1
                                                                 ? t("{{count}} page load", { count: company.visits })
                                                                 : t("{{count}} page loads", { count: company.visits })}
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                                            {company.receivedData
+                                                                ? t("Handed over: {{fields}}", {
+                                                                    fields: company.handoverFields.map(field => t(field)).join(", "),
+                                                                })
+                                                                : t("Visited, no handover recorded")}
                                                         </p>
                                                     </div>
                                                     <div className="w-full sm:w-40">

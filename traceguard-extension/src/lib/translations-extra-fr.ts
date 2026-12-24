@@ -184,4 +184,6 @@ export const fr: Record<string, string> = {
   "{{entries}} on {{sites}}": "{{entries}} sur {{sites}}",
   "{{model}} writes summaries but cannot hold a whole policy.": "{{model}} rédige des résumés mais ne peut pas traiter une politique entière.",
   "{{size}} download": "téléchargement de {{size}}",
+  "Handed over: {{fields}}": "Transmis : {{fields}}",
+  "Visited, no handover recorded": "Visité, aucun transfert enregistré",
 };

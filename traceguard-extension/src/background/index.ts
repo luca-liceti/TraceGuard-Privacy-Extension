@@ -784,7 +784,7 @@ const policyCaptureDeps: PolicyCaptureDeps = {
         let last: PolicyPageReply = { ok: false, reason: 'timeout' };
         while (Date.now() < deadline) {
             try {
-                const reply = await chrome.tabs.sendMessage(tabId, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
+                const reply = await chrome.tabs.sendMessage(tabId, { type: 'GET_PRIVACY_POLICY_TEXT' }, { frameId: 0 }) as PolicyPageReply;
                 if (reply) {
                     last = reply;
                     if (reply.ok) return reply;
@@ -864,7 +864,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 return;
             }
             try {
-                const data = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' });
+                const data = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }, { frameId: 0 });
                 sendResponse(data);
             } catch (error) {
                 logEvent('background', 'warn', 'policy_text_request_failed', 'Could not read policy text from the active tab', {
@@ -919,7 +919,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
             // Already on a policy page: read it where it is, no extra tab.
             try {
-                const current = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }) as PolicyPageReply;
+                const current = await chrome.tabs.sendMessage(activeTab.id, { type: 'GET_PRIVACY_POLICY_TEXT' }, { frameId: 0 }) as PolicyPageReply;
                 if (current?.ok && current.url && current.title && current.text) {
                     sendResponse(current);
                     return;
@@ -930,7 +930,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
             let links: { href: string; text: string }[] = [];
             try {
-                const found = await chrome.tabs.sendMessage(activeTab.id, { type: 'FIND_POLICY_LINKS' }) as { links?: { href: string; text: string }[] };
+                const found = await chrome.tabs.sendMessage(activeTab.id, { type: 'FIND_POLICY_LINKS' }, { frameId: 0 }) as { links?: { href: string; text: string }[] };
                 if (Array.isArray(found?.links)) links = found.links;
             } catch (error) {
                 logEvent('background', 'warn', 'policy_links_scan_failed', 'Could not scan the page for policy links', {
@@ -1054,7 +1054,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'PII_DETECTED') {
         // Remember which tab emitted the event so the confirmation card and
         // toast appear there, not on whatever page happens to be foreground.
-        queueTelemetryWrite(() => handlePIIDetection(message, _sender.tab?.id)).then(() => {
+        let topSite: string | undefined;
+        try {
+            if (_sender.tab?.url) topSite = new URL(_sender.tab.url).hostname;
+        } catch {
+            topSite = undefined;
+        }
+        queueTelemetryWrite(() => handlePIIDetection(message, _sender.tab?.id, topSite)).then(() => {
             sendResponse({ success: true });
         }).catch(error => {
             recordError('PII detection failed', String(error));
@@ -1427,7 +1433,7 @@ async function askForSiteConfirmation(
                     ledgerNote: formatPIILedgerNote(ledgerContext, event.fieldType),
                     texts,
                 }
-            }).catch((error) => {
+            }, { frameId: 0 }).catch((error) => {
                 // The page may not have the content script (yet) - penalize.
                 // Expected-absent, so this is a session warning, not a bug.
                 logEvent('pii', 'warn', 'pii_confirm_undeliverable', 'Could not show the PII confirmation card', {
@@ -1585,7 +1591,7 @@ async function answerAbandonedPIIConfirmation(domain: string, safe: boolean): Pr
     }
 }
 
-async function handlePIIDetection(message: any, tabId?: number) {
+async function handlePIIDetection(message: any, tabId?: number, topSite?: string) {
     const parsed = PiiDetectionSchema.safeParse(message);
     if (!parsed.success) {
         logEvent('pii', 'warn', 'pii_payload_invalid', 'Rejected a malformed PII detection payload', {
@@ -1593,7 +1599,10 @@ async function handlePIIDetection(message: any, tabId?: number) {
         });
         return;
     }
-    const event = parsed.data.data;
+    // A detection can come from a payment or login frame embedded in the page.
+    // Record the handover against the top-level site the user is on, not the
+    // frame's host, so the ledger and the score match what the user saw.
+    const event = topSite ? { ...parsed.data.data, site: topSite } : parsed.data.data;
     const settings = await storage.getSettings();
     // The master switch covers the whole extension, including this path. The
     // content script can still emit a PII event while paused, so the worker must
@@ -1950,7 +1959,7 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
             }
         };
         const emit = (id: number) => {
-            chrome.tabs.sendMessage(id, payload).catch(error => {
+            chrome.tabs.sendMessage(id, payload, { frameId: 0 }).catch(error => {
                 // If the toast fails to show, it's not critical - just log it
                 logEvent('pii', 'warn', 'pii_toast_undeliverable', 'Could not show the PII toast', {
                     host: event.site,

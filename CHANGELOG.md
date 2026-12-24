@@ -2,6 +2,15 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.0
+
+**What was added**
+
+- Card and login fields inside embedded frames, such as a payment frame, are now detected. The handover is credited to the site in the address bar, and the frame host is not recorded as a visited site.
+- The Traffic tab now separates visits from handovers. Each company shows the data types it received, or says it was visited without a handover.
+- The dashboard site details header now shows both grades, and the Footprint Sites table has a Grades column with Safety and Data in place of the old combined score.
+- Confirmation cards and toasts appear only in the top page, not inside a payment frame. Policy link and policy text requests also target the top page.
+
 ## v1.35.3
 
 **What was fixed**

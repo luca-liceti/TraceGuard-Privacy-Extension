@@ -282,6 +282,7 @@ export function useExposureReport(): {
     report: ExposureReport;
     siteCache: Record<string, SiteRiskData>;
     piiEvents: PIIDetectionEvent[];
+    exposure: CrossSiteExposure;
     isLoading: boolean;
 } {
     const [exposure, setExposure] = useState<CrossSiteExposure>({});
@@ -340,7 +341,7 @@ export function useExposureReport(): {
         [exposure, piiEvents, siteCache]
     );
 
-    return { report, siteCache, piiEvents, isLoading: isLoading || isSiteCacheLoading };
+    return { report, siteCache, piiEvents, exposure, isLoading: isLoading || isSiteCacheLoading };
 }
 
 /**

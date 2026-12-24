@@ -184,4 +184,6 @@ export const es = [
   "{{entries}} en {{sites}}",
   "{{model}} escribe resúmenes, pero no puede procesar una política completa.",
   "descarga de {{size}}",
+  "Entregado: {{fields}}",
+  "Visitado, sin entrega registrada",
 ];

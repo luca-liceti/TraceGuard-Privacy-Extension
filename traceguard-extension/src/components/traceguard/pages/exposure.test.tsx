@@ -229,13 +229,13 @@ describe('site-first ledger', () => {
         )
 
         // Highest score first, unscored last.
-        fireEvent.click(screen.getByRole('button', { name: 'Score' }))
-        expect(screen.getByRole('columnheader', { name: 'Score' })).toHaveAttribute('aria-sort', 'descending')
+        fireEvent.click(screen.getByRole('button', { name: 'Grades' }))
+        expect(screen.getByRole('columnheader', { name: 'Grades' })).toHaveAttribute('aria-sort', 'descending')
         expect(domainOrder()).toEqual(['alpha.com', 'beta.com', 'gamma.com'])
 
         // Lowest score first, unscored still last.
-        fireEvent.click(screen.getByRole('button', { name: 'Score' }))
-        expect(screen.getByRole('columnheader', { name: 'Score' })).toHaveAttribute('aria-sort', 'ascending')
+        fireEvent.click(screen.getByRole('button', { name: 'Grades' }))
+        expect(screen.getByRole('columnheader', { name: 'Grades' })).toHaveAttribute('aria-sort', 'ascending')
         expect(domainOrder()).toEqual(['beta.com', 'alpha.com', 'gamma.com'])
     })
 
