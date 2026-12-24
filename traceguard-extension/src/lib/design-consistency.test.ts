@@ -152,6 +152,7 @@ describe("design consistency guards", () => {
     it("keeps tiles and summary metrics on the shared metric primitive", () => {
         expect(read("src/components/ui/stat-card.tsx")).toContain("MetricItem")
         for (const relativePath of [
+            "src/components/traceguard/site-grades.tsx",
             "src/components/traceguard/pages/exposure.tsx",
             "src/components/traceguard/pages/rankings.tsx",
         ]) {

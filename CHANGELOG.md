@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.3
+
+**What was fixed**
+
+- The two site grades now show as separate summary tiles in the side panel and dashboard details header, with the score out of 100 on the shared metric scale.
+
 ## v1.37.2
 
 **What was fixed**
