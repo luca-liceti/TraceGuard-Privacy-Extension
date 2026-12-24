@@ -10,7 +10,7 @@ const projectRoot = existsSync(resolve(process.cwd(), "src/components"))
     : resolve(process.cwd(), "traceguard-extension")
 
 const MAX_COPY_LENGTH = 200
-const MAX_SETTINGS_LENGTH = 100
+const MAX_SETTINGS_LENGTH = 80
 const MAX_DESCRIPTION_LENGTH = 140
 const MAX_NOTE_LENGTH = 90
 const MAX_HIGHLIGHT_LENGTH = 100
@@ -66,6 +66,21 @@ function collectTCalls(root: ts.Node, sf: ts.SourceFile, out: { value: string; l
         if (value !== null) out.push({ value, line: lineOf(sf, root) })
     }
     ts.forEachChild(root, (child) => collectTCalls(child, sf, out))
+    return out
+}
+
+function collectJsxCopy(root: ts.Node, sf: ts.SourceFile, out: { value: string; line: number }[] = []) {
+    if (ts.isJsxText(root)) {
+        const value = root.text.replace(/\s+/g, " ").trim()
+        if (value) out.push({ value, line: lineOf(sf, root) })
+        return out
+    }
+    if (ts.isJsxExpression(root)) {
+        const value = literalText(root.expression)
+        if (value !== null) out.push({ value, line: lineOf(sf, root) })
+        return out
+    }
+    ts.forEachChild(root, (child) => collectJsxCopy(child, sf, out))
     return out
 }
 
@@ -127,6 +142,47 @@ describe("copy length guards", () => {
         expect(offenders).toEqual([])
     })
 
+    it("keeps raw JSX copy and accessible labels within the standard limit", () => {
+        const offenders: string[] = []
+        for (const file of files.filter((candidate) => candidate.endsWith(".tsx"))) {
+            const sf = parse(file)
+            const visit = (node: ts.Node) => {
+                if (ts.isJsxText(node)) {
+                    const value = node.text.replace(/\s+/g, " ").trim()
+                    if (value.length > MAX_COPY_LENGTH) {
+                        offenders.push(`${rel(file)}:${lineOf(sf, node)} (${value.length}) ${value}`)
+                    }
+                }
+                if (
+                    ts.isJsxExpression(node) &&
+                    node.expression &&
+                    (ts.isStringLiteral(node.expression) || ts.isNoSubstitutionTemplateLiteral(node.expression)) &&
+                    node.expression.text.length > MAX_COPY_LENGTH
+                ) {
+                    offenders.push(
+                        `${rel(file)}:${lineOf(sf, node)} expression (${node.expression.text.length}) ${node.expression.text}`
+                    )
+                }
+                if (
+                    ts.isJsxAttribute(node) &&
+                    ts.isIdentifier(node.name) &&
+                    ["title", "aria-label", "placeholder", "alt", "label"].includes(node.name.text) &&
+                    node.initializer
+                ) {
+                    const value = ts.isJsxExpression(node.initializer)
+                        ? literalText(node.initializer.expression)
+                        : literalText(node.initializer)
+                    if (value !== null && value.length > MAX_COPY_LENGTH) {
+                        offenders.push(`${rel(file)}:${lineOf(sf, node)} ${node.name.text} (${value.length}) ${value}`)
+                    }
+                }
+                ts.forEachChild(node, visit)
+            }
+            visit(sf)
+        }
+        expect(offenders).toEqual([])
+    })
+
     it("keeps settings copy short enough to scan in one row", () => {
         const settingsFile = files.find((file) => rel(file) === "src/components/traceguard/settings-modal.tsx")
         expect(settingsFile, "settings-modal.tsx should exist").toBeTruthy()
@@ -151,12 +207,19 @@ describe("copy length guards", () => {
                                 offenders.push(`${rel(file)}:${entry.line} ${name} (${entry.value.length}) ${entry.value}`)
                             }
                         }
+                        const literal = ts.isJsxExpression(node.initializer)
+                            ? literalText(node.initializer.expression)
+                            : literalText(node.initializer)
+                        if (literal !== null && literal.length > limit) {
+                            offenders.push(`${rel(file)}:${lineOf(sf, node)} ${name} (${literal.length}) ${literal}`)
+                        }
                     }
                 }
                 if (ts.isJsxElement(node)) {
                     const tag = node.openingElement.tagName.getText(sf)
                     if (tag === "CardDescription" || tag === "AlertDialogDescription" || tag === "DialogDescription" || tag === "SectionDescription") {
-                        for (const entry of collectTCalls(node, sf)) {
+                        const entries = [...collectTCalls(node, sf), ...collectJsxCopy(node, sf)]
+                        for (const entry of entries) {
                             if (entry.value.length > MAX_DESCRIPTION_LENGTH) {
                                 offenders.push(`${rel(file)}:${entry.line} <${tag}> (${entry.value.length}) ${entry.value}`)
                             }

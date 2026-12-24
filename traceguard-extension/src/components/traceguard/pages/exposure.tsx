@@ -1,6 +1,8 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 import {
+    BarChart2,
+    Building2,
     CalendarDays,
     ChevronDown,
     ShieldCheck,
@@ -21,7 +23,7 @@ import { toast } from "@/components/ui/toast"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { ScoreBadge, SiteLink, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
 import { PageHeader } from "@/components/traceguard/page-header"
-import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
+import { EmptyFilterState, EmptyStateBody, EmptyStateCard } from "@/components/traceguard/empty-state"
 import { AccountDeletionDialog } from "@/components/traceguard/account-deletion-dialog"
 import { useDeletionDirectory } from "@/components/traceguard/use-deletion-directory"
 import { MetricGrid, MetricItem } from "@/components/traceguard/metric-tile"
@@ -582,9 +584,12 @@ export default function ExposurePage() {
                         <TabsContent value="sites" className="mt-0">
                             <CardContent className="border-t p-0">
                                 {siteLedger.length === 0 ? (
-                                    <p className="px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
-                                        {t("No personal data recorded yet.")}
-                                    </p>
+                                    <EmptyStateBody
+                                        className="px-4 py-10 sm:px-6"
+                                        icon={ShieldCheck}
+                                        title={t("No personal data recorded yet.")}
+                                        description={t("Sites where you enter personal data will appear here.")}
+                                    />
                                 ) : sortedSites.length === 0 ? (
                                     <EmptyFilterState
                                         title={t("No sites match these filters")}
@@ -724,9 +729,12 @@ export default function ExposurePage() {
                         <TabsContent value="trackers" className="mt-0">
                             <CardContent className="border-t p-0">
                                 {report.watchers.length === 0 ? (
-                                    <p className="px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
-                                        {t("No tracker organizations recorded yet.")}
-                                    </p>
+                                    <EmptyStateBody
+                                        className="px-4 py-10 sm:px-6"
+                                        icon={Building2}
+                                        title={t("No tracker organizations recorded yet.")}
+                                        description={t("Tracker companies on your visited sites will appear here.")}
+                                    />
                                 ) : filteredWatchers.length === 0 ? (
                                     <EmptyFilterState
                                         title={t("No companies match this search")}
@@ -862,9 +870,12 @@ export default function ExposurePage() {
                         <TabsContent value="traffic" className="mt-0">
                             <CardContent className="border-t p-0">
                                 {!traffic.hasData ? (
-                                    <p className="px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
-                                        {t("No page loads recorded yet.")}
-                                    </p>
+                                    <EmptyStateBody
+                                        className="px-4 py-10 sm:px-6"
+                                        icon={BarChart2}
+                                        title={t("No page loads recorded yet.")}
+                                        description={t("Visited sites and their page loads will appear here.")}
+                                    />
                                 ) : (
                                     <>
                                         <ul className="divide-y">

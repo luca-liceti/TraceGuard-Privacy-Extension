@@ -55,6 +55,7 @@ import { getErrorLog, clearErrorLog, type ErrorLogEntry } from "@/lib/error-log"
 import { setDevMode } from "@/lib/diagnostics"
 import { toast } from '@/components/ui/toast'
 import { Bell, Database, Info, OctagonAlert, Palette, ShieldUser, Trash2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -113,15 +114,19 @@ function SettingsSectionHeader({ title, description }: { title: string; descript
 // Setting item component for consistent styling
 function SettingItem({
     label,
+    labelId,
     description,
     descriptionClassName,
     note,
     controlId,
     controlOnMobileTop = false,
     stacked = false,
+    tone = "default",
     children
 }: {
     label: string
+    /** Optional id for the label, e.g. to name a labelled section. */
+    labelId?: string
     description?: string
     descriptionClassName?: string
     /** Optional caveat shown under the description, e.g. when a setting is inert. */
@@ -130,11 +135,17 @@ function SettingItem({
     controlId?: string
     /** Keep compact controls such as switches beside their label on phones. */
     controlOnMobileTop?: boolean
-    /** Keep wide controls below their description at every viewport size. */
+    /** Force wide or action controls below the description at every viewport width. */
     stacked?: boolean
+    /** Destructive rows keep the shared row layout with the danger border. */
+    tone?: "default" | "destructive"
     children: React.ReactNode
 }) {
-    const labelNode = <Label htmlFor={controlId} className="text-base font-medium">{label}</Label>
+    const destructive = tone === "destructive"
+    const shouldStack = stacked || (description?.length ?? 0) > 60 || (note?.length ?? 0) > 60
+    const labelNode = (
+        <Label id={labelId} htmlFor={controlId} className={`text-base font-medium${destructive ? " text-destructive" : ""}`}>{label}</Label>
+    )
     const detailsNode = (
         <>
             {description && (
@@ -146,9 +157,9 @@ function SettingItem({
         </>
     )
 
-    if (controlOnMobileTop) {
+    if (controlOnMobileTop && !shouldStack) {
         return (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-lg border bg-card p-4 sm:items-center sm:gap-x-6">
+            <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-lg border bg-card p-4 sm:items-center sm:gap-x-6${destructive ? " border-destructive/50" : ""}`}>
                 <div className="col-start-1 row-start-1 min-w-0">{labelNode}</div>
                 <div className="col-start-1 row-start-2 min-w-0 space-y-0.5">{detailsNode}</div>
                 <div className="col-start-2 row-span-2 row-start-1 self-center">{children}</div>
@@ -156,16 +167,15 @@ function SettingItem({
         )
     }
 
-    // The control sits beside the description whenever it fits and drops below
-    // it only when the card is genuinely too narrow. Wrapping on content beats a
-    // fixed breakpoint: a short description never leaves a dead gap beside it.
+    // Long descriptions and wide controls stack below their text at every width.
+    // Only short rows with compact controls stay side by side.
     return (
-        <div className={`rounded-lg border bg-card p-4 ${stacked ? 'flex flex-col gap-3' : 'flex flex-wrap items-center justify-between gap-x-6 gap-y-3'}`}>
-            <div className={`min-w-0 space-y-0.5${stacked ? '' : ' flex-1 basis-[280px]'}`}>
+        <div className={`rounded-lg border bg-card p-4${destructive ? " border-destructive/50" : ""} ${shouldStack ? "flex flex-col gap-3" : "flex flex-wrap items-center justify-between gap-x-6 gap-y-3"}`}>
+            <div className={`min-w-0 space-y-0.5${shouldStack ? "" : " flex-1 basis-[280px]"}`}>
                 {labelNode}
                 {detailsNode}
             </div>
-            <div className={`flex max-w-full [&>*]:max-w-full${stacked ? ' w-full' : ' w-full flex-shrink-0 sm:w-auto'}`}>
+            <div className={`flex max-w-full [&>*]:max-w-full${shouldStack ? " w-full" : " w-full flex-shrink-0 sm:w-auto"}`}>
                 {children}
             </div>
         </div>
@@ -584,6 +594,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Theme")}
                             description={t("Choose between light, dark, or system theme")}
+                            stacked
                         >
                             <Select
                                 value={themeLocal}
@@ -606,6 +617,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Display Mode")}
                             description={t("How TraceGuard opens when you click the extension icon")}
+                            stacked
                         >
                             <Select
                                 value={displayMode}
@@ -636,7 +648,7 @@ export function SettingsModal() {
                     <div className="space-y-4">
                         <SettingItem
                             label={t("Extension Enabled")}
-                            description={t("Pause TraceGuard's site analysis, personal-info checks, and activity recording")}
+                            description={t("Pause site analysis, personal-info checks, and recording")}
                             controlId="enabled-toggle"
                             controlOnMobileTop
                         >
@@ -668,7 +680,7 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Live Rating Lookup")}
-                            description={t("Check ToS;DR when a local rating is missing or over a week old. Sends the site domain.")}
+                            description={t("Check ToS;DR when a local rating is missing or stale. Sends the site domain.")}
                             controlId="cloud-tosdr-toggle"
                             controlOnMobileTop
                         >
@@ -685,7 +697,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Local AI Summaries")}
                             description={t("Optional Ollama summaries on this device. Sends domains, scores, and counts.")}
-                            note={t("Overview summaries also send up to five visited domains. No page text or field names.")}
+                            note={t("Overview summaries add up to five domains. No page text or field names.")}
                             controlId="local-summary-toggle"
                             controlOnMobileTop
                         >
@@ -700,8 +712,8 @@ export function SettingsModal() {
                         </SettingItem>
                         <SettingItem
                             label={t("Local Policy Reports")}
-                            description={t("Checks unrated policies with Ollama on this device. Reports never change scores.")}
-                            note={t("Fetches policy pages directly; a fallback tab may use your session and appear in history.")}
+                            description={t("Checks unrated policies with local Ollama. Reports never change scores.")}
+                            note={t("Fetches pages directly; a fallback tab may use your session.")}
                             controlId="local-policy-report-toggle"
                             controlOnMobileTop
                         >
@@ -724,7 +736,7 @@ export function SettingsModal() {
                                 controlId="local-summary-model"
                                 stacked
                                 note={ollamaModelsError
-                                    ? t("Could not load Ollama models. Check that Ollama is running and allows this extension origin.")
+                                    ? t("Could not load Ollama models. Check that Ollama runs and allows this origin.")
                                     : !ollamaModelsLoading && ollamaModels.length === 0
                                         ? t("No installed Ollama models found.")
                                         : undefined}
@@ -764,6 +776,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Vault Auto-Lock")}
                             description={t("Lock the vault after the selected period without activity")}
+                            stacked
                         >
                             <Select
                                 value={autoLockTimeout.toString()}
@@ -801,9 +814,10 @@ export function SettingsModal() {
                                 notificationLevel === "silent"
                                     ? t("No system alerts. Items remain in the alert history.")
                                     : notificationLevel === "balanced"
-                                        ? t("Critical and warning alerts. Up to five system alerts per browser session.")
-                                        : t("All alert levels. Up to five system alerts per browser session.")
+                                        ? t("Critical and warning alerts. Up to five system alerts per session.")
+                                        : t("All alert levels. Up to five system alerts per session.")
                             }
+                            stacked
                         >
                             <Select
                                 value={notificationLevel}
@@ -825,7 +839,8 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Safety Threshold")}
-                            description={t("Warn below this safety score. Scores of 20 or lower are always critical.")}
+                            description={t("Warn below this safety score. Scores of 20 or lower stay critical.")}
+                            stacked
                         >
                             <Select
                                 value={String(wssThreshold)}
@@ -849,7 +864,7 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Weekly digest")}
-                            description={t("Weekly summary of personal info, low-scoring sites, and tracker companies. Built on this device.")}
+                            description={t("Weekly summary of handovers, low scores, and trackers.")}
                             controlId="weekly-digest"
                             controlOnMobileTop
                         >
@@ -869,14 +884,14 @@ export function SettingsModal() {
                 <TabsContent value="domain-lists" className="min-w-0 w-full space-y-6 mt-0">
                     <SettingsSectionHeader
                         title={t("Allowed and flagged sites")}
-                        description={t("Override reputation for domains. Allowed sites also skip personal-info penalties.")}
+                        description={t("Override reputation. Allowed sites also skip personal-info penalties.")}
                     />
                     <Separator />
                     
                     <div className="space-y-6">
                         <div className="space-y-4">
                             <h4 className="text-base font-medium">{t("Allowed sites")}</h4>
-                            <p className="text-sm text-muted-foreground">{t("Marks the site clean. Personal info is recorded with no penalty or alert.")}</p>
+                            <p className="text-sm text-muted-foreground">{t("Marks the site clean. Personal info gets no penalty or alert.")}</p>
                             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
                                 <Input 
                                     id="add-whitelist" 
@@ -918,7 +933,7 @@ export function SettingsModal() {
                                                     setWhitelist(whitelist.filter(d => d !== domain));
                                                     handleChange();
                                                 }}>
-                                                    <Trash2 className="h-3 w-3" />
+                                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
                                                 </Button>
                                             </li>
                                         ))}
@@ -973,7 +988,7 @@ export function SettingsModal() {
                                                     setBlacklist(blacklist.filter(d => d !== domain));
                                                     handleChange();
                                                 }}>
-                                                    <Trash2 className="h-3 w-3" />
+                                                    <Trash2 className="h-3 w-3" aria-hidden="true" />
                                                 </Button>
                                             </li>
                                         ))}
@@ -996,6 +1011,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Data Retention")}
                             description={t("Delete old activity logs after this period.")}
+                            stacked
                         >
                             <Select
                                 value={String(logRetentionDays)}
@@ -1020,7 +1036,8 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Ratings Refresh")}
-                            description={t("Refresh the ratings catalog on this schedule without sending visited sites.")}
+                            description={t("Refresh the ratings catalog on this schedule. Sends no visited sites.")}
+                            stacked
                             note={databaseRefreshDays === 0 ? t("Off: ratings update only when the extension updates.") : undefined}
                         >
                             <Select value={String(databaseRefreshDays)} onValueChange={(value) => {
@@ -1040,41 +1057,37 @@ export function SettingsModal() {
                         </SettingItem>
 
                         <p className="text-sm text-muted-foreground break-words">
-                            {t("The threat list updates automatically. This schedule applies only to ratings.")}
+                            {t("Threat lists update automatically. This schedule applies only to ratings.")}
                         </p>
 
                         {/* Storage Usage */}
-                        <div className="rounded-lg border bg-card p-4">
-                            <div className={`flex flex-wrap items-center justify-between gap-y-2${storageInfo.quota > 0 ? " mb-4" : ""}`}>
-                                <div className="space-y-0.5 min-w-0">
-                                    <Label className="text-base font-medium">{t("Storage Used")}</Label>
-                                </div>
-                                <span className="text-sm text-muted-foreground shrink-0">
-                                    {(storageInfo.bytesInUse / 1024 / 1024).toFixed(2)} {t("MB")}{storageInfo.quota > 0 ? ` ${t("of")} ${(storageInfo.quota / 1024 / 1024).toFixed(0)} ${t("MB")}` : ""}
-                                </span>
-                            </div>
-                            {storageInfo.quota > 0 && <Progress value={storagePercentage} className="h-2" />}
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
-                            <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
-                                <Label className="text-base font-medium">{t("Export Data")}</Label>
-                                <p className="text-sm text-muted-foreground break-words">{t("Save a JSON backup, with optional password encryption")}</p>
-                             </div>
+                        <SettingItem
+                            label={t("Storage Used")}
+                            description={`${(storageInfo.bytesInUse / 1024 / 1024).toFixed(2)} ${t("MB")}${storageInfo.quota > 0 ? ` ${t("of")} ${(storageInfo.quota / 1024 / 1024).toFixed(0)} ${t("MB")}` : ""}`}
+                            stacked={storageInfo.quota > 0}
+                        >
+                            {storageInfo.quota > 0 && <Progress value={storagePercentage} className="h-2 w-full min-w-[180px]" />}
+                        </SettingItem>
+                                                <SettingItem
+                            label={t("Export Data")}
+                            description={t("Save a JSON backup, with optional password encryption")}
+                            stacked
+                        >
                             <div className="flex flex-wrap gap-2">
                                 <Button variant="outline" onClick={() => setImportOpen(true)}>
-                                     {t("Import")}
-                                 </Button>
+                                    {t("Import")}
+                                </Button>
                                 <Button variant="outline" onClick={exportData}>
                                     {t("Export to JSON")}
                                 </Button>
                             </div>
-                        </div>
+                        </SettingItem>
 
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
-                            <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
-                                <Label className="text-base font-medium">{t("Clear Data")}</Label>
-                                <p className="text-sm text-muted-foreground break-words">{t("Clear logs, or reset your privacy score and history.")}</p>
-                             </div>
+                        <SettingItem
+                            label={t("Clear Data")}
+                            description={t("Clear logs, or reset your privacy score and history.")}
+                            stacked
+                        >
                             <div className="flex flex-wrap gap-2">
                                 <AlertDialog>
                                      <AlertDialogTrigger asChild>
@@ -1086,7 +1099,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Clear Activity Logs?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("Deletes all recorded browsing activity logs. Your privacy score stays the same.")}
+                                                 {t("Deletes all activity logs. Your privacy score stays.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1105,7 +1118,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Reset Privacy Score?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("Resets your privacy score to 100 and clears its history. Activity logs stay.")}
+                                                 {t("Resets your privacy score to 100 and clears its history. Logs stay.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1115,14 +1128,14 @@ export function SettingsModal() {
                                      </AlertDialogContent>
                                  </AlertDialog>
                             </div>
-                        </div>
+                        </SettingItem>
 
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border bg-card p-4">
-                            <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
-                                <Label className="text-base font-medium">{t("Reset to Defaults")}</Label>
-                                <p className="text-sm text-muted-foreground break-words">{t("Restore defaults. Activity logs and site lists stay unchanged.")}</p>
-                            </div>
-                            <div className="flex justify-end">
+                        <SettingItem
+                            label={t("Reset to Defaults")}
+                            description={t("Restore defaults. Logs and site lists stay unchanged.")}
+                            stacked
+                        >
+                            <div className="flex flex-wrap gap-2">
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                         <Button variant="outline">
@@ -1133,7 +1146,7 @@ export function SettingsModal() {
                                         <AlertDialogHeader>
                                             <AlertDialogTitle>{t("Reset settings to defaults?")}</AlertDialogTitle>
                                             <AlertDialogDescription>
-                                                {t("Restores all settings to factory values. Activity logs and site lists stay.")}
+                                                                                                 {t("Restores settings to defaults. Logs and site lists stay.")}
                                             </AlertDialogDescription>
                                         </AlertDialogHeader>
                                         <AlertDialogFooter>
@@ -1143,14 +1156,15 @@ export function SettingsModal() {
                                     </AlertDialogContent>
                                 </AlertDialog>
                             </div>
-                        </div>
+                        </SettingItem>
 
-                        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-destructive/50 bg-card p-4">
-                            <div className="min-w-0 flex-1 basis-[240px] space-y-0.5">
-                                 <Label className="text-base font-medium text-destructive">{t("Danger Zone")}</Label>
-                                 <p className="text-sm text-muted-foreground break-words">{t("Delete all TraceGuard data from this browser.")}</p>
-                             </div>
-                            <div className="flex justify-end">
+                        <SettingItem
+                            label={t("Danger Zone")}
+                            description={t("Delete all TraceGuard data from this browser.")}
+                            stacked
+                            tone="destructive"
+                        >
+                            <div className="flex flex-wrap gap-2">
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                         <Button variant="destructive">
@@ -1161,7 +1175,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Are you absolutely sure?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("Deletes all TraceGuard data in this browser: activity, settings, and vault data. Cannot be undone.")}
+                                                 {t("Deletes all TraceGuard data in this browser. Cannot be undone.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>
@@ -1169,9 +1183,9 @@ export function SettingsModal() {
                                              <AlertDialogAction onClick={clearAllData} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">{t("Delete Data")}</AlertDialogAction>
                                          </AlertDialogFooter>
                                      </AlertDialogContent>
-                                 </AlertDialog>
-                             </div>
-                        </div>
+                                                                 </AlertDialog>
+                            </div>
+                        </SettingItem>
                     </div>
                 </TabsContent>
 
@@ -1195,33 +1209,30 @@ export function SettingsModal() {
                         </div>
                         <Separator />
                         <div className="space-y-3 text-sm text-muted-foreground">
-                            <p>{t("TraceGuard stores analysis results, personal-info events, and privacy scores on this device.")}</p>
+                            <p>{t("TraceGuard stores analysis, personal-info events, and scores on this device.")}</p>
                             <ul className="list-disc space-y-1 pl-5">
-                                <li>{t("Local AI summaries send selected site and score details to Ollama on this device.")}</li>
-                                <li>{t("Live Rating Lookup sends a site domain to ToS;DR when its rating is missing or stale.")}</li>
+                                <li>{t("Local AI summaries send site and score details to Ollama locally.")}</li>
+                                <li>{t("Live Rating Lookup sends a domain to ToS;DR for missing or stale ratings.")}</li>
                                 <li>{t("Local Policy Reports fetches up to four policy pages.")}</li>
-                                <li>{t("Policy text and page address go only to Ollama on this device.")}</li>
+                                <li>{t("Policy text and page address go only to Ollama locally.")}</li>
                                 <li>{t("Policy hosts see request metadata, including your IP address.")}</li>
-                                <li>{t("A fallback tab may use your session, send cookies, and appear in history.")}</li>
+                                <li>{t("A fallback tab may use your session, send cookies, and enter history.")}</li>
                                 <li>{t("Scheduled feeds download public data and never include sites you visit.")}</li>
                             </ul>
                         </div>
                     </div>
 
-                    <section aria-labelledby="diagnostics-heading" className="space-y-4 rounded-lg border bg-card p-4">
-                        <div className="flex min-w-0 items-start justify-between gap-4">
-                            <div className="min-w-0 flex-1 space-y-1">
-                                <h4 id="diagnostics-heading" className="text-base font-medium">
-                                    {t("Diagnostics")}
-                                </h4>
-                                <p className="break-words text-sm text-muted-foreground">
-                                    {t("Record local errors for troubleshooting. Clears on browser restart and is never sent.")}
-                                </p>
-                            </div>
+                    <section aria-labelledby="diagnostics-heading" className="space-y-4">
+                        <SettingItem
+                            label={t("Diagnostics")}
+                            labelId="diagnostics-heading"
+                            description={t("Record local errors. Never sent, and clears on restart.")}
+                            controlId="dev-mode"
+                            controlOnMobileTop
+                        >
                             <Switch
                                 id="dev-mode"
                                 aria-label={t("Diagnostics")}
-                                className="mt-0.5"
                                 checked={devMode}
                                 onCheckedChange={(checked) => {
                                     // Apply immediately so the list starts filling
@@ -1236,14 +1247,14 @@ export function SettingsModal() {
                                     }
                                 }}
                             />
-                        </div>
+                        </SettingItem>
                         {devMode && (
-                            <div className="space-y-3">
+                            <div className="space-y-3 rounded-lg border bg-card p-4">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <p className="text-sm font-medium">{t("Recorded errors")}</p>
-                                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                                    <Badge variant="secondary" className="shrink-0 tabular-nums">
                                         {errorLog.length === 1 ? t("1 error") : t("{{count}} errors", { count: errorLog.length })}
-                                    </span>
+                                    </Badge>
                                 </div>
                                 {errorLog.length === 0 ? (
                                     <p className="rounded-md border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">{t("No errors recorded.")}</p>

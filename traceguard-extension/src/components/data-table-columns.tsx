@@ -28,6 +28,9 @@ export interface DataTableMeta {
   onDeleteLog?: (visit: SiteVisit) => void
 }
 
+// Numeric and action columns align to the right in both the header and cells.
+export const RIGHT_ALIGNED_COLUMNS = new Set(["trackers", "cookies", "fingerprintingAttempts", "actions"])
+
 // ── Column definitions (shared for both parent and child rows) ───────────────
 export const getColumns = (t: TFunction, language: string): ColumnDef<SiteVisit>[] => [
   {

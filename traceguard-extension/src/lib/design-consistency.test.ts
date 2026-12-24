@@ -33,6 +33,7 @@ const tableFiles = shippedUiFiles.filter((file) => {
     if (path === "src/components/data-table.tsx") return true
     return path.startsWith("src/components/traceguard/pages/") && /<Table\b/.test(read(path))
 })
+const tableUsageFiles = shippedUiFiles.filter((file) => /<Table\b/.test(read(rel(file))))
 
 describe("design consistency guards", () => {
     it("uses the standard font scale instead of arbitrary pixel sizes", () => {
@@ -66,8 +67,11 @@ describe("design consistency guards", () => {
             expect(code, relativePath).not.toMatch(
                 /getSafetyBgColor|getSafetyTextColor|getCategoryBadge|getRiskLevelBadge|getHeaderRatingBadge|getStatusBadgeClass/
             )
-            // A pill is never a hand-built span or div with a border and radius.
+            // A pill is never a hand-built span or div with border, padding, and radius.
             expect(code, relativePath).not.toMatch(/rounded-full border[^"`\n]*px-2/)
+            expect(code, `${relativePath} hand-built pill`).not.toMatch(
+                /<(?:span|div)\b[^>]*className=["'`][^"'`]*rounded-full[^"'`]*\bpx-/
+            )
 
             // A direct Badge is only for simple counters. Tone, color, size,
             // weight, and shadow belong to StatusBadge, SafetyLevelBadge, or ScoreBadge.
@@ -109,6 +113,42 @@ describe("design consistency guards", () => {
         }
     })
 
+    it("keeps every shipped table on the shared cell type and padding", () => {
+        expect(tableUsageFiles.length).toBeGreaterThanOrEqual(4)
+
+        for (const file of tableUsageFiles) {
+            const relativePath = rel(file)
+            const code = read(relativePath)
+            expect(code, `${relativePath} raw table`).not.toMatch(/<table\b/)
+
+            const cells = code.match(/<(?:TableHead|TableCell)\b[^>]*>/g) ?? []
+            for (const cell of cells) {
+                expect(cell, `${relativePath} cell overrides`).not.toMatch(
+                    /\btext-(?:xs|sm|base|lg|xl|2xl)\b|\b(?:py|px|pl|pr|pt|pb)-\d/
+                )
+            }
+
+            // Primary cell content stays on the body scale; only secondary
+            // metadata lines may step down to text-xs.
+            const cellBodies = code.match(/<TableCell\b[^>]*>[\s\S]*?<\/TableCell>/g) ?? []
+            for (const body of cellBodies) {
+                expect(body, `${relativePath} primary cell type`).not.toMatch(
+                    /font-(?:medium|semibold)[^"`\n]*\btext-xs\b(?![^"`\n]*text-muted-foreground)/
+                )
+            }
+        }
+    })
+
+    it("keeps settings rows on the shared SettingItem shell", () => {
+        const settings = read("src/components/traceguard/settings-modal.tsx")
+        expect(settings).toContain("function SettingItem")
+        // Two layout branches in SettingItem, the About version info box, and
+        // the Diagnostics error panel. Any other inline row shell means a
+        // settings row bypassed SettingItem.
+        expect(settings.match(/rounded-lg border bg-card p-4/g) ?? []).toHaveLength(4)
+        expect(settings.match(/<Label\b/g) ?? []).toHaveLength(1)
+    })
+
     it("keeps tiles and summary metrics on the shared metric primitive", () => {
         expect(read("src/components/ui/stat-card.tsx")).toContain("MetricItem")
         for (const relativePath of [
@@ -126,6 +166,13 @@ describe("design consistency guards", () => {
             .filter((file) => /text-2xl/.test(readFileSync(file, "utf8")))
             .map((file) => rel(file))
         expect(rawMetricSizes).toEqual([])
+    })
+
+    it("keeps page empty placeholders on shared empty-state primitives", () => {
+        const offenders = pageFiles
+            .filter((file) => /<p className="[^"]*(?:py-10|py-12)[^"]*text-center|<p className="[^"]*text-center[^"]*(?:py-10|py-12)/.test(read(rel(file))))
+            .map((file) => rel(file))
+        expect(offenders).toEqual([])
     })
 
     it("keeps dashboard pages on the shared header and table structure", () => {

@@ -56,7 +56,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
-import { getColumns } from "./data-table-columns"
+import { getColumns, RIGHT_ALIGNED_COLUMNS } from "./data-table-columns"
 import { formatDateTime } from "@/components/traceguard/site-display"
 import { SiteRiskData } from "@/lib/types"
 import { DomainGroup } from "@/lib/types"
@@ -94,6 +94,7 @@ const REPUTATION_ORDER: Record<string, number> = {
   Clean: 2,
   Unknown: 3,
 }
+
 
 /**
  * Converts an array of SiteVisit rows for the same domain into a single
@@ -311,7 +312,7 @@ function GroupedTableBody({
 
               {/* Visit Time: most recent */}
               <TableCell>
-                <div className="text-xs text-muted-foreground">
+                <div className="text-muted-foreground">
                   {formatDateTime(s.timestamp, language)}
                 </div>
               </TableCell>
@@ -322,7 +323,7 @@ function GroupedTableBody({
               </TableCell>
 
               {/* Trackers: max */}
-              <TableCell>
+              <TableCell className="text-right tabular-nums">
                 <SectionLink section="trackers" label="Trackers" visit={s} onViewDetails={onViewDetails}>
                   <div className="flex items-center gap-1">
                     <span>{s.trackers}</span>
@@ -334,7 +335,7 @@ function GroupedTableBody({
               </TableCell>
 
               {/* Cookies: max */}
-              <TableCell>
+              <TableCell className="text-right tabular-nums">
                 <SectionLink section="cookies" label="Cookies" visit={s} onViewDetails={onViewDetails}>
                   <div className="flex items-center gap-1">
                     <span>{s.cookies}</span>
@@ -379,7 +380,7 @@ function GroupedTableBody({
               </TableCell>
 
               {/* Fingerprinting: max */}
-              <TableCell>
+              <TableCell className="text-right tabular-nums">
                 {s.fingerprintingAttempts === undefined || s.fingerprintingAttempts === null
                   ? <div className="text-muted-foreground text-xs">—</div>
                   : s.fingerprintingAttempts === 0
@@ -399,7 +400,7 @@ function GroupedTableBody({
               </TableCell>
 
               {/* Actions */}
-              <TableCell onClick={(e) => e.stopPropagation()}>
+              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -459,7 +460,7 @@ function GroupedTableBody({
 
                 {/* Visit time */}
                 <TableCell>
-                  <div className="text-muted-foreground text-xs">
+                  <div className="text-muted-foreground">
                     {formatDateTime(visit.timestamp, language)}
                   </div>
                 </TableCell>
@@ -470,37 +471,37 @@ function GroupedTableBody({
                 </TableCell>
 
                 {/* Trackers */}
-                <TableCell>
+                <TableCell className="text-right tabular-nums">
                   <SectionLink section="trackers" label="Trackers" visit={visit} onViewDetails={onViewDetails}>
-                    <div className="text-sm">{visit.trackers}</div>
+                    <div>{visit.trackers}</div>
                   </SectionLink>
                 </TableCell>
 
                 {/* Cookies */}
-                <TableCell>
+                <TableCell className="text-right tabular-nums">
                   <SectionLink section="cookies" label="Cookies" visit={visit} onViewDetails={onViewDetails}>
-                    <div className="text-sm">{visit.cookies}</div>
+                    <div>{visit.cookies}</div>
                   </SectionLink>
                 </TableCell>
 
                 {/* PII */}
                 <TableCell>
                   <SectionLink section="inputs" label="PII Risk" visit={visit} onViewDetails={onViewDetails}>
-                    <div className="text-sm">{t(visit.inputs)}</div>
+                    <div>{t(visit.inputs)}</div>
                   </SectionLink>
                 </TableCell>
 
                 {/* Reputation */}
                 <TableCell>
                   <SectionLink section="reputation" label="Reputation" visit={visit} onViewDetails={onViewDetails}>
-                    <div className="text-sm">{t(visit.reputation)}</div>
+                    <div>{t(visit.reputation)}</div>
                   </SectionLink>
                 </TableCell>
 
                 {/* Policy */}
                 <TableCell>
                   <SectionLink section="policy" label="Policy" visit={visit} onViewDetails={onViewDetails}>
-                    <div className={`font-semibold text-sm ${getGradeTextColor(visit.policy)}`}>{t(visit.policy)}</div>
+                    <div className={`font-semibold ${getGradeTextColor(visit.policy)}`}>{t(visit.policy)}</div>
                   </SectionLink>
                 </TableCell>
 
@@ -509,7 +510,7 @@ function GroupedTableBody({
                   {visit.headersGrade
                     ? (
                       <SectionLink section="headers" label="Headers" visit={visit} onViewDetails={onViewDetails}>
-                        <div className={`font-semibold text-sm ${getGradeTextColor(visit.headersGrade)}`}>{visit.headersGrade}</div>
+                        <div className={`font-semibold ${getGradeTextColor(visit.headersGrade)}`}>{visit.headersGrade}</div>
                       </SectionLink>
                     )
                     : <div className="text-muted-foreground text-xs">—</div>
@@ -517,13 +518,13 @@ function GroupedTableBody({
                 </TableCell>
 
                 {/* Fingerprinting */}
-                <TableCell>
+                <TableCell className="text-right tabular-nums">
                   {visit.fingerprintingAttempts === undefined || visit.fingerprintingAttempts === null
                     ? <div className="text-muted-foreground text-xs">—</div>
                     : visit.fingerprintingAttempts === 0
                       ? (
                         <SectionLink section="fingerprinting" label="Fingerprinting" visit={visit} onViewDetails={onViewDetails}>
-                          <div className="text-sm">0</div>
+                          <div>0</div>
                         </SectionLink>
                       )
                       : (
@@ -537,7 +538,7 @@ function GroupedTableBody({
                 </TableCell>
 
                 {/* Actions */}
-                <TableCell>
+                <TableCell className="text-right">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -749,7 +750,7 @@ export function DataTable({
                 const id = (col as any).accessorKey ?? (col as any).id
                 const header = typeof col.header === "string" ? col.header : id
                 return (
-                  <TableHead key={id}>
+                  <TableHead key={id} className={RIGHT_ALIGNED_COLUMNS.has(String(id)) ? "text-right" : undefined}>
                     {header}
                   </TableHead>
                 )
@@ -774,7 +775,7 @@ export function DataTable({
 
       {/* ── Pagination ───────────────────────────────────────────────────── */}
       <TableFooter>
-        <div className="hidden flex-1 lg:flex">
+        <div className="flex-1">
           {t("Showing {{length}} of {{total}} sites", {
             length: pagedGroups.length,
             total: filteredGroups.length,

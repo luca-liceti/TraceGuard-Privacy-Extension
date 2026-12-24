@@ -368,10 +368,10 @@ export function SiteDetailsPanel({
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow className="bg-muted/40">
-                                                                <TableHead className="text-xs w-8" />
-                                                                <TableHead className="text-xs">{t("Domain · Organization")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Category")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Status")}</TableHead>
+                                                                <TableHead className="w-8" />
+                                                                <TableHead>{t("Domain · Organization")}</TableHead>
+                                                                <TableHead>{t("Category")}</TableHead>
+                                                                <TableHead>{t("Status")}</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
@@ -379,20 +379,20 @@ export function SiteDetailsPanel({
                                                                 const isBlocked = isStoppedBeforeLoading(t.status)
                                                                 return (
                                                                     <TableRow key={t.url} className={isBlocked ? "opacity-50" : ""}>
-                                                                        <TableCell className="w-8 pl-4 pr-2">
+                                                                        <TableCell className="w-8">
                                                                             {isBlocked
                                                                                 ? <XCircle className="h-4 w-4 text-muted-foreground" />
                                                                                 : <AlertTriangle className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
                                                                             }
                                                                         </TableCell>
                                                                         <TableCell>
-                                                                            <div className="font-medium text-xs text-foreground">{t.domain}</div>
+                                                                            <div className="font-medium text-foreground">{t.domain}</div>
                                                                             <div className="text-xs text-muted-foreground">{t.organization || i18n.t("Unknown org")}</div>
                                                                         </TableCell>
                                                                         <TableCell>
                                                                             <StatusBadge tone={categoryTone(t.category)} className="capitalize">{t.category}</StatusBadge>
                                                                         </TableCell>
-                                                                        <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('warning')}`}>
+                                                                        <TableCell className={`font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('warning')}`}>
                                                                             {isBlocked ? i18n.t("Stopped by browser") : i18n.t("Tracking you")}
                                                                         </TableCell>
                                                                     </TableRow>
@@ -487,10 +487,10 @@ export function SiteDetailsPanel({
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow className="bg-muted/40">
-                                                                <TableHead className="text-xs w-8" />
-                                                                <TableHead className="text-xs">{t("Cookie · Domain")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Category")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Status")}</TableHead>
+                                                                <TableHead className="w-8" />
+                                                                <TableHead>{t("Cookie · Domain")}</TableHead>
+                                                                <TableHead>{t("Category")}</TableHead>
+                                                                <TableHead>{t("Status")}</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
@@ -498,14 +498,14 @@ export function SiteDetailsPanel({
                                                                 const isBlocked = isStoppedBeforeLoading(c.status)
                                                                 return (
                                                                     <TableRow key={`${c.domain}-${c.name}`} className={isBlocked ? "opacity-50" : ""}>
-                                                                        <TableCell className="w-8 pl-4 pr-2">
+                                                                        <TableCell className="w-8">
                                                                             {isBlocked
                                                                                 ? <XCircle className="h-4 w-4 text-muted-foreground" />
                                                                                 : <CircleCheck className={`h-4 w-4 ${getIndicatorTextColor('success')}`} />
                                                                             }
                                                                         </TableCell>
                                                                         <TableCell>
-                                                                            <div className="font-medium text-xs text-foreground flex items-center gap-1.5">
+                                                                            <div className="font-medium text-foreground flex items-center gap-1.5">
                                                                                 {c.name}
                                                                                 <TooltipProvider>
                                                                                     <Tooltip>
@@ -526,7 +526,7 @@ export function SiteDetailsPanel({
                                                                         <TableCell>
                                                                             <StatusBadge tone={categoryTone(c.category)} className="capitalize">{c.category}</StatusBadge>
                                                                         </TableCell>
-                                                                        <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('success')}`}>
+                                                                        <TableCell className={`font-medium ${isBlocked ? "text-muted-foreground line-through" : getIndicatorTextColor('success')}`}>
                                                                             {isBlocked ? t("Stopped by browser") : t("Stored")}
                                                                         </TableCell>
                                                                     </TableRow>
@@ -623,10 +623,10 @@ export function SiteDetailsPanel({
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow className="bg-muted/40">
-                                                                <TableHead className="text-xs w-8" />
-                                                                <TableHead className="text-xs">{t("Domain · Organization")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Type")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Status")}</TableHead>
+                                                                <TableHead className="w-8" />
+                                                                <TableHead>{t("Domain · Organization")}</TableHead>
+                                                                <TableHead>{t("Type")}</TableHead>
+                                                                <TableHead>{t("Status")}</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
@@ -640,9 +640,9 @@ export function SiteDetailsPanel({
                                                                 const typeTone = r.isTracker ? "destructive" : "warning"
                                                                 return (
                                                                     <TableRow key={r.url} className={isBlocked ? "opacity-50" : ""}>
-                                                                        <TableCell className="w-8 pl-4 pr-2">{rowIcon}</TableCell>
+                                                                        <TableCell className="w-8">{rowIcon}</TableCell>
                                                                         <TableCell>
-                                                                            <div className="font-medium text-xs text-foreground">{r.domain}</div>
+                                                                            <div className="font-medium text-foreground">{r.domain}</div>
                                                                             <div className="text-xs text-muted-foreground">{r.organization || t("Unknown org")}</div>
                                                                         </TableCell>
                                                                         <TableCell>
@@ -650,7 +650,7 @@ export function SiteDetailsPanel({
                                                                                 {r.resourceType}{r.isTracker ? ` · ${t("Tracker")}` : ` · ${t("Third Party")}`}
                                                                             </StatusBadge>
                                                                         </TableCell>
-                                                                        <TableCell className={`text-xs font-medium ${isBlocked ? "text-muted-foreground line-through" : r.status === 'completed' ? getIndicatorTextColor('success') : getIndicatorTextColor('warning')}`}>
+                                                                        <TableCell className={`font-medium ${isBlocked ? "text-muted-foreground line-through" : r.status === 'completed' ? getIndicatorTextColor('success') : getIndicatorTextColor('warning')}`}>
                                                                             {r.status === 'completed' ? "OK" : isBlocked ? t("Stopped by browser") : t("Failed")}
                                                                         </TableCell>
                                                                     </TableRow>
@@ -775,10 +775,10 @@ export function SiteDetailsPanel({
                                                 <Table>
                                                     <TableHeader>
                                                         <TableRow className="bg-muted/40">
-                                                            <TableHead className="text-xs w-8" />
-                                                            <TableHead className="text-xs">{t("Technique · Script Domain")}</TableHead>
-                                                            <TableHead className="text-xs">{t("Risk")}</TableHead>
-                                                            <TableHead className="text-xs">{t("Organization")}</TableHead>
+                                                            <TableHead className="w-8" />
+                                                            <TableHead>{t("Technique · Script Domain")}</TableHead>
+                                                            <TableHead>{t("Risk")}</TableHead>
+                                                            <TableHead>{t("Organization")}</TableHead>
                                                         </TableRow>
                                                     </TableHeader>
                                                     <TableBody>
@@ -790,15 +790,15 @@ export function SiteDetailsPanel({
                                                                     : <Info className="h-4 w-4 text-muted-foreground" />
                                                             return (
                                                                 <TableRow key={`${f.scriptDomain ?? ''}-${f.technique}`}>
-                                                                    <TableCell className="w-8 pl-4 pr-2">{riskIcon}</TableCell>
+                                                                    <TableCell className="w-8">{riskIcon}</TableCell>
                                                                     <TableCell>
-                                                                        <div className="font-medium text-xs text-foreground capitalize">{f.technique}</div>
+                                                                        <div className="font-medium text-foreground capitalize">{f.technique}</div>
                                                                         <div className="text-xs text-muted-foreground">{f.scriptDomain || t("Unknown domain")}</div>
                                                                     </TableCell>
                                                                     <TableCell>
                                                                         <StatusBadge tone={riskTone(f.risk)} className="capitalize">{f.risk}</StatusBadge>
                                                                     </TableCell>
-                                                                    <TableCell className="text-xs text-muted-foreground">{f.organization || t("Unknown org")}</TableCell>
+                                                                    <TableCell className="text-muted-foreground">{f.organization || t("Unknown org")}</TableCell>
                                                                 </TableRow>
                                                             )
                                                         })}
@@ -850,22 +850,22 @@ export function SiteDetailsPanel({
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow className="bg-muted/40">
-                                                                <TableHead className="text-xs w-8" />
-                                                                <TableHead className="text-xs">{t("Security Check")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Result")}</TableHead>
+                                                                <TableHead className="w-8" />
+                                                                <TableHead>{t("Security Check")}</TableHead>
+                                                                <TableHead>{t("Result")}</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
                                                             {checks.map((check: string) => (
                                                                 <TableRow key={check}>
-                                                                    <TableCell className="w-8 pl-4 pr-2">
+                                                                    <TableCell className="w-8">
                                                                         {isClean
                                                                             ? <CircleCheck className={`h-4 w-4 ${getIndicatorTextColor('success')}`} />
                                                                             : <AlertTriangle className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
                                                                         }
                                                                     </TableCell>
-                                                                    <TableCell className="font-medium text-xs text-foreground">{check}</TableCell>
-                                                                    <TableCell className={`text-xs font-medium ${isClean ? getIndicatorTextColor('success') : getIndicatorTextColor('warning')}`}>
+                                                                    <TableCell className="font-medium text-foreground">{check}</TableCell>
+                                                                    <TableCell className={`font-medium ${isClean ? getIndicatorTextColor('success') : getIndicatorTextColor('warning')}`}>
                                                                         {isClean ? t("Clean") : t("Suspicious")}
                                                                     </TableCell>
                                                                 </TableRow>
@@ -968,8 +968,8 @@ export function SiteDetailsPanel({
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow className="bg-muted/40">
-                                                                <TableHead className="text-xs w-10" />
-                                                                <TableHead className="text-xs">{t("Classification Point")}</TableHead>
+                                                                <TableHead className="w-10" />
+                                                                <TableHead>{t("Classification Point")}</TableHead>
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
@@ -982,10 +982,10 @@ export function SiteDetailsPanel({
                                                                 else if (classification === 'good') { Icon = CircleCheck; iconClass = getIndicatorTextColor('success') }
                                                                 return (
                                                                     <TableRow key={p.title ?? idx}>
-                                                                        <TableCell className="w-10 pl-4 pr-2">
+                                                                        <TableCell className="w-10">
                                                                             <Icon className={`h-4 w-4 ${iconClass}`} />
                                                                         </TableCell>
-                                                                        <TableCell className="text-xs font-medium text-foreground py-2.5">{p.title}</TableCell>
+                                                                        <TableCell className="font-medium text-foreground">{p.title}</TableCell>
                                                                     </TableRow>
                                                                 )
                                                             })}
@@ -1076,28 +1076,28 @@ export function SiteDetailsPanel({
                                                     <Table>
                                                         <TableHeader>
                                                             <TableRow className="bg-muted/40">
-                                                                <TableHead className="text-xs w-8" />
-                                                                <TableHead className="text-xs">{t("Header")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Rating")}</TableHead>
-                                                                <TableHead className="text-xs">{t("Status")}</TableHead>
-                                                                <TableHead className="text-xs w-8" />
+                                                                <TableHead className="w-8" />
+                                                                <TableHead>{t("Header")}</TableHead>
+                                                                <TableHead>{t("Rating")}</TableHead>
+                                                                <TableHead>{t("Status")}</TableHead>
+                                                                <TableHead className="w-8" />
                                                             </TableRow>
                                                         </TableHeader>
                                                         <TableBody>
                                                             {items.map((h: HeaderAnalysisDetail) => {
                                                                 return (
                                                                     <TableRow key={h.header}>
-                                                                        <TableCell className="w-8 pl-4 pr-2">
+                                                                        <TableCell className="w-8">
                                                                             {h.present
                                                                                 ? <CircleCheck className={`h-4 w-4 ${getIndicatorTextColor('success')}`} />
                                                                                 : <XCircle className={`h-4 w-4 ${getIndicatorTextColor('error')}`} />
                                                                             }
                                                                         </TableCell>
-                                                                        <TableCell className="font-medium text-xs text-foreground">{h.header}</TableCell>
+                                                                        <TableCell className="font-medium text-foreground">{h.header}</TableCell>
                                                                         <TableCell>
                                                                             <StatusBadge tone={headerRatingTone(h.rating)} className="capitalize">{h.rating}</StatusBadge>
                                                                         </TableCell>
-                                                                        <TableCell className={`text-xs font-medium ${h.present ? getIndicatorTextColor('success') : getIndicatorTextColor('error')}`}>
+                                                                        <TableCell className={`font-medium ${h.present ? getIndicatorTextColor('success') : getIndicatorTextColor('error')}`}>
                                                                             {h.present ? t("Present") : t("Missing")}
                                                                         </TableCell>
                                                                         <TableCell>

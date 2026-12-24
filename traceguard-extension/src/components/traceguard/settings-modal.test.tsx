@@ -80,18 +80,57 @@ describe('settings modal', () => {
         expect(within(dialog).getByRole('button', { name: 'Refresh' }).querySelector('svg')).toBeNull()
     })
 
-    it('keeps data action descriptions readable and their buttons at natural width', async () => {
+    it('stacks data action rows at desktop widths with natural-width buttons', async () => {
         await open({})
         const dialog = await screen.findByRole('dialog')
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Data/i }))
 
-        const clearCard = within(dialog).getByText('Clear Data').closest('div.rounded-lg')
-        expect(clearCard).not.toBeNull()
-        // Content-driven wrapping replaces the old fixed-width container query, so
-        // the controls never stretch across the card to fill leftover space.
-        expect(clearCard).toHaveClass('flex-wrap')
-        expect(within(clearCard as HTMLElement).getByText('Clear logs, or reset your privacy score and history.')).toBeInTheDocument()
-        expect(within(clearCard as HTMLElement).getByRole('button', { name: 'Clear Activity Logs' })).not.toHaveClass('w-full')
+        for (const label of ['Export Data', 'Clear Data', 'Reset to Defaults', 'Danger Zone']) {
+            const card = within(dialog).getByText(label, { selector: 'label' }).closest('div.rounded-lg')
+            expect(card, label).not.toBeNull()
+            expect(card, label).toHaveClass('flex-col')
+            expect(card, label).not.toHaveClass('flex-wrap')
+        }
+
+        const clearCard = within(dialog).getByText('Clear Data', { selector: 'label' }).closest('div.rounded-lg') as HTMLElement
+        expect(within(clearCard).getByText('Clear logs, or reset your privacy score and history.')).toBeInTheDocument()
+        expect(within(clearCard).getByRole('button', { name: 'Clear Activity Logs' })).not.toHaveClass('w-full')
+        expect(within(clearCard).getByRole('button', { name: 'Reset Privacy Score' })).not.toHaveClass('w-full')
+    })
+
+    it('stacks long-description and wide-control setting rows at desktop widths', async () => {
+        await open({})
+        const dialog = await screen.findByRole('dialog')
+        const rowFor = (label: string) => {
+            const card = within(dialog).getByText(label, { selector: 'label' }).closest('div.rounded-lg')
+            expect(card, label).not.toBeNull()
+            return card as HTMLElement
+        }
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Appearance/i }))
+        for (const label of ['Theme', 'Display Mode']) {
+            expect(rowFor(label), label).toHaveClass('flex-col')
+        }
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Notifications/i }))
+        for (const label of ['Alert Level', 'Safety Threshold']) {
+            expect(rowFor(label), label).toHaveClass('flex-col')
+        }
+        expect(rowFor('Weekly digest')).not.toHaveClass('flex-col')
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Privacy/i }))
+        for (const label of ['Live Rating Lookup', 'Local AI Summaries', 'Local Policy Reports', 'Vault Auto-Lock']) {
+            expect(rowFor(label), label).toHaveClass('flex-col')
+        }
+        for (const label of ['Extension Enabled', 'Personal Information Detection']) {
+            expect(rowFor(label), label).not.toHaveClass('flex-col')
+        }
+        expect(within(rowFor('Live Rating Lookup')).getByRole('switch')).toBeInTheDocument()
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Data/i }))
+        for (const label of ['Data Retention', 'Ratings Refresh']) {
+            expect(rowFor(label), label).toHaveClass('flex-col')
+        }
     })
 
     it('keeps every settings section inside the dialog when it is resized narrow or short', async () => {
@@ -114,9 +153,11 @@ describe('settings modal', () => {
         expect(domainEntryGrids.every(row => row?.classList.contains('grid-cols-[minmax(0,1fr)_auto]'))).toBe(true)
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: 'About' }))
-        const diagnosticsToggleRow = dialog.querySelector('#dev-mode')?.parentElement
-        expect(diagnosticsToggleRow).toHaveClass('flex')
-        expect(diagnosticsToggleRow?.firstElementChild).toHaveClass('min-w-0')
+        const diagnosticsRow = dialog.querySelector('#dev-mode')?.closest('div.rounded-lg')
+        expect(diagnosticsRow).not.toBeNull()
+        expect(diagnosticsRow).toHaveClass('grid')
+        expect(within(diagnosticsRow as HTMLElement).getByText('Diagnostics')).toBeInTheDocument()
+        expect(within(diagnosticsRow as HTMLElement).getByRole('switch', { name: 'Diagnostics' })).toBeInTheDocument()
     })
 
     it('reverts discarded edits when the modal is closed and reopened', async () => {

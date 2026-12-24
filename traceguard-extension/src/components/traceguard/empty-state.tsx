@@ -35,8 +35,8 @@ export function EmptyStateCard({
 
 /**
  * Empty state body for a chart or other nested surface where a full Card would
- * sit inside another Card. Uses the same icon, title and description as
- * EmptyStateCard.
+ * sit inside another Card. Uses the compact title and description scale shared
+ * with EmptyFilterState.
  */
 export function EmptyStateBody({
   icon: Icon,
@@ -63,8 +63,9 @@ export function EmptyStateBody({
 }
 
 /**
- * Empty state shown when a search or filter matches nothing. The optional
- * action clears the filter.
+ * Empty state shown when a search or filter matches nothing. Uses the compact
+ * title and description scale shared with EmptyStateBody. The optional action
+ * clears the filter.
  */
 export function EmptyFilterState({
   title,

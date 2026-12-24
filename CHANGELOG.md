@@ -2,6 +2,16 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.2
+
+**What was fixed**
+
+- Settings rows with long descriptions or wide controls now stack at every width, and the Data tab actions use the shared setting row layout, so text is not squeezed beside buttons.
+- Settings descriptions and dialog copy are shorter, with an 80-character limit per settings string enforced by `src/lib/copy-length.test.ts`.
+- Technical tables in site details use the shared cell type and padding, Your Footprint empty tabs use the shared empty-state component, and numeric table columns align to the right across Overview, Your Footprint, and Rankings & Stats.
+- The design guard now checks table cell styles in every shipped table, blocks hand-built pills and placeholder empty states, and the copy guard checks raw JSX text and accessible labels.
+- README descriptions are shorter and easier to scan.
+
 ## v1.37.1
 
 **What was fixed**

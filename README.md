@@ -9,9 +9,11 @@ TraceGuard is a Chrome extension that scores the privacy and safety of sites you
 
 ## What TraceGuard Shows
 
-TraceGuard shows two scores instead of silently blocking requests:
-- **Website Safety Score (WSS)**: A 0 to 100 score per site from reputation, tracking, cookies, input fields, and policy. The dashboard shows two separate grades, Safe from scams and Respects your data.
-- **User Privacy Score (UPS)**: A status score from the personal data you entered and how risky each site was. It falls when you hand data to a risky site and rises when you mark an account or data deletion done. Time alone does not change it.
+TraceGuard shows two scores:
+- **Website Safety Score (WSS)**: A 0 to 100 score per site from reputation, tracking, cookies, input fields, and policy.
+  The dashboard shows two grades: Safe from scams and Respects your data.
+- **User Privacy Score (UPS)**: A status score from the personal data you entered and how risky each site was.
+  It falls when you hand data to a risky site and rises when you mark a deletion done. Time alone does not change it.
 
 ### Key Features
 - **Real-Time Tracker Detection**: Identifies third-party trackers using a curated list plus bundled databases (DuckDuckGo Tracker Radar, EasyPrivacy, Disconnect).
@@ -28,8 +30,11 @@ TraceGuard shows two scores instead of silently blocking requests:
 
 - **It does not block anything.** TraceGuard observes and scores. It has no blocking permission, and a request recorded as blocked was blocked by your browser or by another extension.
 - **It never sees what you type.** It records the type of field you interacted with, never the value, and it records on the first keystroke, so an abandoned form looks the same as a submitted one.
-- **It has no account, backend, or telemetry.** Optional ToS;DR lookups send the requested site domain to ToS;DR. Local Policy Reports fetches policy pages from those sites; a fallback tab may use your browser session and cookies. Policy text and selected summary facts go only to Ollama on your device.
-- **It cannot see what a site did with your data afterwards**, or whether you reuse passwords. It can open an account deletion page and prepare a request, but it cannot close an account or confirm that a site deleted anything.
+- **It has no account, backend, or telemetry.** Only optional features contact other hosts.
+- **Live Rating Lookup sends a site domain to ToS;DR.** Local Policy Reports fetches policy pages from those sites.
+  A fallback tab may use your browser session and cookies. Policy text and summary facts go only to Ollama on your device.
+- **It cannot see what a site did with your data afterwards.** It can open a deletion page and prepare a request, but not close an account or confirm deletion.
+- **It cannot tell whether you reuse passwords.**
 
 ## Screenshots
 
@@ -39,9 +44,11 @@ TraceGuard shows two scores instead of silently blocking requests:
 
 ## Threat Feed & Signed Updates
 
-The malware/phishing blocklist is built locally from public, no-account feeds ([OpenPhish](https://openphish.com/feed.txt) and [phishunt](https://phishunt.io)), and matching is done on-device. Separately, Local Policy Reports, when enabled, request policy pages from the sites being checked; Live Rating Lookup can send a site's domain to ToS;DR. See [PRIVACY.md](PRIVACY.md) for all network requests.
+The malware/phishing blocklist is built locally from public feeds ([OpenPhish](https://openphish.com/feed.txt) and [phishunt](https://phishunt.io)) and matched on-device.
+Local Policy Reports and Live Rating Lookup are the only features that contact other hosts. See [PRIVACY.md](PRIVACY.md) for all network requests.
 
-To keep that blocklist fresh between extension releases, the background worker periodically fetches a **signed** update (`phishlist.signed.json`) and only accepts it when its Ed25519 signature verifies against an embedded public key, it is fresher than the last accepted feed, and it is newer than what is already stored. Any failure falls back to the bundled snapshot.
+Between releases, the background worker fetches a **signed** update (`phishlist.signed.json`).
+It accepts the file only when its Ed25519 signature matches the embedded public key and the feed is newer. Failures fall back to the bundled snapshot.
 
 ### Key management
 
@@ -51,7 +58,8 @@ npm run build:phishlist        # rebuild src/assets/phishlist.json from the feed
 npm run sign:phishlist         # sign it -> src/assets/phishlist.signed.json (commit this)
 ```
 
-The private key must **never** be committed. Store it as a GitHub Actions secret named `THREAT_SIGNING_KEY` so the release workflow can sign fresh feeds. Rotating the key invalidates all previously signed feeds, regenerate, re-sign, and redeploy the public key (`THREAT_FEED_PUBLIC_KEY_HEX` in `src/background/services/threat-feed.ts`) together.
+Never commit the private key. Store it as the GitHub Actions secret `THREAT_SIGNING_KEY` so the release workflow can sign fresh feeds.
+Rotation invalidates old signatures: regenerate, re-sign, and redeploy the public key (`THREAT_FEED_PUBLIC_KEY_HEX` in `src/background/services/threat-feed.ts`).
 
 ## Getting Started
 
@@ -86,7 +94,7 @@ The private key must **never** be committed. Store it as a GitHub Actions secret
    - Select the `dist` folder located inside the `traceguard-extension` directory
 
 ### Usage Example
-Once installed, TraceGuard runs automatically in the background. You can open the side panel by clicking the extension icon or use the Command Palette (`Cmd+K` / `Ctrl+K`) in the dashboard to navigate between Overview, Rankings and Stats, Footprint, and Settings.
+Once installed, TraceGuard runs in the background. Open the side panel from the extension icon. Use the Command Palette (`Cmd+K` or `Ctrl+K`) in the dashboard to switch pages.
 
 ## Getting Help
 
@@ -108,10 +116,8 @@ The `docs/` folder is deliberately not versioned. It holds local working materia
 
 ## Maintainers and Contributing
 
-**TraceGuard** is actively maintained by [@luca-liceti](https://github.com/luca-liceti) and the open-source privacy community.
+**TraceGuard** is maintained by [@luca-liceti](https://github.com/luca-liceti) and contributors.
 
-We welcome contributions of all kinds, from bug fixes to new detectors! To get started:
-1. Please read our contribution guidelines in [CONTRIBUTING.md](CONTRIBUTING.md).
-2. Run `npm run typecheck` and `npm run test:run` (or `npm run build`) to verify your changes before submitting a pull request.
-
-*Together, we can create a safer, more transparent web.*
+To contribute:
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Run `npm run typecheck` and `npm run test:run` (or `npm run build`) before opening a pull request.
