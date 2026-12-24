@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.4
+
+**What was fixed**
+
+- Removed the open-handover site count and the "This browser, since install" note from the side panel Privacy Score card.
+
 ## v1.36.3
 
 **What was fixed**

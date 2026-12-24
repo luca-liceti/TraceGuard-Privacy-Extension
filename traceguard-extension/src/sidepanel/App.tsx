@@ -75,7 +75,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
                 </div>
 
                 <div className="space-y-3 flex-1 min-h-0 overflow-y-auto">
-                    <ScoreRing ups={state.ups} openSites={state.upsOpenSites ?? 0} />
+                    <ScoreRing ups={state.ups} />
                     {currentSite && <SummaryCard request={buildSiteSummaryRequest(currentSite)} compact />}
                     <SiteDetails currentSite={currentSite} variant={isPopup ? 'popup' : 'sidepanel'} />
                 </div>
