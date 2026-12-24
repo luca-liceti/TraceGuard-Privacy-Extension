@@ -103,6 +103,15 @@ describe('importAllData', () => {
         expect(local.state).toEqual({ ups: 90 });
     });
 
+    it('restores closure marks as a domain map and encrypts them', async () => {
+        const backup = JSON.stringify({ siteClosures: { 'example.com': { closedAt: 5 } } });
+
+        const restored = await importAllData(backup, null);
+        expect(restored).toContain('siteClosures');
+        const local = (await chrome.storage.local.get(null)) as Record<string, unknown>;
+        expect(typeof local.siteClosures).toBe('string');
+    });
+
     it('decrypts a password-protected backup with the correct password', async () => {
         const salt = generateSalt();
         const key = await deriveKeyFromPassword('correct horse battery staple', salt);

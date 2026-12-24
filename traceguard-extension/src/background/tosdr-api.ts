@@ -442,6 +442,18 @@ export async function refreshTosdrCatalog(): Promise<{ pages: number; checked: n
 
             const domains = [...new Set((service.urls || []).map((u) => extractMainDomain(`https://${u}`)).filter(Boolean))];
             for (const domain of domains) {
+                // Do not let a service that only lists a subdomain (for example
+                // sites.google.com) overwrite the bundled service that owns the
+                // domain. The builder uses the same rule.
+                const seed = await getTosDRRecord(domain);
+                if (seed?.serviceId && seed.serviceId !== Number(service.id) && !hasDirectClaim(service.urls, domain)) {
+                    logEvent('enrich', 'warn', 'tosdr_catalog_subdomain_claim_skipped', 'Skipped a subdomain-only catalog claim for a domain with an owner', {
+                        host: domain,
+                        serviceId: Number(service.id),
+                        ownerId: seed.serviceId,
+                    });
+                    continue;
+                }
                 await saveCache(domain, { data: record, timestamp: Date.now() });
             }
             versions.set(id, service.updated_at);
@@ -463,6 +475,16 @@ export async function refreshTosdrCatalog(): Promise<{ pages: number; checked: n
     await persist();
     logEvent('enrich', 'debug', 'tosdr_catalog_synced', 'ToS;DR catalog sync finished', { pages, checked, updated });
     return { pages, checked, updated, complete: true };
+}
+
+/** True when the service URL is on the domain itself, not only a subdomain of it. */
+function hasDirectClaim(urls: string[] | undefined, domain: string): boolean {
+    return (urls || []).some((raw) => {
+        let host = String(raw || '').toLowerCase().trim();
+        host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split('/')[0].split(':')[0];
+        host = host.replace(/^www\./, '');
+        return host === domain;
+    });
 }
 
 /** Fetch one service's detail and shape it into a cache record. */

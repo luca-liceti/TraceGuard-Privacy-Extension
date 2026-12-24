@@ -137,6 +137,11 @@ describe('calculateSiteGrades', () => {
         expect(missing.safety).toBe(MAX_SAFETY_UNVERIFIED_FORM);
     });
 
+    it('does not cap an ordinary email form as if it were a password form', () => {
+        const grades = calculateSiteGrades({ ...perfect, input: 74, policy: POLICY_UNRATED_SCORE });
+        expect(grades.safety).toBeGreaterThan(MAX_SAFETY_UNVERIFIED_FORM);
+    });
+
     it('caps the data grade when there is no policy at all', () => {
         expect(calculateSiteGrades({ ...perfect, policy: POLICY_MISSING_SCORE }).data).toBe(MAX_DATA_WITHOUT_POLICY);
     });

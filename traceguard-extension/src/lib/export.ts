@@ -33,6 +33,7 @@ const PBKDF2_ITERATIONS = 600000;
 // Fields that are stored AES-GCM-encrypted when the vault is unlocked.
 const VAULT_FIELDS: Array<[string, 'object' | 'array']> = [
     ['crossSiteExposure', 'object'],
+    ['siteClosures', 'object'],
     ['scoreHistory', 'array'],
     ['piiDetections', 'array'],
     ['detectorLogs', 'array'],
@@ -305,7 +306,7 @@ export async function importAllData(text: string, password: string | null): Prom
     for (const k of IMPORTABLE_VAULT_KEYS) {
         if (!(k in data)) continue;
         const value = data[k];
-        const isDomainMap = k === 'siteCache' || k === 'crossSiteExposure';
+        const isDomainMap = k === 'siteCache' || k === 'crossSiteExposure' || k === 'siteClosures';
         const valid = isDomainMap
             ? typeof value === 'object' && value !== null && !Array.isArray(value)
             : Array.isArray(value);

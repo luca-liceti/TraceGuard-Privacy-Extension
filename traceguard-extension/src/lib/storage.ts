@@ -486,6 +486,8 @@ export const storage = {
             sitesAnalyzed: DEFAULT_STATE.sitesAnalyzed,
             trackersDetected: DEFAULT_STATE.trackersDetected,
             piiEventsCount: DEFAULT_STATE.piiEventsCount,
+            upsOpenSites: 0,
+            upsOpenHandovers: 0,
             currentSite: undefined,
         });
     },
@@ -507,14 +509,14 @@ export const storage = {
 
     // User marks about closing an account or deleting data at a site.
     // Encrypted like the exposure ledger when a vault key is available.
-    getSiteClosures: async (key?: CryptoKey | null): Promise<import('./types').SiteClosureMap> => {
+    getSiteClosures: async (key?: CryptoKey | null): Promise<import('./types').SiteClosureMap | null> => {
         const result = await chrome.storage.local.get('siteClosures');
         const raw = result.siteClosures;
         if (key && typeof raw === 'string') {
             const decrypted = await decryptDataStrict<import('./types').SiteClosureMap>(key, raw);
             if (decrypted === DECRYPT_FAILED) {
                 captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
-                return {};
+                return null;
             }
             return decrypted || {};
         }
@@ -528,6 +530,9 @@ export const storage = {
     ): Promise<import('./types').SiteClosureMap> => {
         const host = domain.toLowerCase();
         const closures = await storage.getSiteClosures(key);
+        if (closures === null) {
+            throw new Error('siteClosures could not be decrypted');
+        }
         const next: import('./types').SiteClosureMap = { ...closures };
         const current = { ...(next[host] ?? {}) };
         if (action === 'clear') {

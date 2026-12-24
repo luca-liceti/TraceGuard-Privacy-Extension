@@ -15,7 +15,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Loader2 } from "lucide-react"
 import { PendingLabel } from "@/components/ui/pending"
 import { getSafetyConfig, scoreToGrade, SAFETY_CONFIGS } from "@/lib/risk-utils"
-import { POLICY_UNRATED_SCORE, WSS_WEIGHTS, siteGradesFor } from "@/lib/scoring"
+import { DATA_WEIGHTS, POLICY_UNRATED_SCORE, SAFETY_WEIGHTS, siteGradesFor } from "@/lib/scoring"
 import { getGradeTextColor, getIndicatorTextColor } from "@/lib/theme-utils"
 import { SiteRiskData } from "@/lib/types"
 import { stoppedCount } from "@/lib/tracker-status"
@@ -42,37 +42,37 @@ const getDetectorInfo = (t: any): Record<string, { icon: React.ComponentType<any
         icon: BadgeCheck,
         label: t("Reputation"),
         description: t("Domain trustworthiness"),
-        weight: percentLabel(WSS_WEIGHTS.reputation)
+        weight: `${t("Safety")} ${percentLabel(SAFETY_WEIGHTS.reputation)}`
     },
     tracking: {
         icon: Activity,
         label: t("Tracking"),
         description: t("Third-party trackers"),
-        weight: percentLabel(WSS_WEIGHTS.tracking)
+        weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.tracking)}`
     },
     cookies: {
         icon: Cookie,
         label: t("Cookies"),
         description: t("Tracking cookies"),
-        weight: percentLabel(WSS_WEIGHTS.cookies)
+        weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.cookies)}`
     },
     fingerprinting: {
         icon: Fingerprint,
         label: t("Fingerprinting"),
         description: t("Device identification attempts"),
-        weight: percentLabel(WSS_WEIGHTS.fingerprinting)
+        weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.fingerprinting)}`
     },
     input: {
         icon: Key,
         label: t("Input Fields"),
         description: t("Sensitive form fields"),
-        weight: percentLabel(WSS_WEIGHTS.input)
+        weight: `${t("Safety")} ${percentLabel(SAFETY_WEIGHTS.input)}`
     },
     policy: {
         icon: FileText,
         label: t("Privacy Policy"),
         description: t("ToS;DR rating"),
-        weight: percentLabel(WSS_WEIGHTS.policy)
+        weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.policy)}`
     }
 });
 

@@ -45,7 +45,7 @@ import { evaluateNotificationBudget, readShownNotifications } from '../lib/notif
 import { buildPIILedgerContext, calculatePIIPenalty, evaluatePIIEntry, PIIEntryDecision, type PIILedgerContext } from '../lib/pii';
 import { scoreUps, buildHandovers, handoverBaseWeight, type SiteGradeSnapshot } from '../lib/ups';
 import { siteGradesFor } from '../lib/scoring';
-import { applyVerdict, findRecordIndex, isDuplicate, isPending, settleAbandonedRecords, stageHandover, type PIIJournalRecord } from '../lib/pii-journal';
+import { applyVerdict, findRecordIndex, isActiveDuplicate, isPending, settleAbandonedRecords, stageHandover, type PIIJournalRecord } from '../lib/pii-journal';
 import { trimExposureDomains } from '../lib/exposure';
 import { encryptData, decryptData, decryptDataStrict, importKey, DECRYPT_FAILED } from '../lib/crypto';
 import { preWarmDatabases } from './services/database-loader';
@@ -374,6 +374,10 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
             storage.getSettings(),
         ]);
         const events = decrypted === READ_FAILED ? [] : (decrypted ?? []);
+        // Unreadable closure marks must not read as "nothing was closed": that
+        // would silently raise the score. getSiteClosures already recorded the
+        // failure; leave the stored score untouched until the data is readable.
+        if (closures === null) return null;
 
         // Price every handover with the site's current grades. The allow list
         // vouches for safety only, never for a weak data grade.
@@ -1479,7 +1483,12 @@ async function recordPIIDetection(
         records = (await readBuffer<PIIJournalRecord[]>('bufferedPii')) || [];
     }
 
-    if (isDuplicate(records, event.site, event.fieldType)) {
+    const closures = await storage.getSiteClosures(key);
+    if (closures === null) {
+        captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
+        return 'unreadable';
+    }
+    if (isActiveDuplicate(records, event.site, event.fieldType, closures[event.site]?.closedAt)) {
         logEvent('pii', 'debug', 'pii_duplicate_skipped', 'Duplicate PII event skipped in the journal', {
             host: event.site,
             fieldType: event.fieldType,
@@ -1746,16 +1755,25 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
         scoreHistory = historyBuffer || [];
     }
 
+    const closures = await storage.getSiteClosures(key);
+    if (closures === null) {
+        captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
+        return;
+    }
+
     // Entering the same PII type on the same site is one exposure, not many, so
     // a settled record ends the event here (e.g. a form re-rendering mid-typing)
-    // and it cannot re-apply penalties or spam notifications.
+    // and it cannot re-apply penalties or spam notifications. A closure mark
+    // older than this handover clears the old entry instead of rejecting the
+    // new one.
     //
     // A record still waiting on its verdict is the one written by
     // recordPIIDetection before the card was shown. It is settled in place
     // rather than skipped: the handover is already a fact, and only its penalty
     // was deferred.
     const existingIndex = findRecordIndex(piiDetections, event.site, event.fieldType);
-    if (existingIndex !== -1 && !isPending(piiDetections[existingIndex])) {
+    if (existingIndex !== -1 && !isPending(piiDetections[existingIndex])
+        && isActiveDuplicate(piiDetections, event.site, event.fieldType, closures[event.site]?.closedAt)) {
         logEvent('pii', 'debug', 'pii_duplicate_skipped', 'Duplicate PII event skipped in the journal', {
             host: event.site,
             fieldType: event.fieldType,

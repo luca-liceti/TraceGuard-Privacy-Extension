@@ -2,6 +2,18 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.35.3
+
+**What was fixed**
+
+- Handing the same field to a site again after marking its account done now starts a new open cost. The duplicate check compares the handover with the closure mark instead of rejecting it forever, and settled entries are appended rather than overwritten after a closure.
+- Resetting the privacy score now also clears closure marks and resets the open-site and open-handover counts.
+- If closure marks cannot be decrypted, TraceGuard leaves the stored score unchanged and records the failure instead of treating the site as open and lowering the score.
+- Backups now export closure marks decrypted and import them as a valid domain map. Plaintext and encrypted exports match the storage format.
+- The safety grade no longer caps an ordinary email or phone form on an unrated site. Only password, card, or SSN forms trigger that cap.
+- The side panel detector weights now match the two grades: reputation and input show their safety weight, and tracking, cookies, fingerprinting, and policy show their data weight.
+- The periodic ToS;DR catalog refresh no longer lets a service that only lists a subdomain overwrite the bundled service that owns the domain.
+
 ## v1.35.2
 
 **What was fixed**

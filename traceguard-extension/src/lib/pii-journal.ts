@@ -57,9 +57,29 @@ export function isPending(record: PIIJournalRecord | undefined | null): boolean 
     return record?.penaltyPending === true;
 }
 
-/** Index of the one entry for this site and field type, or -1. */
+/** Index of the newest entry for this site and field type, or -1. */
 export function findRecordIndex(records: PIIJournalRecord[], site: string, fieldType: string): number {
-    return records.findIndex(record => record.site === site && record.fieldType === fieldType);
+    for (let i = records.length - 1; i >= 0; i--) {
+        if (records[i].site === site && records[i].fieldType === fieldType) return i;
+    }
+    return -1;
+}
+
+/**
+ * True when the newest entry for this pair is still active. A handover older
+ * than a closure mark is cleared, so a new handover after the mark starts a new
+ * entry instead of being rejected as a duplicate.
+ */
+export function isActiveDuplicate(
+    records: PIIJournalRecord[],
+    site: string,
+    fieldType: string,
+    closedAt?: number,
+): boolean {
+    const index = findRecordIndex(records, site, fieldType);
+    if (index === -1) return false;
+    if (typeof closedAt === 'number' && records[index].timestamp < closedAt) return false;
+    return true;
 }
 
 /**
@@ -106,7 +126,8 @@ export function applyVerdict(
     verdict: Verdict,
 ): PIIJournalRecord[] {
     const index = findRecordIndex(records, handover.site, handover.fieldType);
-    if (index === -1) {
+    const isStagedEntry = index !== -1 && isPending(records[index]);
+    if (index === -1 || !isStagedEntry) {
         return trimToCap([...records, {
             timestamp: handover.timestamp,
             site: handover.site,

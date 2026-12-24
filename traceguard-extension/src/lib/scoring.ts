@@ -148,7 +148,10 @@ export function calculateSiteGrades(breakdown: ScoreBreakdown, context: WssConte
 
     const safetyCaps = [
         context.secure === false ? MAX_SAFETY_WITHOUT_HTTPS : null,
-        input < 80 && policy <= POLICY_UNRATED_SCORE ? MAX_SAFETY_UNVERIFIED_FORM : null,
+        // Only password, card, or SSN forms push the input score below 70. A
+        // single email or phone field stays above this line and is not treated
+        // as a credential form.
+        input < 70 && policy <= POLICY_UNRATED_SCORE ? MAX_SAFETY_UNVERIFIED_FORM : null,
     ].filter((value): value is number => value !== null);
     const dataCaps = [
         policy === POLICY_MISSING_SCORE ? MAX_DATA_WITHOUT_POLICY : null,

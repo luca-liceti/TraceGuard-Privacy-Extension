@@ -21,12 +21,13 @@
  * 
  * HOW YOUR SCORE CHANGES:
  * 
- * HANDOVER COST (only handovers move the derived score):
- *   cost = base sensitivity x (1 + (100 - WSS) / 100), decayed with age
- *   - Password on a safe site: base 8, multiplier 1.0
- *   - Password on a risky site: base 8, multiplier up to 2.0
- * Expected use (login, 2FA, checkout on a safe or verified site) is exempt.
- * Visits contribute nothing; there is no visit penalty and no streak bonus.
+ * HANDOVER COST (see lib/ups.ts):
+ *   cost = base sensitivity x (1 + (100 - weaker grade) / 100)
+ *   - A site good on both grades costs 0.
+ *   - A weak site costs between 1.4 and 2.0 times the field value.
+ *   - The score uses a shrinking scale of 100 x 50 / (50 + open cost).
+ * The allow list can trust a site for safety only; it never excuses a weak data
+ * grade. Visits contribute nothing; time passing changes nothing.
  * 
  * PENALTY EXAMPLES:
  * | Field Type     | Base Penalty | On Safe Site (WSS 100) | On Risky Site (WSS 0) |

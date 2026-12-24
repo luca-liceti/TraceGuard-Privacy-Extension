@@ -4,6 +4,7 @@ import {
     abandonedRecords,
     applyVerdict,
     findRecordIndex,
+    isActiveDuplicate,
     isDuplicate,
     isPending,
     settleAbandonedRecords,
@@ -141,6 +142,27 @@ describe('applyVerdict', () => {
         applyVerdict(staged, handover(), { exempt: false, scoreImpact: -12 });
 
         expect(JSON.stringify(staged)).toBe(before);
+    });
+});
+
+describe('closures and new handovers', () => {
+    it('treats an entry older than the closure mark as cleared', () => {
+        const records = [settled({ site: 'app.notion.com', fieldType: 'email', timestamp: 1_000 })];
+        expect(isActiveDuplicate(records, 'app.notion.com', 'email')).toBe(true);
+        expect(isActiveDuplicate(records, 'app.notion.com', 'email', 2_000)).toBe(false);
+    });
+
+    it('keeps a handover recorded after the closure mark as active', () => {
+        const records = [settled({ site: 'app.notion.com', fieldType: 'email', timestamp: 3_000 })];
+        expect(isActiveDuplicate(records, 'app.notion.com', 'email', 2_000)).toBe(true);
+    });
+
+    it('appends a new entry instead of overwriting a settled one after a closure', () => {
+        const old = settled({ site: 'app.notion.com', fieldType: 'email', timestamp: 1_000 });
+        const next = applyVerdict([old], handover({ site: 'app.notion.com', fieldType: 'email', timestamp: 3_000 }), { exempt: false, scoreImpact: -4 });
+        expect(next).toHaveLength(2);
+        expect(next[1].timestamp).toBe(3_000);
+        expect(findRecordIndex(next, 'app.notion.com', 'email')).toBe(1);
     });
 });
 

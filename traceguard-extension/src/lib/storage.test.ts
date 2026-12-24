@@ -434,20 +434,35 @@ describe('storage clear/reset paths', () => {
         expect(errorLog).toBeUndefined();
     });
 
-    it('resetScore removes encrypted scoreHistory/siteCache/crossSiteExposure', async () => {
+    it('resetScore removes encrypted scoreHistory/siteCache/crossSiteExposure and open counts', async () => {
         const key = await makeKey();
         await chrome.storage.local.set({
             scoreHistory: await encryptData(key, [{ timestamp: 1, ups: 90, avgSiteRisk: 50, reason: 'x' }]),
             siteCache: await encryptData(key, { 'a.com': { domain: 'a.com' } }),
             crossSiteExposure: await encryptData(key, { email: ['a.com'] }),
+            siteClosures: await encryptData(key, { 'a.com': { closedAt: 5 } }),
+            state: { ups: 70, upsOpenSites: 4, upsOpenHandovers: 6, sitesAnalyzed: 1, trackersDetected: 0, piiEventsCount: 1 },
         });
 
         await storage.resetScore();
 
-        const res = await chrome.storage.local.get(['scoreHistory', 'siteCache', 'crossSiteExposure']);
+        const res = await chrome.storage.local.get(['scoreHistory', 'siteCache', 'crossSiteExposure', 'siteClosures', 'state']);
         expect(res.scoreHistory).toBeUndefined();
         expect(res.siteCache).toBeUndefined();
         expect(res.crossSiteExposure).toBeUndefined();
+        expect(res.siteClosures).toBeUndefined();
+        const state = res.state as { ups: number; upsOpenSites: number; upsOpenHandovers: number };
+        expect(state.ups).toBe(100);
+        expect(state.upsOpenSites).toBe(0);
+        expect(state.upsOpenHandovers).toBe(0);
+    });
+
+    it('round-trips closure marks encrypted and returns null when they cannot be read', async () => {
+        const key = await makeKey();
+        const wrong = await makeKey();
+        await storage.setSiteClosure('a.com', 'done', key);
+        expect(await storage.getSiteClosures(key)).toMatchObject({ 'a.com': { closedAt: expect.any(Number) } });
+        expect(await storage.getSiteClosures(wrong)).toBeNull();
     });
 });
 
