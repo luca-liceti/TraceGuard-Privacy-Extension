@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exportKey, generateAesKey } from '../lib/crypto';
 import { readSiteEntry, writeSiteCacheEntry } from '../lib/site-cache';
+import { storage } from '../lib/storage';
 
 type MessageListener = (
     message: unknown,
@@ -96,6 +97,28 @@ describe('background message router', () => {
         expect(response).toEqual({ success: true });
         const stored = await chrome.storage.local.get('state') as { state: { currentSite?: { domain: string } } };
         expect(stored.state.currentSite?.domain).toBe('active-site.example');
+    });
+
+    it('opens the actionUrl of a buffered notification when the vault is locked', async () => {
+        await import('./index');
+        const addListener = chrome.notifications.onClicked.addListener as unknown as { mock: { calls: unknown[][] } };
+        const onClicked = addListener.mock.calls[addListener.mock.calls.length - 1][0] as (id: string) => Promise<void>;
+
+        await chrome.storage.local.set({ notifications: 'encrypted-notifications' });
+        const id = await storage.addNotification({
+            type: 'pii_detected',
+            title: 'PII detected',
+            message: 'Check this site',
+            severity: 'warning',
+            domain: 'locked-site.example',
+            actionUrl: '/exposure',
+        }, null);
+
+        await onClicked(id);
+
+        expect(chrome.tabs.create).toHaveBeenCalledWith({
+            url: 'chrome-extension://test-id/src/dashboard/index.html#/exposure',
+        });
     });
 
     it('does not record PII while the extension is paused', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { downloadJson, exportAllData, importAllData } from './export';
 import { generateAesKey, exportKey, deriveKeyFromPassword, encryptData, generateSalt, importKey } from './crypto';
-import { readSiteCache } from './site-cache';
+import { readSiteCache, siteCacheShard, siteCacheShardKey, writeSiteCacheEntry } from './site-cache';
 
 async function unlockVault(): Promise<void> {
     const key = await generateAesKey();
@@ -114,6 +114,20 @@ describe('importAllData', () => {
 
     it('fails an export when a vault field cannot be decrypted', async () => {
         await chrome.storage.local.set({ crossSiteExposure: 'not-valid-ciphertext' });
+        await expect(exportAllData(null)).rejects.toThrow('could not be decrypted');
+    });
+
+    it('fails an export when a site-cache shard cannot be decrypted', async () => {
+        const key = await generateAesKey();
+        await chrome.storage.session.set({ cryptoKeyHex: await exportKey(key) });
+        await writeSiteCacheEntry({
+            domain: 'corrupt.example',
+            wss: 80,
+            breakdown: { reputation: 80, tracking: 80, cookies: 80, fingerprinting: 80, input: 80, policy: 80 },
+            lastAnalyzed: 1,
+        }, key);
+        await chrome.storage.local.set({ [siteCacheShardKey(siteCacheShard('corrupt.example'))]: 'not-valid-ciphertext' });
+
         await expect(exportAllData(null)).rejects.toThrow('could not be decrypted');
     });
 

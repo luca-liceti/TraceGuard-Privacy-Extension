@@ -2,6 +2,16 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.37.5
+
+**What was fixed**
+
+- Tab switches no longer let a slow site-cache read replace the newer active site in the side panel.
+- A local summary that finishes after switching sites no longer overwrites the newer site's summary.
+- Export now fails if a site-cache shard cannot be decrypted instead of writing a backup that silently drops those sites.
+- Help search finds the permission transparency cards from their heading or description, and searching for permissions returns them.
+- Clicking a notification created while the vault was locked opens its stored action link.
+
 ## v1.37.4
 
 **What was fixed**

@@ -134,7 +134,20 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
     } else {
         notifications = Array.isArray(raw) ? raw : [];
     }
-    const notification = notifications.find((n: any) => n.id === notificationId);
+    let notification = notifications.find((n: any) => n.id === notificationId);
+    if (!notification) {
+        // A notification created while the vault was locked lives in the
+        // session buffer until the next unlock; its OS notification can still
+        // be clicked before that flush.
+        try {
+            const buffered = (await readBuffer<any[]>('bufferedNotifications')) || [];
+            notification = buffered.find((n: any) => n.id === notificationId);
+        } catch (error) {
+            logEvent('background', 'warn', 'notification_click_buffer_read_failed', 'Could not read buffered notifications for a click', {
+                error: String(error),
+            });
+        }
+    }
     
     if (notification && notification.actionUrl) {
         chrome.tabs.create({ url: chrome.runtime.getURL(`src/dashboard/index.html#${notification.actionUrl}`) });
@@ -178,10 +191,16 @@ function siteDomainFromUrl(tabUrl: string | undefined): string | null {
     }
 }
 
+// Each sync starts a new generation. A slow shard read from an older tab must
+// not write after a newer tab switch has already resolved the active site.
+let activeTabSyncVersion = 0;
+
 async function syncActiveTabSiteData(tabUrl: string | undefined) {
+    const syncVersion = ++activeTabSyncVersion;
     const domain = siteDomainFromUrl(tabUrl);
     if (!domain) {
         const currentState = await storage.getState();
+        if (syncVersion !== activeTabSyncVersion) return;
         if (currentState.currentSite) {
             // Pass only the changed field so concurrent counter writes are never clobbered.
             await storage.updateState({ currentSite: undefined });
@@ -197,7 +216,10 @@ async function syncActiveTabSiteData(tabUrl: string | undefined) {
             const buffered = (await readBuffer<Record<string, SiteRiskData>>('bufferedSiteCache')) || {};
             siteData = buffered[domain];
         }
+        // A newer tab sync started while this shard was being read.
+        if (syncVersion !== activeTabSyncVersion) return;
         const currentState = await storage.getState();
+        if (syncVersion !== activeTabSyncVersion) return;
 
         // Only update if it actually changed to avoid unnecessary re-renders.
         // Persist only non-sensitive fields to plaintext state, the full
@@ -209,6 +231,7 @@ async function syncActiveTabSiteData(tabUrl: string | undefined) {
         // the "not on any website" empty state.
         const resolution = resolveSyncCurrentSite(domain, siteData, currentState.currentSite);
         if (resolution.changed) {
+            if (syncVersion !== activeTabSyncVersion) return;
             await storage.updateState({ currentSite: resolution.next });
         }
     } catch (error) {

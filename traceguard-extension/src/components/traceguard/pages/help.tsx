@@ -274,11 +274,11 @@ export default function HelpPage() {
     { icon: Database, title: t(helpText.localStorage), description: t(helpText.localStorageDescription) },
     { icon: ShieldCheck, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
   ], [t])
-  const filteredPermissionCards = permissionCards.filter(card =>
-    !query || `${card.title} ${card.description}`.toLocaleLowerCase().includes(query)
-  )
-  const permissionsHeadingMatches = !query || t("Permission Transparency").toLocaleLowerCase().includes(query)
-  const showPermissions = permissionsHeadingMatches || filteredPermissionCards.length > 0
+  const permissionsHeadingMatches = !query || `${t("Permission Transparency")} ${t(helpText.permissionsDescription)}`.toLocaleLowerCase().includes(query)
+  const showPermissions = permissionsHeadingMatches
+  const filteredPermissionCards = permissionsHeadingMatches
+    ? permissionCards
+    : permissionCards.filter(card => `${card.title} ${card.description}`.toLocaleLowerCase().includes(query))
   const showMoreHelp = !query || `${t(helpText.moreHelp)} ${t(helpText.reportDescription)} ${t("Report an Issue")}`.toLocaleLowerCase().includes(query)
   const noResults = Boolean(query) && filteredFaq.length === 0 && filteredTroubleshooting.length === 0
     && !reportGuideMatches && !showPermissions && !showMoreHelp

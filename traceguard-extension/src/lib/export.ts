@@ -27,7 +27,7 @@ import {
     generateSalt,
     importKey,
 } from './crypto';
-import { readSiteCache, replaceSiteCache, SITE_CACHE_PREFIX } from './site-cache';
+import { readSiteCacheStrict, replaceSiteCache, SITE_CACHE_PREFIX } from './site-cache';
 import type { SiteRiskData } from './types';
 
 const PBKDF2_ITERATIONS = 600000;
@@ -166,7 +166,7 @@ export async function exportAllData(password: string | null, vaultKey?: CryptoKe
                 allData[field] = decrypted ?? (kind === 'object' ? {} : []);
             }
         }
-        allData.siteCache = await readSiteCache(key);
+        allData.siteCache = await readSiteCacheStrict(key);
     }
 
     // Defensively strip legacy cookie values / query strings.

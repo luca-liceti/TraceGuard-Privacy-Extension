@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { PendingLabel } from '@/components/ui/pending'
@@ -16,6 +16,10 @@ export function SummaryCard({ request, compact = false }: { request: SummaryRequ
     const [error, setError] = useState<{ key: string; message: string } | null>(null)
     const [summaryKey, setSummaryKey] = useState('')
     const currentKey = request ? JSON.stringify(request.facts) : ''
+    const activeKeyRef = useRef(currentKey)
+    useEffect(() => {
+        activeKeyRef.current = currentKey
+    }, [currentKey])
 
     if (!settings?.enableLocalSummaries || !request) return null
 
@@ -28,11 +32,14 @@ export function SummaryCard({ request, compact = false }: { request: SummaryRequ
         setError((previous) => previous?.key === requestKey ? null : previous)
         try {
             const result = await summarizeWithOllama(request, settings.localSummaryModel ?? '')
+            // The user switched sites while the model was answering. Drop the
+            // stale result instead of overwriting the newer site's summary key.
+            if (activeKeyRef.current !== requestKey) return
             setSummary(result)
             setSummaryKey(requestKey)
         } catch (caught) {
             const message = (caught as OllamaSummaryError).message || t('The local summary could not be created.')
-            setError({ key: requestKey, message })
+            if (activeKeyRef.current === requestKey) setError({ key: requestKey, message })
             logEvent('ui', 'warn', 'ai_summary_ui_failed', 'The summary card could not produce a checked summary', {
                 subject: request.subject,
                 error: message,

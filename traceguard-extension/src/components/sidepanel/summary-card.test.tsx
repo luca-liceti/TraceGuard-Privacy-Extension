@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SummaryRequest } from '@/lib/ai/types';
 import i18n from '@/lib/i18n';
@@ -41,6 +41,27 @@ describe('SummaryCard', () => {
         await waitFor(() => expect(screen.getByText('The site has a score of 72 out of 100.')).toBeInTheDocument());
         expect(mocks.summarize).toHaveBeenCalledWith(request, 'qwen3.5:0.8b');
         expect(screen.getByText(i18n.t('Model: {{model}} · {{time}}', { model: 'qwen3.5:0.8b', time: new Date(1000).toLocaleTimeString() }))).toBeInTheDocument();
+    });
+
+    it('ignores a late summary after switching sites', async () => {
+        mocks.settings.enableLocalSummaries = true;
+        let resolveOld!: (value: { text: string; model: string; generatedAt: number }) => void;
+        mocks.summarize.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }));
+        const { rerender } = render(<SummaryCard request={request} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Create summary' }));
+        const other: SummaryRequest = {
+            subject: 'site',
+            subjectName: 'other.example',
+            facts: [{ label: 'Website Safety Score', value: '12 out of 100' }],
+        };
+        rerender(<SummaryCard request={other} />);
+        await act(async () => {
+            resolveOld({ text: 'Old site summary', model: 'qwen3.5:0.8b', generatedAt: 1000 });
+        });
+
+        expect(screen.queryByText('Old site summary')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Create summary' })).toBeEnabled();
     });
 
     it('shows the provider error and does not display failed output', async () => {

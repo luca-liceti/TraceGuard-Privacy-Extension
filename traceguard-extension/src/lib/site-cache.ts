@@ -160,6 +160,36 @@ export async function readSiteCache(key: CryptoKey | null): Promise<SiteCacheMap
     return flattenSiteCacheShards(await readSiteCacheShards(key));
 }
 
+/**
+ * Reads every shard and throws if any stored shard is unreadable or has an
+ * unexpected shape. Backup export uses this instead of silently dropping the
+ * sites held by a corrupt shard.
+ */
+export async function readSiteCacheStrict(key: CryptoKey | null): Promise<SiteCacheMap> {
+    if (key) await ensureSiteCacheMigrated(key);
+    const keys = siteCacheShardKeys();
+    const stored = await chrome.storage.local.get(keys);
+    const shards: SiteCacheShardMap = {};
+    await Promise.all(keys.map(async (storageKey, shard) => {
+        const raw = stored[storageKey];
+        if (raw === undefined) return;
+        if (typeof raw === 'string') {
+            if (!key) throw new Error('Unlock your vault before exporting the site cache.');
+            const decrypted = await decryptDataStrict<SiteCacheMap>(key, raw);
+            if (decrypted === DECRYPT_FAILED) {
+                throw new Error(`Site cache shard ${shard} could not be decrypted.`);
+            }
+            shards[shard] = normalizeMap(decrypted);
+            return;
+        }
+        if (!isPlainMap(raw)) {
+            throw new Error(`Site cache shard ${shard} has an unexpected shape.`);
+        }
+        shards[shard] = normalizeMap(raw);
+    }));
+    return flattenSiteCacheShards(shards);
+}
+
 /** Reads one shard. Used by the current-site view, which needs one domain. */
 export async function readSiteCacheShard(
     shard: number,

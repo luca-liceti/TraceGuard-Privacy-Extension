@@ -87,7 +87,6 @@ export function ImportDataDialog({
                 description: t("Restored {{count}} data group(s) from your backup.", { count: restored.length }),
             })
             onOpenChange(false)
-            reset()
         } catch (e) {
             captureError('dashboard', e, 'import_failed')
             setError(e instanceof Error ? e.message : t("Could not import data. Please try again."))
@@ -145,10 +144,7 @@ export function ImportDataDialog({
                 <DialogFooter>
                     <Button
                         variant="outline"
-                        onClick={() => {
-                            onOpenChange(false)
-                            reset()
-                        }}
+                        onClick={() => onOpenChange(false)}
                         disabled={importing}
                     >
                         {t("Cancel")}
