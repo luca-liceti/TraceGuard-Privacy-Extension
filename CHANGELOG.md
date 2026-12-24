@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.7
+
+**What was fixed**
+
+- The side panel Privacy Score bar now fills exactly to the score on its 0 to 100 track, using the same colored bar style as the site grades instead of the delayed animation.
+
 ## v1.36.6
 
 **What was fixed**
