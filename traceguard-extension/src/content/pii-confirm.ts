@@ -234,9 +234,9 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
         bodySuffix: 'and this site doesn\u2019t meet our security checks. Make sure it\u2019s the real site before entering anything.',
         confirm: 'Trust this site',
         notSure: 'Keep warning me',
-        note: 'Trusting this site adds it to your allow list and skips the penalty here. Keeping the warning means TraceGuard keeps warning you and the penalty applies.',
+        note: 'Trusting this site adds it to your allow list and treats it as trusted for safety only. A weak data grade still costs. Closing the account later can clear it.',
         added: '\u2713 Added',
-        addedNote: '{{domain}} was added to your allow list. TraceGuard won\u2019t penalize personal info here anymore.',
+        addedNote: '{{domain}} was added to your allow list. It is trusted for safety only.',
     };
 
     const title = document.createElement('p');

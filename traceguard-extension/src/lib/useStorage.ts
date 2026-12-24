@@ -53,7 +53,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { storage } from './storage';
-import { AppState, UserSettings, SiteRiskData, CrossSiteExposure, PIIDetectionEvent } from './types';
+import { AppState, UserSettings, SiteRiskData, CrossSiteExposure, PIIDetectionEvent, SiteClosureMap } from './types';
 import { buildExposureReport, ExposureReport } from './exposure';
 import { importKey, decryptData } from './crypto';
 import {
@@ -341,6 +341,40 @@ export function useExposureReport(): {
     );
 
     return { report, siteCache, piiEvents, isLoading: isLoading || isSiteCacheLoading };
+}
+
+/**
+ * Reads the user's closure marks (request sent, account closed) and follows
+ * storage changes. The marks are encrypted when a vault key is available.
+ */
+export function useSiteClosures(): SiteClosureMap {
+    const [closures, setClosures] = useState<SiteClosureMap>({});
+
+    useEffect(() => {
+        let isMounted = true;
+        const load = async (raw: unknown) => {
+            const decrypted = await decryptIfNeeded(raw);
+            if (!isMounted) return;
+            setClosures(asObject<SiteClosureMap>(decrypted));
+        };
+        chrome.storage.local.get(['siteClosures'])
+            .then((raw) => load(raw.siteClosures))
+            .catch((error) => {
+                logEvent('storage', 'warn', 'site_closures_read_failed', error instanceof Error ? error.message : String(error));
+            });
+        const listener = (changes: { [key: string]: chrome.storage.StorageChange }, areaName: string) => {
+            if (areaName === 'local' && changes.siteClosures) {
+                void load(changes.siteClosures.newValue);
+            }
+        };
+        chrome.storage.onChanged.addListener(listener);
+        return () => {
+            isMounted = false;
+            chrome.storage.onChanged.removeListener(listener);
+        };
+    }, []);
+
+    return closures;
 }
 
 /**

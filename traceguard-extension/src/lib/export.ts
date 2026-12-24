@@ -210,6 +210,7 @@ export async function exportAllData(password: string | null, vaultKey?: CryptoKe
 const IMPORTABLE_VAULT_KEYS = [
     'siteCache',
     'crossSiteExposure',
+    'siteClosures',
     'scoreHistory',
     'piiDetections',
     'detectorLogs',

@@ -43,6 +43,12 @@ export interface AccountDeletionDialogProps {
   directoryCapturedAt?: number | null
   /** The site's privacy policy, when the site record has one, for sites without a guide. */
   policyUrl?: string | null
+  /** True when the user marked the account closed or the data deleted. */
+  closed?: boolean
+  /** True when the user marked a deletion request as sent. */
+  requestSent?: boolean
+  /** Saves a mark: request sent, done, or clear. The score changes only on done. */
+  onSetClosure?: (action: "request" | "done" | "clear") => void | Promise<void>
   returnFocusTo?: () => HTMLElement | null
 }
 
@@ -120,6 +126,9 @@ export function AccountDeletionDialog({
   directoryFailed = false,
   directoryCapturedAt = null,
   policyUrl = null,
+  closed = false,
+  requestSent = false,
+  onSetClosure,
   returnFocusTo,
 }: AccountDeletionDialogProps) {
   const { t, i18n } = useTranslation()
@@ -308,6 +317,46 @@ export function AccountDeletionDialog({
               "Copy the request and send it yourself from your email or the site's contact form. TraceGuard cannot close the account or check what the site deletes."
             )}
           </p>
+
+          {onSetClosure && (
+            <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+              <p className="text-sm font-medium">{t("Marked by you")}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t(
+                  "TraceGuard cannot confirm what a site deletes. Closing an account also clears its handovers in your Privacy Score after you mark it done. Backups and legal records can stay."
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-9"
+                  disabled={closed}
+                  onClick={() => void onSetClosure(requestSent ? "clear" : "request")}
+                >
+                  {requestSent ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+                  {requestSent ? t("Request marked sent") : t("Mark request sent")}
+                </Button>
+                <Button
+                  type="button"
+                  variant={closed ? "secondary" : "default"}
+                  size="sm"
+                  className="min-h-9"
+                  onClick={() => void onSetClosure(closed ? "clear" : "done")}
+                >
+                  {closed ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+                  {closed ? t("Marked done by you") : t("Mark done")}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {t("A sent request does not change the score. Done is your word that the account is closed or the data is deleted.")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("If the site ignores you, you can report it to a privacy regulator or your local consumer authority.")}
+              </p>
+            </div>
+          )}
           {guide && (
             <p className="text-xs text-muted-foreground">
               {t("Link and steps from")}{" "}

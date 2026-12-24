@@ -335,6 +335,21 @@ export interface CrossSiteExposure {
     [fieldType: string]: string[];  // Map of field type to array of domains
 }
 
+/**
+ * A user's own mark about a site's account or data.
+ * `requestSentAt` is a request sent and changes nothing. `closedAt` means the
+ * user marked the account closed or the data deleted; it clears every open
+ * handover at that site up to that moment. TraceGuard cannot verify either.
+ */
+export interface SiteClosure {
+    requestSentAt?: number;
+    closedAt?: number;
+}
+
+export interface SiteClosureMap {
+    [domain: string]: SiteClosure;
+}
+
 // =============================================================================
 // APPLICATION STATE
 // The current runtime state of the extension
@@ -346,6 +361,8 @@ export interface CrossSiteExposure {
  */
 export interface AppState {
     ups: number;                 // Your User Privacy Score (0-100, higher = better)
+    upsOpenSites?: number;       // Sites with at least one open weak-site handover
+    upsOpenHandovers?: number;   // Open weak-site handovers behind the score
     sitesAnalyzed: number;       // Total count of sites you've visited
     trackersDetected: number;    // Total trackers found across all sites
     piiEventsCount: number;      // How many times you've entered personal info
@@ -372,6 +389,7 @@ export interface StorageSchema {
     scoreHistory?: ScoreHistoryEntry[];            // Score changes over time
     piiDetections?: PIIDetectionEvent[];           // PII entry events
     crossSiteExposure?: CrossSiteExposure;         // Which sites know your info
+    siteClosures?: SiteClosureMap;                 // User marks for closed accounts or deleted data
     notifications?: NotificationEvent[];           // Alert notifications
     tosdr_cache?: Record<string, unknown>;         // Opt-in ToS;DR policy-lookup cache (domain → grade), plaintext
 }

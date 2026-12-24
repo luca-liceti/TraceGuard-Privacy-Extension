@@ -43,7 +43,8 @@ import { extractPolicyDocument } from '../lib/ai/policy-text';
 import { policyCandidates } from '../lib/policy-links';
 import { evaluateNotificationBudget, readShownNotifications } from '../lib/notification-budget';
 import { buildPIILedgerContext, calculatePIIPenalty, evaluatePIIEntry, PIIEntryDecision, type PIILedgerContext } from '../lib/pii';
-import { scoreUps, buildHandovers, handoverBaseWeight } from '../lib/ups';
+import { scoreUps, buildHandovers, handoverBaseWeight, type SiteGradeSnapshot } from '../lib/ups';
+import { siteGradesFor } from '../lib/scoring';
 import { applyVerdict, findRecordIndex, isDuplicate, isPending, settleAbandonedRecords, stageHandover, type PIIJournalRecord } from '../lib/pii-journal';
 import { trimExposureDomains } from '../lib/exposure';
 import { encryptData, decryptData, decryptDataStrict, importKey, DECRYPT_FAILED } from '../lib/crypto';
@@ -366,14 +367,40 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
         const exposure = await storage.getAllExposure(key);
         if (exposure === null) return null;
         const stored = await chrome.storage.local.get<Record<string, any>>('piiDetections');
-        const decrypted = await readEncryptedArray<PIIDetectionEvent>(key, stored.piiDetections);
+        const [decrypted, siteCache, closures, settings] = await Promise.all([
+            readEncryptedArray<PIIDetectionEvent>(key, stored.piiDetections),
+            readSiteCache(key),
+            storage.getSiteClosures(key),
+            storage.getSettings(),
+        ]);
         const events = decrypted === READ_FAILED ? [] : (decrypted ?? []);
-        const breakdown = scoreUps(buildHandovers(exposure, events), Date.now());
-        logEvent('pii', 'debug', 'ups_derived', 'User Privacy Score derived from handovers', {
+
+        // Price every handover with the site's current grades. The allow list
+        // vouches for safety only, never for a weak data grade.
+        const whitelist = (settings.whitelist || []).map(w => w.toLowerCase());
+        const snapshots: Record<string, SiteGradeSnapshot> = {};
+        for (const [domain, site] of Object.entries(siteCache)) {
+            const host = domain.toLowerCase();
+            const grades = siteGradesFor(site);
+            snapshots[domain] = {
+                safety: grades.safety,
+                data: grades.data,
+                trustedForSafety: whitelist.some(w => host === w || host.endsWith('.' + w)),
+            };
+        }
+
+        const breakdown = scoreUps(buildHandovers(exposure, events, snapshots, closures));
+        await storage.updateState({
+            ups: breakdown.score,
+            upsOpenSites: breakdown.openSites,
+            upsOpenHandovers: breakdown.openHandovers,
+        });
+        logEvent('pii', 'debug', 'ups_derived', 'User Privacy Score derived from open weak-site handovers', {
             score: breakdown.score,
             total: breakdown.total,
-            handovers: breakdown.contributions.length,
-            undated: breakdown.undated,
+            openSites: breakdown.openSites,
+            openHandovers: breakdown.openHandovers,
+            closedSites: Object.keys(closures).length,
             // Provisional entries are recorded but not priced until the card is
             // answered. Showing the count makes a wrong score traceable.
             pending: events.filter(event => (event as { penaltyPending?: boolean }).penaltyPending === true).length,
@@ -387,7 +414,7 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
 
 /**
  * Applies the derived score and records a history point, so the chart shows the
- * slow rise from decay even when nothing new was handed over. Runs on the daily
+ * current open cost even when nothing changed that day. Runs on the daily
  * cleanup alarm.
  */
 async function recordUpsSnapshot(key: CryptoKey | null): Promise<void> {
@@ -402,7 +429,7 @@ async function recordUpsSnapshot(key: CryptoKey | null): Promise<void> {
         timestamp: Date.now(),
         ups: derived,
         avgSiteRisk: 0,
-        reason: 'Score recalculated as older handovers decayed',
+        reason: 'Score recalculated from open weak-site handovers',
     });
     if (history.length > SCORE_HISTORY_LIMIT) history.splice(0, history.length - SCORE_HISTORY_LIMIT);
     await chrome.storage.local.set({ scoreHistory: await encryptData(key, history) });
@@ -447,7 +474,8 @@ storage.getSettings().then((settings) => {
 // restart it, which looks exactly like "nothing is happening".
 chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== 'local' || !changes.settings) return;
-    const next = changes.settings.newValue as { devMode?: boolean; enabled?: boolean } | undefined;
+    const next = changes.settings.newValue as { devMode?: boolean; enabled?: boolean; whitelist?: string[] } | undefined;
+    const previous = changes.settings.oldValue as { whitelist?: string[] } | undefined;
     // Apply the flag first so this confirmation event is actually captured.
     setDevMode(next?.devMode === true);
     setNetworkMonitorEnabled(next?.enabled !== false);
@@ -455,6 +483,13 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
         devMode: next?.devMode === true,
         enabled: next?.enabled !== false,
     });
+    // The allow list vouches for a site's safety, so a change there can reprice
+    // open handovers at sites that were weak on safety only.
+    if (JSON.stringify(previous?.whitelist ?? []) !== JSON.stringify(next?.whitelist ?? [])) {
+        getCryptoKey().then((key) => deriveUps(key)).catch((error) => {
+            captureError('pii', error, 'ups_derive_after_allowlist_failed');
+        });
+    }
 });
 
 // =============================================================================
@@ -994,7 +1029,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     // -------------------------------------------------------------------------
     if (message.type === 'PAGE_ANALYSIS_RESULT') {
         // Process the analysis in a separate function (it's complex, so we keep it organized)
-        queueTelemetryWrite(() => handlePageAnalysis(message, _sender)).then(() => {
+        queueTelemetryWrite(async () => {
+            await handlePageAnalysis(message, _sender);
+            // New grades can reprice the handovers already held at this site.
+            const key = await getCryptoKey();
+            if (key) await deriveUps(key);
+        }).then(() => {
             sendResponse({ success: true });
         }).catch(error => {
             recordError('Page analysis failed', String(error));
@@ -1085,6 +1125,33 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
                 captureError('storage', error, 'unlock_flush_failed');
                 sendResponse({ success: false, error: String(error) });
             });
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // SET_SITE_CLOSURE: User marked a request sent, closed the account, or
+    // cleared the mark. A closure clears open handovers at that site, so the
+    // score is derived again immediately.
+    // -------------------------------------------------------------------------
+    if (message.type === 'SET_SITE_CLOSURE') {
+        const domain = String(message.domain || '').toLowerCase();
+        const action = message.action === 'request' || message.action === 'done' || message.action === 'clear'
+            ? message.action : null;
+        if (!domain || !action) {
+            sendResponse({ success: false, error: 'Invalid closure mark' });
+            return true;
+        }
+        queueTelemetryWrite(async () => {
+            const key = await getCryptoKey();
+            await storage.setSiteClosure(domain, action, key);
+            const derived = await deriveUps(key);
+            if (derived !== null) await storage.updateState({ ups: derived });
+        }).then(() => {
+            sendResponse({ success: true, domain, action });
+        }).catch((error) => {
+            captureError('storage', error, 'site_closure_mark_failed');
+            sendResponse({ success: false, error: String(error) });
+        });
         return true;
     }
 
@@ -1180,7 +1247,7 @@ const SettingsChangedSchema = z.object({
 async function resolveSiteScore(
     domain: string,
     key: CryptoKey | null,
-): Promise<{ wss: number; reputation: number | undefined; hasVerifiedPolicy: boolean }> {
+): Promise<{ wss: number; reputation: number | undefined; hasVerifiedPolicy: boolean; safetyGrade: number | null; dataGrade: number | null }> {
     try {
         const site = key
             ? await readSiteEntry(domain, key)
@@ -1188,14 +1255,17 @@ async function resolveSiteScore(
         // Only a ToS;DR grade is evidence a policy was read and rated. A policy
         // link on the page is not: a phishing page can include one.
         const policy = (site?.detectionDetails as any)?.policy as { grade?: unknown; source?: unknown } | undefined;
+        const grades = siteGradesFor(site);
         return {
             wss: site?.wss ?? 50,
             reputation: site?.breakdown?.reputation,
             hasVerifiedPolicy: policy?.source === 'tosdr' && typeof policy.grade === 'string' && policy.grade.length > 0,
+            safetyGrade: grades.safety,
+            dataGrade: grades.data,
         };
     } catch (error) {
         captureError('pii', error, 'site_score_resolve_failed');
-        return { wss: 50, reputation: undefined, hasVerifiedPolicy: false };
+        return { wss: 50, reputation: undefined, hasVerifiedPolicy: false, safetyGrade: null, dataGrade: null };
     }
 }
 
@@ -1298,6 +1368,7 @@ async function askForSiteConfirmation(
     siteWSS: number,
     tabId?: number,
     ledgerContext?: PIILedgerContext | null,
+    handoverGrades?: { dataGrade: number | null; safetyGrade: number | null; trustedForSafety: boolean },
 ): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
         const finish = (safe: boolean) => {
@@ -1326,15 +1397,17 @@ async function askForSiteConfirmation(
             bodySuffix: i18n.t('and this site doesn\u2019t meet our security checks. Make sure it\u2019s the real site before entering anything.'),
             confirm: i18n.t('Trust this site'),
             notSure: i18n.t('Keep warning me'),
-            note: i18n.t('Trusting this site adds it to your allow list and skips the penalty here. Keeping the warning means TraceGuard keeps warning you and the penalty applies.'),
+            note: i18n.t('Trusting this site adds it to your allow list and treats it as trusted for safety only. A weak data grade still costs. Closing the account later can clear it.'),
             added: i18n.t('Added to allow list'),
-            addedNote: i18n.t('{{domain}} was added to your allow list. TraceGuard won\u2019t penalize personal info here anymore.', { domain: event.site }),
+            addedNote: i18n.t('{{domain}} was added to your allow list. It is trusted for safety only.', { domain: event.site }),
         };
-        // Name the price of this handover against the price on a site we could
-        // vouch for, so the lower cost of safer browsing is visible where the
-        // decision is made rather than only on a dashboard.
-        const cost = Math.round(handoverBaseWeight(event.fieldType, siteWSS));
-        const safeCost = Math.round(handoverBaseWeight(event.fieldType, 100));
+        // Name the open cost this handover adds, using the site's current
+        // grades. A site good on both grades adds nothing.
+        const grades = handoverGrades ?? { dataGrade: null, safetyGrade: null, trustedForSafety: false };
+        const cost = Math.round(handoverBaseWeight(event.fieldType, grades.dataGrade, grades.safetyGrade, grades.trustedForSafety) * 10) / 10;
+        const costNote = cost > 0
+            ? i18n.t('Handover cost here: {{cost}}. On a site good on both grades: 0.', { cost })
+            : i18n.t('This site is good on both grades, so this handover adds no cost.');
         const deliver = (id: number) => {
             chrome.tabs.sendMessage(id, {
                 type: 'SHOW_PII_CONFIRM',
@@ -1346,7 +1419,7 @@ async function askForSiteConfirmation(
                     // here so the in-page card matches the chosen language.
                     message: i18n.t(decision.message),
                     siteWSS,
-                    costNote: i18n.t('Here it costs {{cost}} points. On a site we could vouch for, {{safeCost}}.', { cost, safeCost }),
+                    costNote,
                     ledgerNote: formatPIILedgerNote(ledgerContext, event.fieldType),
                     texts,
                 }
@@ -1532,7 +1605,7 @@ async function handlePIIDetection(message: any, tabId?: number) {
     // Resolve the emitting site's safety score from the site cache - the active
     // tab's state may point at a different site. Use ?? so a genuine WSS of 0
     // (blacklisted) is never collapsed into the neutral 50 fallback.
-    const { wss: siteWSS, reputation: siteReputation, hasVerifiedPolicy } = await resolveSiteScore(event.site, key);
+    const { wss: siteWSS, reputation: siteReputation, hasVerifiedPolicy, safetyGrade, dataGrade } = await resolveSiteScore(event.site, key);
 
     // A card is already open for this site. Record the handover and settle it
     // with the same verdict when the card closes, rather than dropping it: an
@@ -1626,7 +1699,7 @@ async function handlePIIDetection(message: any, tabId?: number) {
                 recordError('PII finalize failed', String(error));
             });
         };
-        askForSiteConfirmation(event, decision, siteWSS, tabId, ledgerContext)
+        askForSiteConfirmation(event, decision, siteWSS, tabId, ledgerContext, { dataGrade, safetyGrade, trustedForSafety: isWhitelisted })
             .then(finalizeQueued)
             .catch((error) => {
                 recordError('PII confirmation failed', String(error));
@@ -1771,11 +1844,11 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
     // This enables the "Your email is known to X sites" feature in the dashboard
     await storage.addExposure(event.fieldType, event.site, key);
 
-    // The score is a function of the handover record, so derive it now that the
+    // The score is a function of the open handovers, so derive it now that the
     // record is written. While the vault is locked the encrypted history cannot
     // be read, so fall back to the running estimate; the unlock path recomputes
-    // it exactly. This also means an exempted entry costs nothing, as its
-    // handover is recorded with `exempt: true`.
+    // it exactly. The cost now depends on the site's current grades, not on the
+    // expected-use flag, which only controls warnings.
     const derived = await deriveUps(key);
     const finalUps = derived ?? newUPS;
 
@@ -1837,9 +1910,9 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
         type: 'pii_detected',
         title: event.sensitivity === 'HIGH' ? 'Sensitive Data Detected!' : 'Personal Data Entered',
         titleKey: event.sensitivity === 'HIGH' ? 'Sensitive Data Detected!' : 'Personal Data Entered',
-        message: `${i18n.t(event.fieldType)} entered on ${event.site} (${scoreImpact} pts). ${i18n.t(decision.message)}`,
-        messageKey: '{{fieldType}} entered on {{site}} ({{scoreImpact}} pts). {{reason}}',
-        params: { fieldType: event.fieldType, site: event.site, scoreImpact, reason: i18n.t(decision.message) },
+        message: `${i18n.t(event.fieldType)} entered on ${event.site}. ${i18n.t(decision.message)}`,
+        messageKey: '{{fieldType}} entered on {{site}}. {{reason}}',
+        params: { fieldType: event.fieldType, site: event.site, reason: i18n.t(decision.message) },
         domain: event.site,
         severity: notificationSeverity,
         actionUrl: `/overview?viewSite=${encodeURIComponent(event.site)}&section=inputs`

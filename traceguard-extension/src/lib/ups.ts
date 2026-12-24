@@ -1,71 +1,51 @@
 /**
- * The User Privacy Score, derived from what the user handed over.
+ * The User Privacy Score, derived from open handovers at weak sites.
  *
- * UPS is not a running total that other code adds to and subtracts from. It is a
- * function of the record: read the handovers, weight them, decay them by age,
- * subtract the sum from 100. Nothing here writes anything, so the score can be
- * recomputed at any moment and cannot disagree with Your Footprint, because both
- * are views of the same data.
+ * UPS is not a running total. It is a function of the record: read the
+ * handovers, price each one by field sensitivity and the site's current
+ * grades, and turn the open cost into a score with a shrinking scale:
  *
- * Modelled on a credit score in the four ways that matter:
+ *     score = 100 * UPS_MIDPOINT / (UPS_MIDPOINT + openCost)
  *
- * - It rates decisions, not circumstance. Only a handover is scored. Visiting a
- *   site is not, because which sites appear in someone's browsing is mostly not
- *   their choice, and record 0010 already says rewarding or punishing visit
- *   outcomes teaches avoidance of risk signals instead of care.
- * - Old events age off, but never to nothing. See DECAY_FLOOR.
- * - It is derived from a record, so it is auditable rather than accumulated.
- * - It cannot be improved by editing the record. Nothing deletes handovers, so
- *   the only force that raises the score is decay, which is time passing rather
- *   than effort. Record 0013 states why there is no forget action.
+ * The scale never reaches 0. Every new weak-site handover adds cost and lowers
+ * the score; every closure mark removes that site's cost and raises it. Time
+ * changes nothing: data does not become safer because it is old.
  *
- * The sum is linear rather than curved so the number can be explained by
- * addition, and so every handover keeps its full share of the total instead of
- * shrinking as the list grows.
+ * A handover costs nothing when the site is good on both grades. The trusted
+ * list (the allow list) can mark a site trusted for safety, so it can remove a
+ * safety cost, but it never excuses a weak data grade. An unknown grade counts
+ * as weak. Current grades are used at derivation time, so a site that changes
+ * reprices its handovers instead of keeping an old price.
  *
  * Record 0012 classifies this as context: true information with no claim on
- * behaviour. It does not change what the user does at the moment they decide;
- * the confirmation card is where that happens.
+ * behaviour. Closing an account is the action the checklist asks for.
  */
 
 import { getBasePenalty } from './pii';
-import type { CrossSiteExposure } from './types';
+import { SITE_GRADE_GOOD } from './scoring';
+import type { CrossSiteExposure, SiteClosureMap } from './types';
 
 /** Sensitivity bands, used to describe live exposures in plain language. */
 export type SensitivityBand = 'critical' | 'high' | 'medium' | 'low';
 
 /**
- * How long a handover takes to lose half its weight.
- *
- * Ninety days is a judgement, not a measurement. It is slow enough that a recent
- * card handover stays visibly expensive, and fast enough that a two-year-old
- * entry stops dominating a score it can no longer do anything about.
+ * The tuning value in the shrinking scale. With an open cost of 50 the score is
+ * 50; as cost grows the score keeps falling without ever reaching zero.
  */
-export const DECAY_HALF_LIFE_MS = 90 * 24 * 60 * 60 * 1000;
-
-/**
- * The least a handover can decay to, as a share of its original cost.
- *
- * Without a floor the model would claim an old handover is nearly harmless, and
- * we have no evidence a site deleted anything. The floor keeps the honest part
- * (that exposure is still there) while still letting recency dominate.
- */
-export const DECAY_FLOOR = 0.25;
+export const UPS_MIDPOINT = 50;
 
 /** One handover: a field type the user typed into a particular site. */
 export interface Handover {
     fieldType: string;
     domain: string;
-    /** The site's safety score when the handover happened, when it is known. */
-    wss: number | null;
-    /**
-     * When the user last handed this field type to this site, in epoch ms.
-     * Null when the journal no longer holds a matching event, which happens
-     * once 100 later handovers have pushed it out.
-     */
+    /** Current data grade of the site, or null when unknown. */
+    dataGrade: number | null;
+    /** Current safety grade of the site, or null when unknown. */
+    safetyGrade: number | null;
+    /** True when the user's allow list vouches for the site's safety. */
+    trustedForSafety?: boolean;
+    /** When the user last handed this field type to this site, in epoch ms, or null. */
     lastSeen: number | null;
-    /** True when this was expected use (a login, a code, a trusted site). */
-    exempt?: boolean;
 }
 
 /** The stored event shape the score needs, without depending on its full type. */
@@ -79,27 +59,39 @@ export interface HandoverEvent {
     penaltyPending?: boolean;
 }
 
+/** Current grades for one site, used to reprice every handover it holds. */
+export interface SiteGradeSnapshot {
+    safety: number | null;
+    data: number | null;
+    trustedForSafety?: boolean;
+}
+
+export type SiteGradeSource = Record<string, SiteGradeSnapshot | undefined>;
+
 export interface HandoverContribution {
     fieldType: string;
     domain: string;
-    /** The cost before decay, from sensitivity and site risk. */
+    /** What the handover costs right now. */
     baseWeight: number;
-    /** What the handover costs right now, after decay. */
     weight: number;
     sensitivity: SensitivityBand;
-    /** True when no event supplied a date, so the cost came from the floor. */
-    undated: boolean;
+    dataGrade: number | null;
+    safetyGrade: number | null;
+    /** Which grade made the handover cost something. */
+    reason: 'data' | 'safety' | 'both';
 }
 
 export interface UpsBreakdown {
     /** The score, 0 to 100, rounded to one decimal. */
     score: number;
-    /** The sum of every live contribution. Zero means nothing is priced. */
+    /** The sum of every open cost. Zero means nothing is priced. */
     total: number;
+    /** How many sites have at least one priced handover. */
+    openSites: number;
+    /** How many priced handovers are open. */
+    openHandovers: number;
     /** The handovers that cost something, most expensive first. */
     contributions: HandoverContribution[];
-    /** How many priced handovers had no recorded date. */
-    undated: number;
 }
 
 /**
@@ -114,103 +106,93 @@ export function sensitivityBand(fieldType: string): SensitivityBand {
     return 'low';
 }
 
+function clampGrade(grade: number | null | undefined): number {
+    if (typeof grade !== 'number' || !Number.isFinite(grade)) return 50;
+    return Math.max(0, Math.min(100, grade));
+}
+
 /**
- * The cost of a handover before decay: sensitivity, multiplied by how risky the
- * site was when it happened.
+ * The cost of one handover before the shrinking scale.
  *
- * The multiplier runs from 1.0 on a flawless site to 2.0 on the worst one, which
- * matches the shape the old PII penalty used, so this change does not reprice
- * what a handover is worth on a given site, only when it counts and how it is
- * recovered.
- *
- * An unknown site score multiplies by 1.5 rather than by 1.0, because treating
- * an unknown site as a perfect one would silently discount the entry. The
- * multiplier is deliberately the same as a site scoring 50.
+ * A site good on both grades costs 0. Otherwise the weaker grade sets the risk
+ * multiplier from 1.4 (just under the good line) to 2.0 (grade 0). Unknown
+ * grades count as 50, so an unknown site costs 1.5 times the field value.
+ * The allow list can set the safety side to 100, never the data side.
  */
-export function handoverBaseWeight(fieldType: string, wss: number | null): number {
+export function handoverBaseWeight(
+    fieldType: string,
+    dataGrade: number | null | undefined,
+    safetyGrade: number | null | undefined,
+    trustedForSafety: boolean = false,
+): number {
     const base = getBasePenalty(fieldType);
     if (base <= 0) return 0;
-    const clampedWss = typeof wss === 'number' && Number.isFinite(wss)
-        ? Math.max(0, Math.min(100, wss))
-        : 50;
-    return base * (1 + (100 - clampedWss) / 100);
+
+    const data = clampGrade(dataGrade);
+    const safety = trustedForSafety ? 100 : clampGrade(safetyGrade);
+    if (data >= SITE_GRADE_GOOD && safety >= SITE_GRADE_GOOD) return 0;
+
+    const weakest = Math.min(data, safety);
+    return base * (1 + (100 - weakest) / 100);
+}
+
+/** The reason a handover costs something, for the audit trail. */
+export function handoverReason(
+    dataGrade: number | null | undefined,
+    safetyGrade: number | null | undefined,
+    trustedForSafety: boolean = false,
+): 'data' | 'safety' | 'both' {
+    const dataWeak = clampGrade(dataGrade) < SITE_GRADE_GOOD;
+    const safetyWeak = !trustedForSafety && clampGrade(safetyGrade) < SITE_GRADE_GOOD;
+    if (dataWeak && safetyWeak) return 'both';
+    return safetyWeak ? 'safety' : 'data';
 }
 
 /**
- * How much of a handover's cost remains after its age, from 1 down to the floor.
- *
- * An undated handover (no event left in the journal) is priced at the floor: it
- * is old by definition, since the journal keeps the 100 most recent, and the
- * floor is what the model says an old but live exposure costs.
+ * The score from a list of handovers. The most recent entry for the same field
+ * and site wins, so handing the same field over again refreshes one cost
+ * instead of stacking a second one.
  */
-export function decayFactor(ageMs: number | null): number {
-    if (ageMs === null || !Number.isFinite(ageMs)) return DECAY_FLOOR;
-    if (ageMs <= 0) return 1;
-    return Math.max(DECAY_FLOOR, Math.pow(0.5, ageMs / DECAY_HALF_LIFE_MS));
-}
-
-/**
- * Which of two handovers of the same field on the same site is the live one.
- *
- * The most recent wins, because giving a site your email again refreshes the
- * cost rather than adding a second one. An undated handover sorts as the oldest.
- */
-function isMoreRecent(candidate: Handover, existing: Handover): boolean {
-    const a = candidate.lastSeen ?? -Infinity;
-    const b = existing.lastSeen ?? -Infinity;
-    return a > b;
-}
-
-/**
- * The score, derived from the handovers that are still live.
- *
- * Exempt handovers (expected use) are recorded but cost nothing, which keeps a
- * routine login from chipping the score.
- */
-export function scoreUps(handovers: Handover[], now: number): UpsBreakdown {
+export function scoreUps(handovers: Handover[]): UpsBreakdown {
     const latest = new Map<string, Handover>();
     for (const handover of handovers) {
         const key = `${handover.fieldType}\u0000${handover.domain}`;
         const existing = latest.get(key);
-        if (!existing || isMoreRecent(handover, existing)) {
-            latest.set(key, handover);
-        }
+        const a = handover.lastSeen ?? -Infinity;
+        const b = existing?.lastSeen ?? -Infinity;
+        if (!existing || a > b) latest.set(key, handover);
     }
 
     const contributions: HandoverContribution[] = [];
+    const openDomains = new Set<string>();
     let total = 0;
-    let undated = 0;
 
     for (const handover of latest.values()) {
-        if (handover.exempt) continue;
+        const cost = handoverBaseWeight(handover.fieldType, handover.dataGrade, handover.safetyGrade, handover.trustedForSafety);
+        if (cost <= 0) continue;
 
-        const baseWeight = handoverBaseWeight(handover.fieldType, handover.wss);
-        if (baseWeight <= 0) continue;
-
-        const age = handover.lastSeen === null ? null : now - handover.lastSeen;
-        const weight = baseWeight * decayFactor(age);
-        if (weight <= 0) continue;
-
-        total += weight;
-        if (handover.lastSeen === null) undated += 1;
-
+        total += cost;
+        openDomains.add(handover.domain);
         contributions.push({
             fieldType: handover.fieldType,
             domain: handover.domain,
-            baseWeight: Math.round(baseWeight * 100) / 100,
-            weight: Math.round(weight * 100) / 100,
+            baseWeight: Math.round(cost * 100) / 100,
+            weight: Math.round(cost * 100) / 100,
             sensitivity: sensitivityBand(handover.fieldType),
-            undated: handover.lastSeen === null,
+            dataGrade: handover.dataGrade,
+            safetyGrade: handover.safetyGrade,
+            reason: handoverReason(handover.dataGrade, handover.safetyGrade, handover.trustedForSafety),
         });
     }
 
     contributions.sort((a, b) => b.weight - a.weight);
 
     return {
-        score: Math.round(Math.max(0, 100 - total) * 10) / 10,
+        score: Math.round((100 * UPS_MIDPOINT) / (UPS_MIDPOINT + total) * 10) / 10,
         total: Math.round(total * 100) / 100,
+        openSites: openDomains.size,
+        openHandovers: contributions.length,
         contributions,
-        undated,
     };
 }
 
@@ -224,14 +206,15 @@ export function countByBand(breakdown: UpsBreakdown): Record<SensitivityBand, nu
 /**
  * Turns stored state into the handovers the score prices.
  *
- * The exposure map is the set of pairs, because that is what survives; the
- * journal supplies the date, the site score at the time, and whether the entry
- * was expected use. A pair with no surviving event is still priced, at the decay
- * floor, so the record can never look newer or smaller than it is.
+ * Closed sites are skipped: a closure mark clears every handover at that site,
+ * and the next handover there after the mark starts a new open cost. Grades
+ * come from the site's current record, not from the moment of entry.
  */
 export function buildHandovers(
     exposure: CrossSiteExposure | null | undefined,
-    events: readonly HandoverEvent[] | null | undefined
+    events: readonly HandoverEvent[] | null | undefined,
+    siteGrades: SiteGradeSource = {},
+    closures: SiteClosureMap = {},
 ): Handover[] {
     const latestEvent = new Map<string, HandoverEvent>();
     for (const event of events ?? []) {
@@ -249,16 +232,22 @@ export function buildHandovers(
         for (const domain of domains) {
             if (typeof domain !== 'string' || domain.length === 0) continue;
             const event = latestEvent.get(`${fieldType}\u0000${domain}`);
-            // A provisional entry is already recorded, but its verdict is not
-            // in yet. Pricing it would move the score before the card is
-            // answered, and trusting the site would visibly undo the drop.
             if (event?.penaltyPending === true) continue;
+            // The closure mark clears open handovers at this site. A handover
+            // recorded after the mark is a new cost, so compare timestamps.
+            const closedAt = closures[domain]?.closedAt;
+            if (typeof closedAt === 'number') {
+                const lastSeen = typeof event?.timestamp === 'number' ? event.timestamp : null;
+                if (lastSeen === null || lastSeen <= closedAt) continue;
+            }
+            const grades = siteGrades[domain];
             handovers.push({
                 fieldType,
                 domain,
-                wss: typeof event?.siteWSS === 'number' ? event.siteWSS : null,
+                dataGrade: typeof grades?.data === 'number' ? grades.data : null,
+                safetyGrade: typeof grades?.safety === 'number' ? grades.safety : null,
+                trustedForSafety: grades?.trustedForSafety === true,
                 lastSeen: typeof event?.timestamp === 'number' ? event.timestamp : null,
-                exempt: event?.exempt === true,
             });
         }
     }

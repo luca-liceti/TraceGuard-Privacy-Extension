@@ -472,6 +472,7 @@ export const storage = {
             'scoreHistory',
             'crossSiteExposure',
             'piiDetections',
+            'siteClosures',
         ]);
         await removeSiteCache();
         await chrome.storage.session.remove([
@@ -502,6 +503,54 @@ export const storage = {
         // Report quota 0 so the UI shows bytes used only. QUOTA_BYTES still
         // returns 10 MB even under unlimitedStorage, so it must not be shown.
         return { bytesInUse, quota: 0 };
+    },
+
+    // User marks about closing an account or deleting data at a site.
+    // Encrypted like the exposure ledger when a vault key is available.
+    getSiteClosures: async (key?: CryptoKey | null): Promise<import('./types').SiteClosureMap> => {
+        const result = await chrome.storage.local.get('siteClosures');
+        const raw = result.siteClosures;
+        if (key && typeof raw === 'string') {
+            const decrypted = await decryptDataStrict<import('./types').SiteClosureMap>(key, raw);
+            if (decrypted === DECRYPT_FAILED) {
+                captureError('storage', new Error('siteClosures could not be decrypted'), 'site_closures_unreadable');
+                return {};
+            }
+            return decrypted || {};
+        }
+        return (typeof raw === 'string' ? {} : raw || {}) as import('./types').SiteClosureMap;
+    },
+
+    setSiteClosure: async (
+        domain: string,
+        action: 'request' | 'done' | 'clear',
+        key?: CryptoKey | null,
+    ): Promise<import('./types').SiteClosureMap> => {
+        const host = domain.toLowerCase();
+        const closures = await storage.getSiteClosures(key);
+        const next: import('./types').SiteClosureMap = { ...closures };
+        const current = { ...(next[host] ?? {}) };
+        if (action === 'clear') {
+            delete next[host];
+        } else if (action === 'request') {
+            current.requestSentAt = Date.now();
+            next[host] = current;
+        } else {
+            current.closedAt = Date.now();
+            next[host] = current;
+        }
+        if (key) {
+            await storage.set({ siteClosures: await encryptData(key, next) as any });
+        } else {
+            await storage.set({ siteClosures: next as any });
+        }
+        logEvent('storage', 'debug', 'site_closure_marked', 'Site closure mark changed', {
+            host,
+            action,
+            closed: typeof next[host]?.closedAt === 'number',
+            requestSent: typeof next[host]?.requestSentAt === 'number',
+        });
+        return next;
     },
 
     // Cross-site exposure tracking methods

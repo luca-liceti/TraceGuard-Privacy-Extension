@@ -38,7 +38,7 @@ import { buildSiteLedger, categoryLabelKey } from "@/lib/exposure"
 import type { SiteLedgerEntry, SurpriseReason } from "@/lib/exposure"
 import { storage } from "@/lib/storage"
 import type { UserSettings } from "@/lib/types"
-import { useExposureReport, useSettings } from "@/lib/useStorage"
+import { useExposureReport, useSettings, useSiteClosures } from "@/lib/useStorage"
 import { cn } from "@/lib/utils"
 
 /**
@@ -200,7 +200,7 @@ function AllowNote() {
     const { t } = useTranslation()
     return (
         <p className="text-xs text-muted-foreground">
-            {t("Allowing a site exempts it from the handover penalty. Nothing is deleted.")}
+            {t("Allowing a site trusts it for safety only. It does not excuse a weak data grade. Nothing is deleted.")}
         </p>
     )
 }
@@ -384,6 +384,7 @@ export default function ExposurePage() {
     // The deletion directory is loaded once per page open. Close account is
     // offered on every row; when the directory has no guide for a site, the
     // dialog still prepares the request and offers the site's policy link.
+    const closures = useSiteClosures()
     const { state: deletionState, retry: retryDeletionDirectory } = useDeletionDirectory()
     const deletionDirectory = deletionState.status === 'ready' ? deletionState.directory : null
     const deletionFailed = deletionState.status === 'error'
@@ -404,6 +405,17 @@ export default function ExposurePage() {
         setDeletionTarget({ domain, guide, policyUrl })
         setDeletionOpen(true)
     }
+
+    const setClosure = React.useCallback(async (domain: string, action: 'request' | 'done' | 'clear') => {
+        try {
+            const response = await chrome.runtime.sendMessage({ type: 'SET_SITE_CLOSURE', domain, action }) as { success?: boolean; error?: string }
+            if (!response?.success) {
+                captureError('ui', new Error(response?.error ?? 'Site closure mark was not saved'), 'site_closure_mark_failed')
+            }
+        } catch (error) {
+            captureError('ui', error, 'site_closure_mark_failed')
+        }
+    }, [])
 
     const [tab, setTab] = React.useState<TabKey>('sites')
     const [query, setQuery] = React.useState('')
@@ -655,6 +667,15 @@ export default function ExposurePage() {
                                                                     ? t("{{count}} tracker company", { count: site.trackerCount })
                                                                     : t("{{count}} tracker companies", { count: site.trackerCount })}
                                                             </p>
+                                                            {closures[site.domain]?.closedAt ? (
+                                                                <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+                                                                    {t("Marked done by you")}
+                                                                </p>
+                                                            ) : closures[site.domain]?.requestSentAt ? (
+                                                                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                                                    {t("Request marked sent")}
+                                                                </p>
+                                                            ) : null}
                                                         </TableCell>
                                                         <TableCell className="py-3">
                                                             <div className="flex max-w-[240px] flex-wrap gap-1">
@@ -885,6 +906,9 @@ export default function ExposurePage() {
                 directoryFailed={deletionFailed}
                 directoryCapturedAt={deletionDirectory?.capturedAt ?? null}
                 policyUrl={deletionTarget?.policyUrl ?? null}
+                closed={Boolean(deletionTarget && closures[deletionTarget.domain]?.closedAt)}
+                requestSent={Boolean(deletionTarget && closures[deletionTarget.domain]?.requestSentAt)}
+                onSetClosure={deletionTarget ? (action) => setClosure(deletionTarget.domain, action) : undefined}
                 returnFocusTo={() => deletionOpenerRef.current}
             />
         </>

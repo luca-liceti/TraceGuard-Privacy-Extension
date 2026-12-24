@@ -2,6 +2,19 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.34.0
+
+**What's new**
+
+- The User Privacy Score now uses a shrinking scale based on open handovers at weak sites. A handover at a site that is weak on **Respects your data** or **Safe from scams** adds cost; a site good on both grades adds nothing. The score is `100 * 50 / (50 + open cost)`, so it never reaches zero, every new weak-site handover lowers it, and every closure raises it. Time passing no longer changes it.
+- A handover is priced with the site's current grades, so a site that changes reprices what it already holds. The allow list vouches for safety only and never removes a weak data cost. An unknown site counts as weak.
+- The account closing dialog now has a **Marked by you** checklist. **Mark request sent** records that you sent the request without changing the score. **Mark done** records your word that the account is closed or the data is deleted, clears that site's open handovers, and raises the score. Your Footprint shows the mark on the site row. The copy states that TraceGuard cannot confirm what a site deletes and that backups can stay.
+- The side panel shows the number of sites with open handovers beside the score and states that the score covers this browser since install.
+
+**What was fixed**
+
+- Trusting a site in the personal-info card no longer promises to skip the cost. The card now says trust covers safety only and that closing the account can clear the cost.
+
 ## v1.33.0
 
 **What's new**
