@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.35.1
+
+**What's new**
+
+- The account closing dialog now links to a guide on how to report a company that ignores your deletion request. The guide in Help explains what to keep, where to complain (your data protection authority, the FTC, or a state attorney general in the US), what to include, and why the handover stays in your open cost until you mark it done. TraceGuard still cannot contact a site for you.
+
 ## v1.35.0
 
 **What's new**

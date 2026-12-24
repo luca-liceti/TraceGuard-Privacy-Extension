@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useLocation } from "react-router-dom"
 import {
   BookOpen,
   Database,
@@ -115,6 +116,18 @@ export default function HelpPage() {
 
   const [searchQuery, setSearchQuery] = useState("")
   const query = searchQuery.trim().toLocaleLowerCase()
+  const location = useLocation()
+
+  // The closure dialog links here with ?topic=report-company. Scroll the guide
+  // into view after the page has rendered.
+  useEffect(() => {
+    const topic = new URLSearchParams(location.search).get("topic")
+    if (topic !== "report-company") return
+    const timer = window.setTimeout(() => {
+      document.getElementById("report-company")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }, 50)
+    return () => window.clearTimeout(timer)
+  }, [location.search])
 
   const faqData = useMemo(() => [
     {
@@ -341,6 +354,26 @@ export default function HelpPage() {
                   </AccordionItem>
                 ))}
               </Accordion>
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
+      {!query && (
+        <section id="report-company" className="scroll-mt-6 space-y-4">
+          <PageSectionHeading
+            icon={Shield}
+            title={t("Report a company that ignores your deletion request")}
+            description={t("TraceGuard cannot contact a site for you. These steps help you escalate a request you already sent.")}
+          />
+          <Card>
+            <CardContent className="space-y-3 p-6 text-sm leading-relaxed text-muted-foreground">
+              <ol className="list-decimal space-y-2 pl-5">
+                <li>{t("Keep your request and any reply or ticket number. Send the request again from the email address on the account if you can.")}</li>
+                <li>{t("In the EU or UK, you can complain to your country's data protection authority. In the US, you can report to the Federal Trade Commission or your state attorney general. Elsewhere, contact your local privacy or consumer authority.")}</li>
+                <li>{t("Include the site name, the date you asked, and what you asked them to delete. Do not send passwords, one-time codes, or full card numbers.")}</li>
+                <li>{t("The site's handovers stay in your open cost and your score stays down until you mark the account done. That is honest: TraceGuard cannot verify a deletion.")}</li>
+              </ol>
             </CardContent>
           </Card>
         </section>

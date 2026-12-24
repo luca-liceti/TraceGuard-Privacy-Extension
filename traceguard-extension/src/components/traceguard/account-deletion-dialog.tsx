@@ -353,7 +353,14 @@ export function AccountDeletionDialog({
                 {t("A sent request does not change the score. Done is your word that the account is closed or the data is deleted.")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t("If the site ignores you, you can report it to a privacy regulator or your local consumer authority.")}
+                {t("If the site ignores you, you can report it to a privacy regulator or your local consumer authority.")}{" "}
+                <a
+                  href="#/help?topic=report-company"
+                  onClick={() => onOpenChange(false)}
+                  className="rounded-md font-medium text-foreground underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  {t("How to report a company")}
+                </a>
               </p>
             </div>
           )}
