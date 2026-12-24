@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.36.3
+
+**What was fixed**
+
+- The company and site names in the Traffic tab are now clickable and open the site details panel. A company with more than one site lists the other sites as links below its name.
+
 ## v1.36.2
 
 **What was fixed**

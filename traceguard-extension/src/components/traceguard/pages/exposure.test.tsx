@@ -272,6 +272,49 @@ describe('site-first ledger', () => {
         expect(screen.getByRole('button', { name: 'Hide sites for Google' })).toHaveAttribute('aria-expanded', 'true')
     })
 
+    it('opens site details from every link in the traffic tab', async () => {
+        await seed({
+            exposure: { email: ['www.google.com', 'mail.google.com', 'google.com', 'example.com'] },
+            siteCache: {
+                'www.google.com': site('www.google.com', { visitCount: 4 }),
+                'mail.google.com': site('mail.google.com', { visitCount: 2 }),
+                'example.com': site('example.com', { visitCount: 1 }),
+            },
+        })
+        renderPage()
+
+        fireEvent.mouseDown(await screen.findByRole('tab', { name: /Traffic/ }))
+
+        // The heading names the busiest site and opens that exact site. The
+        // company domain sits in the metadata line, and every other site
+        // (including a handover-only site) is a link below it. A single-site
+        // company uses its domain as the heading.
+        const primarySite = await screen.findByRole('button', { name: 'View details: www.google.com' })
+        expect(screen.getAllByText('Handed over: email')).toHaveLength(2)
+        expect(screen.getByText(/^google\.com · 3 sites · 6 page loads$/)).toBeInTheDocument()
+        expect(primarySite).toHaveTextContent('www.google.com')
+        const otherSite = screen.getByRole('button', { name: 'View details: mail.google.com' })
+        expect(otherSite).toHaveTextContent('mail.google.com')
+        const handoverOnlySite = screen.getByRole('button', { name: 'View details: google.com' })
+        expect(handoverOnlySite).toHaveTextContent('google.com')
+        const singleSite = screen.getByRole('button', { name: 'View details: example.com' })
+        expect(singleSite).toHaveTextContent('example.com')
+
+        const openAndClose = async (button: HTMLElement, domain: string) => {
+            fireEvent.click(button)
+            expect(await screen.findByRole('heading', { name: domain })).toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+            await waitFor(() =>
+                expect(screen.queryByRole('heading', { name: domain })).not.toBeInTheDocument()
+            )
+        }
+
+        await openAndClose(primarySite, 'www.google.com')
+        await openAndClose(otherSite, 'mail.google.com')
+        await openAndClose(handoverOnlySite, 'google.com')
+        await openAndClose(singleSite, 'example.com')
+    })
+
     it('offers a close-account guide for covered sites and a prepared request for the rest', async () => {
         await seed({
             exposure: { email: ['www.whatsapp.com', 'unlisted.example'] },

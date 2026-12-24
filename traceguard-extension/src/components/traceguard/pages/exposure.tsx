@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Toggle } from "@/components/ui/toggle"
 import { toast } from "@/components/ui/toast"
 import { useSiteDetails } from "@/components/traceguard/site-details-context"
-import { ScoreBadge, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
+import { ScoreBadge, SiteLink, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
 import { PageHeader } from "@/components/traceguard/page-header"
 import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
 import { AccountDeletionDialog } from "@/components/traceguard/account-deletion-dialog"
@@ -656,15 +656,11 @@ export default function ExposurePage() {
                                                     return (
                                                     <TableRow key={site.domain}>
                                                         <TableCell className="py-3 pl-4 sm:pl-6">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openSiteDetails(site.domain)}
-                                                                title={`${t("View details")}: ${site.domain}`}
-                                                                aria-label={`${t("View details")}: ${site.domain}`}
-                                                                className="block max-w-[220px] truncate rounded-md text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                                            >
-                                                                {site.domain}
-                                                            </button>
+                                                            <SiteLink
+                                                                domain={site.domain}
+                                                                onOpen={openSiteDetails}
+                                                                className="max-w-[220px]"
+                                                            />
                                                             <p className="mt-0.5 text-xs text-muted-foreground">
                                                                 {site.visitCount === 1
                                                                     ? t("{{count}} visit", { count: site.visitCount })
@@ -877,16 +873,12 @@ export default function ExposurePage() {
                                                                         </p>
                                                                         <div className="mt-2 flex flex-wrap gap-1.5">
                                                                             {watcher.domains.map(domain => (
-                                                                                <button
+                                                                                <SiteLink
                                                                                     key={domain}
-                                                                                    type="button"
-                                                                                    onClick={() => openSiteDetails(domain)}
-                                                                                    title={`${t("View details")}: ${domain}`}
-                                                                                    aria-label={`${t("View details")}: ${domain}`}
-                                                                                    className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                                                                >
-                                                                                    {domain}
-                                                                                </button>
+                                                                                    domain={domain}
+                                                                                    onOpen={openSiteDetails}
+                                                                                    variant="chip"
+                                                                                />
                                                                             ))}
                                                                         </div>
                                                                     </TableCell>
@@ -916,11 +908,24 @@ export default function ExposurePage() {
                                 ) : (
                                     <>
                                         <ul className="divide-y">
-                                            {traffic.companies.slice(0, 12).map(company => (
+                                            {traffic.companies.slice(0, 12).map(company => {
+                                                // Every row has at least one site. The heading is the
+                                                // busiest site and names exactly the site it opens.
+                                                // The remaining sites sit below as links, and the
+                                                // company domain stays visible in the metadata line
+                                                // when the company owns more than one site.
+                                                const primarySite = company.sites[0]
+                                                return (
                                                 <li key={company.company} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
                                                     <div className="min-w-0 flex-1">
-                                                        <p className="truncate text-sm font-medium">{company.company}</p>
+                                                        <SiteLink domain={primarySite} onOpen={openSiteDetails} />
                                                         <p className="mt-0.5 text-xs text-muted-foreground">
+                                                            {company.sites.length > 1 && (
+                                                                <>
+                                                                    {company.company}
+                                                                    {' · '}
+                                                                </>
+                                                            )}
                                                             {company.siteCount === 1
                                                                 ? t("{{count}} site", { count: company.siteCount })
                                                                 : t("{{count}} sites", { count: company.siteCount })}
@@ -936,6 +941,18 @@ export default function ExposurePage() {
                                                                 })
                                                                 : t("Visited, no handover recorded")}
                                                         </p>
+                                                        {company.sites.length > 1 && (
+                                                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                                                {company.sites.slice(1).map(domain => (
+                                                                    <SiteLink
+                                                                        key={domain}
+                                                                        domain={domain}
+                                                                        onOpen={openSiteDetails}
+                                                                        variant="chip"
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                     <div className="w-full sm:w-40">
                                                         <Progress value={company.share} className="h-1.5" aria-label={t("{{percent}}% of page loads", { percent: company.share })} />
@@ -950,7 +967,8 @@ export default function ExposurePage() {
                                                         </span>
                                                     </div>
                                                 </li>
-                                            ))}
+                                                )
+                                            })}
                                         </ul>
                                         <div className="border-t px-4 py-3 text-xs text-muted-foreground sm:px-6">
                                             {t("Based on {{count}} page loads recorded on this browser since install. Visits are not handovers.", { count: traffic.totalVisits })}

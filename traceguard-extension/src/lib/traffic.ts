@@ -38,6 +38,8 @@ export interface TrafficCompany {
     /** Share of all recorded page loads, 0 to 100, rounded. */
     share: number;
     siteCount: number;
+    /** Sites owned by this company, most visited first, so the UI can link each one. */
+    sites: string[];
     /** Distinct data types handed over to this company, sorted. */
     handoverFields: string[];
     /** True when at least one handover was recorded for this company. */
@@ -60,7 +62,7 @@ export function buildTrafficSummary(
 ): TrafficSummary {
     const byCompany = new Map<string, {
         visits: number;
-        sites: Set<string>;
+        sites: Map<string, number>;
         dataGrades: number[];
         safetyGrades: number[];
         handoverFields: Set<string>;
@@ -70,7 +72,7 @@ export function buildTrafficSummary(
     const companyEntry = (company: string) => {
         let entry = byCompany.get(company);
         if (!entry) {
-            entry = { visits: 0, sites: new Set(), dataGrades: [], safetyGrades: [], handoverFields: new Set() };
+            entry = { visits: 0, sites: new Map(), dataGrades: [], safetyGrades: [], handoverFields: new Set() };
             byCompany.set(company, entry);
         }
         return entry;
@@ -83,7 +85,7 @@ export function buildTrafficSummary(
         if (visits <= 0) continue;
         const entry = companyEntry(companyDomain(domain));
         entry.visits += visits;
-        entry.sites.add(domain);
+        entry.sites.set(domain, visits);
         const grades = siteGradesFor(site);
         if (typeof grades.data === 'number') entry.dataGrades.push(grades.data);
         if (typeof grades.safety === 'number') entry.safetyGrades.push(grades.safety);
@@ -97,21 +99,28 @@ export function buildTrafficSummary(
         for (const domain of domains) {
             if (typeof domain !== 'string' || domain.length === 0) continue;
             const entry = companyEntry(companyDomain(domain));
-            entry.sites.add(domain);
+            // A handover-only site has no visit count yet still needs a link.
+            if (!entry.sites.has(domain)) entry.sites.set(domain, 0);
             entry.handoverFields.add(fieldType);
         }
     }
 
-    const companies: TrafficCompany[] = [...byCompany.entries()].map(([company, entry]) => ({
-        company,
-        visits: entry.visits,
-        share: totalVisits > 0 ? Math.round((entry.visits / totalVisits) * 100) : 0,
-        siteCount: entry.sites.size,
-        handoverFields: [...entry.handoverFields].sort(),
-        receivedData: entry.handoverFields.size > 0,
-        dataGrade: entry.dataGrades.length > 0 ? Math.min(...entry.dataGrades) : null,
-        safetyGrade: entry.safetyGrades.length > 0 ? Math.min(...entry.safetyGrades) : null,
-    }));
+    const companies: TrafficCompany[] = [...byCompany.entries()].map(([company, entry]) => {
+        const sites = [...entry.sites.entries()]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .map(([domain]) => domain);
+        return {
+            company,
+            visits: entry.visits,
+            share: totalVisits > 0 ? Math.round((entry.visits / totalVisits) * 100) : 0,
+            siteCount: sites.length,
+            sites,
+            handoverFields: [...entry.handoverFields].sort(),
+            receivedData: entry.handoverFields.size > 0,
+            dataGrade: entry.dataGrades.length > 0 ? Math.min(...entry.dataGrades) : null,
+            safetyGrade: entry.safetyGrades.length > 0 ? Math.min(...entry.safetyGrades) : null,
+        };
+    });
 
     companies.sort((a, b) => b.visits - a.visits || a.company.localeCompare(b.company));
     return {

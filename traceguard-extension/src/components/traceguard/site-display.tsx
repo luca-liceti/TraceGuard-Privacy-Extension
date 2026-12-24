@@ -41,6 +41,46 @@ export function ScoreBadge({ wss }: { wss: number | null }) {
     )
 }
 
+/**
+ * Clickable domain that opens the shared site details panel.
+ *
+ * One owner keeps every domain control on Your Footprint and Rankings & Stats
+ * on the same accessible label, title, focus ring, and hover style. `text`
+ * matches a table cell trigger; `chip` matches the compact links under a
+ * company or tracker row.
+ */
+export function SiteLink({
+    domain,
+    onOpen,
+    variant = "text",
+    className,
+}: {
+    domain: string
+    onOpen: (domain: string) => void
+    variant?: "text" | "chip"
+    className?: string
+}) {
+    const { t } = useTranslation()
+    const label = `${t("View details")}: ${domain}`
+    return (
+        <button
+            type="button"
+            onClick={() => onOpen(domain)}
+            title={label}
+            aria-label={label}
+            className={cn(
+                "rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                variant === "text"
+                    ? "block max-w-full truncate text-left text-sm font-medium hover:underline"
+                    : "border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                className
+            )}
+        >
+            {domain}
+        </button>
+    )
+}
+
 export interface TableSortState<K extends string> {
     key: K
     dir: "asc" | "desc"

@@ -62,6 +62,27 @@ describe('buildTrafficSummary', () => {
         expect(google).toMatchObject({ visits: 6, share: 60, receivedData: true, handoverFields: ['email'] });
     });
 
+    it('lists every site for a company, most visited first, including handover-only sites', () => {
+        const summary = buildTrafficSummary(
+            {
+                'mail.google.com': site('mail.google.com', 2, 40),
+                'www.google.com': site('www.google.com', 5, 20),
+                'example.com': site('example.com', 1, 80),
+            },
+            { email: ['google.com'] },
+        );
+        const google = summary.companies.find(c => c.company === 'google.com');
+        expect(google?.sites).toEqual([
+            'www.google.com',
+            'mail.google.com',
+            'google.com',
+        ]);
+        expect(google?.siteCount).toBe(3);
+        expect(summary.companies.find(c => c.company === 'example.com')?.sites).toEqual([
+            'example.com',
+        ]);
+    });
+
     it('lists a handover-only company with zero visits', () => {
         const summary = buildTrafficSummary({}, { 'credit card': ['shop.example.com'] });
         expect(summary.hasData).toBe(true);
