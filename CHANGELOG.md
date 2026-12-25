@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.38.0
+
+**What's new**
+
+- Add two prototype tabs to the developer preview page (`footprint-preview.html`, served by `npm run dev`). Tab C shows the Privacy setup points card for the bottom of Your Footprint, with nine toggle tiles and a 100-point total. Tab D shows the domain registration block for the Reputation section in site details, with established, new, and unknown examples.
+- Plan both additions in ADR 0019 to 0021 and ROADMAP: one-time self-reported setup points, opt-in RDAP lookups on site load, and a small domain-age factor that can lower Safe from scams but never raise it.
+
 ## v1.37.7
 
 **What was fixed**

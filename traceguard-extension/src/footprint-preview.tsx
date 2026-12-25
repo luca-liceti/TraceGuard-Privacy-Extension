@@ -1,7 +1,7 @@
 import React from "react"
 import ReactDOM from "react-dom/client"
 import { useTranslation } from "react-i18next"
-import { FlaskConical, Layers, Lightbulb, Moon, Sun } from "lucide-react"
+import { Award, FlaskConical, Landmark, Layers, Lightbulb, Moon, Sun } from "lucide-react"
 
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { StatusBadge } from "@/components/traceguard/status-badge"
@@ -10,6 +10,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Toaster, toast } from "@/components/ui/toast"
 import { FootprintExplorer } from "@/components/traceguard/prototypes/footprint-explorer"
 import { FootprintAdvisor } from "@/components/traceguard/prototypes/footprint-advisor"
+import { PrivacySetupPointsCard } from "@/components/traceguard/prototypes/footprint-points"
+import { SiteRegistrationPrototype } from "@/components/traceguard/prototypes/site-registration"
 import type { FootprintPrototypeProps } from "@/components/traceguard/prototypes/footprint-shared"
 import { buildExposureReport, buildSiteLedger } from "@/lib/exposure"
 import { buildWeeklyDigest } from "@/lib/digest"
@@ -258,7 +260,7 @@ function ThemeToggle() {
   )
 }
 
-type PrototypeId = "explorer" | "advisor"
+type PrototypeId = "explorer" | "advisor" | "points" | "siteAge"
 
 function PreviewApp() {
   const { t } = useTranslation()
@@ -352,6 +354,20 @@ function PreviewApp() {
               <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
               B: Advisor
             </ToggleGroupItem>
+            <ToggleGroupItem
+              value="points"
+              className="h-8 gap-1.5 rounded-md px-3 text-xs hover:bg-background data-[state=on]:bg-background data-[state=on]:shadow-sm sm:text-sm"
+            >
+              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+              C: Setup points
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="siteAge"
+              className="h-8 gap-1.5 rounded-md px-3 text-xs hover:bg-background data-[state=on]:bg-background data-[state=on]:shadow-sm sm:text-sm"
+            >
+              <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+              D: Site age
+            </ToggleGroupItem>
           </ToggleGroup>
 
           <ThemeToggle />
@@ -362,12 +378,30 @@ function PreviewApp() {
         <div className="flex flex-col gap-4 md:gap-6">
           {mode === "explorer" ? (
             <FootprintExplorer {...props} piiEvents={DEMO.piiEvents} />
-          ) : (
+          ) : mode === "advisor" ? (
             <FootprintAdvisor {...props} />
+          ) : mode === "points" ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Prototype: for the bottom of Your Footprint, below the Sites, Tracker companies, and Traffic card. Marks stay in this tab only."
+                )}
+              </p>
+              <PrivacySetupPointsCard />
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Prototype: for the Reputation section in site details. Age can lower Safe from scams, never raise it."
+                )}
+              </p>
+              <SiteRegistrationPrototype />
+            </>
           )}
         </div>
         <p className="mt-8 text-center text-xs text-muted-foreground">
-          Demo data only. Both layouts render the same footprint report.
+          Demo data only. The Explorer and Advisor share one report. The new tabs preview points and domain registration.
         </p>
       </main>
       <Toaster />
