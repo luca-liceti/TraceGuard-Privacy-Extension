@@ -12,22 +12,27 @@ TraceGuard is a local-first privacy journal for Chrome. It scores the sites you 
 ## Screenshots
 
 ### Overview
-![Overview dashboard with Privacy Score, score history, and activity counts](screenshots/overview.png)
+![Your privacy at a glance: dashboard overview with Privacy Score, score history, and activity counts](screenshots/overview.jpg)
 
 The Privacy Score, its history over today, 7 days, or 30 days, and the sites you visited.
 
 ### Site details in the side panel
-<img src="screenshots/site-details.png" width="280" alt="Side panel showing two site grades, detector rows, headers, and fingerprinting">
+![Site details, beside the page: real TraceGuard side panel next to a demo streaming page](screenshots/sidepanel.jpg)
 
 Both site grades, detector results, security headers, fingerprinting attempts, and network counts for the current site.
 
 ### Your Footprint
-![Your Footprint page with a close-account dialog and a prepared removal request](screenshots/your-footprint.png)
+![Who holds your data: Your Footprint page with a close-account dialog and a prepared removal request](screenshots/footprint.jpg)
 
 What you handed over, which sites hold it, and a removal request you can copy and send yourself.
 
+### Rankings and Stats
+![Find the sites that need attention: ranked site scores, findings, and tracker counts](screenshots/rankings.jpg)
+
+Sites ranked by score, findings, trackers, or last analysis, with data stored on this device.
+
 ### Warning on a low-trust site
-![TraceGuard confirmation card on a demo signup page](screenshots/warning-card.png)
+![A warning before you share: TraceGuard confirmation card on a demo signup page](screenshots/warning.jpg)
 
 When you type personal info on a low-trust site, TraceGuard asks whether you trust it before the entry is settled.
 
