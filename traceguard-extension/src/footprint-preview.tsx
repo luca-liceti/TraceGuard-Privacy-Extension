@@ -10,8 +10,14 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Toaster, toast } from "@/components/ui/toast"
 import { FootprintExplorer } from "@/components/traceguard/prototypes/footprint-explorer"
 import { FootprintAdvisor } from "@/components/traceguard/prototypes/footprint-advisor"
-import { PrivacySetupPointsCard } from "@/components/traceguard/prototypes/footprint-points"
-import { SiteRegistrationPrototype } from "@/components/traceguard/prototypes/site-registration"
+import {
+  PrivacySetupPointsCard,
+  type SetupPointsDesign,
+} from "@/components/traceguard/prototypes/footprint-points"
+import {
+  SiteRegistrationPrototype,
+  type SiteRegistrationDesign,
+} from "@/components/traceguard/prototypes/site-registration"
 import type { FootprintPrototypeProps } from "@/components/traceguard/prototypes/footprint-shared"
 import { buildExposureReport, buildSiteLedger } from "@/lib/exposure"
 import { buildWeeklyDigest } from "@/lib/digest"
@@ -262,10 +268,24 @@ function ThemeToggle() {
 
 type PrototypeId = "explorer" | "advisor" | "points" | "siteAge"
 
+const POINTS_DESIGN_OPTIONS: { value: SetupPointsDesign; label: string }[] = [
+  { value: "tiles", label: "1: Tile grid" },
+  { value: "grouped", label: "2: Grouped grid" },
+  { value: "rail", label: "3: Summary rail" },
+]
+
+const SITE_AGE_DESIGN_OPTIONS: { value: SiteRegistrationDesign; label: string }[] = [
+  { value: "facts", label: "1: Facts block" },
+  { value: "row", label: "2: Inline row" },
+  { value: "scale", label: "3: Age scale" },
+]
+
 function PreviewApp() {
   const { t } = useTranslation()
   const [mode, setMode] = React.useState<PrototypeId>("explorer")
   const [whitelist, setWhitelist] = React.useState<string[]>(["cloudnotes.example"])
+  const [pointsDesign, setPointsDesign] = React.useState<SetupPointsDesign>("tiles")
+  const [siteAgeDesign, setSiteAgeDesign] = React.useState<SiteRegistrationDesign>("facts")
 
   const isAllowed = React.useCallback(
     (domain: string) => allowsDomain(whitelist, domain),
@@ -384,24 +404,72 @@ function PreviewApp() {
             <>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "Prototype: for the bottom of Your Footprint, below the Sites, Tracker companies, and Traffic card. Marks stay in this tab only."
+                  "Prototype: for the bottom of Your Footprint, below the Sites, Tracker companies, and Traffic card. Choose a design option. Marks stay in this tab only."
                 )}
               </p>
-              <PrivacySetupPointsCard />
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("Setup points design")}
+                </span>
+                <ToggleGroup
+                  type="single"
+                  value={pointsDesign}
+                  onValueChange={value => {
+                    if (value) setPointsDesign(value as SetupPointsDesign)
+                  }}
+                  aria-label={t("Setup points design")}
+                  className="flex-wrap justify-start gap-1 rounded-lg bg-muted p-1"
+                >
+                  {POINTS_DESIGN_OPTIONS.map(option => (
+                    <ToggleGroupItem
+                      key={option.value}
+                      value={option.value}
+                      className="h-8 rounded-md px-3 text-xs hover:bg-background data-[state=on]:bg-background data-[state=on]:shadow-sm sm:text-sm"
+                    >
+                      {option.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              <PrivacySetupPointsCard design={pointsDesign} />
             </>
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
                 {t(
-                  "Prototype: for the Reputation section in site details. Age can lower Safe from scams, never raise it."
+                  "Prototype: for the Reputation section in site details. Age can lower Safe from scams, never raise it. Choose a design option."
                 )}
               </p>
-              <SiteRegistrationPrototype />
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("Site age design")}
+                </span>
+                <ToggleGroup
+                  type="single"
+                  value={siteAgeDesign}
+                  onValueChange={value => {
+                    if (value) setSiteAgeDesign(value as SiteRegistrationDesign)
+                  }}
+                  aria-label={t("Site age design")}
+                  className="flex-wrap justify-start gap-1 rounded-lg bg-muted p-1"
+                >
+                  {SITE_AGE_DESIGN_OPTIONS.map(option => (
+                    <ToggleGroupItem
+                      key={option.value}
+                      value={option.value}
+                      className="h-8 rounded-md px-3 text-xs hover:bg-background data-[state=on]:bg-background data-[state=on]:shadow-sm sm:text-sm"
+                    >
+                      {option.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              <SiteRegistrationPrototype design={siteAgeDesign} />
             </>
           )}
         </div>
         <p className="mt-8 text-center text-xs text-muted-foreground">
-          Demo data only. The Explorer and Advisor share one report. The new tabs preview points and domain registration.
+          Demo data only. The Explorer and Advisor share one report. Tabs C and D preview design options for points and domain registration.
         </p>
       </main>
       <Toaster />

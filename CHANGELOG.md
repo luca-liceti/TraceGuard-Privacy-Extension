@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.38.1
+
+**What's new**
+
+- Add three design options to tabs C and D of the developer preview page (`footprint-preview.html`, served by `npm run dev`). Tab C offers a tile grid, a grouped grid, and a summary rail for privacy setup points. Tab D offers a facts block, an inline row, and an age scale for domain registration. Prototype only.
+
 ## v1.38.0
 
 **What's new**
