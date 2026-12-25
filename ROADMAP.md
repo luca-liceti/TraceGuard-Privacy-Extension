@@ -1,6 +1,6 @@
 # TraceGuard Roadmap
 
-**Updated:** November 17, 2026
+**Updated:** December 25, 2026
 **Branch:** `dev`, the integration branch. Releases are cut from `main` by tagging, so `dev` runs
 ahead of `main` between releases.
 
@@ -8,18 +8,19 @@ This file says what is being built next, in what order, and what would make us s
 description of the system: that is [ARCHITECTURE.md](ARCHITECTURE.md), and the reasoning
 behind settled decisions is in [adr/](adr/README.md).
 
-Two independent tracks. They share only plumbing, and neither gates the other.
+Three independent tracks. They share only plumbing, and none gates the other.
 
 | Track | Subject | Gate |
 |---|---|---|
 | **A** | The footprint assistant | Does it tell the user something they did not know? |
 | **B** | Policy rating for unrated sites | Does it agree with human ratings where truth is known? |
+| **C** | Domain registration data for site trust | Does a confirmed young domain lower a scam score without punishing unknown domains? |
 
 They are separate because they answer different questions. Track A is about behaviour: does knowing
 your footprint change what you do. Track B is about correctness: ToS;DR does not cover most sites,
-and unrated sites currently score higher than they should. A useful ledger says nothing about
-whether a rating model is accurate, and an accurate model says nothing about whether anyone reads a
-ledger.
+and unrated sites currently score higher than they should. Track C is about site trust facts. A
+useful ledger says nothing about whether a rating model is accurate, and neither says anything
+about whether a domain is new.
 
 ---
 
@@ -307,6 +308,31 @@ ratings remain blocked from shipping until the calibration against known ToS;DR 
   names cause the whole output to be discarded.
 - **Policy report** is Track B, not here.
 
+## A4. Privacy setup points
+
+**Status, December 25, 2026: plan and prototype only.** Record
+[0019](adr/0019-one-time-setup-points.md) holds the decision. The preview is
+`footprint-preview.html` tab C (`src/components/traceguard/prototypes/footprint-points.tsx`).
+
+- **Placement and shape.** A new card at the bottom of `/exposure`, below the Sites, Tracker
+  companies, and Traffic card. It is a 3 by 3 grid of toggle tiles, not a list or table, because
+  the page already has many lists. Each tile names one setup action, an example, and its points.
+  The header shows "x of 100 points" with a slim progress bar.
+- **Fixed actions.** Content blocker 20, browser tracker limits 15, password manager 15, filtered
+  DNS 10, third-party cookies off 10, email alias 10, masked card 10, close an old account 5, and
+  private search engine 5. Total 100. The full table is in record 0019.
+- **Honest marks.** TraceGuard has no `management` permission and cannot see tools or browser
+  settings. Tiles say "Marked by you", undo on a second click, and never repeat, reset, or award
+  points for browsing, grades, or time. No streaks, reminders, popups, or notifications.
+- **Separate from scores.** Points do not change the Privacy Score, either site grade, rankings,
+  or the PII gate. Marks live in `chrome.storage.local`, are included in Export, and clear with
+  Clear data and Reset.
+- **Classification.** Points and progress are Persuasion on a dashboard, not a decision-point
+  change. Marks, undo, and local storage are Entitlement. The score-separation line is Context.
+- **Next step.** When accepted, add the card to `src/components/traceguard/pages/exposure.tsx`,
+  storage and export/clear wiring, release translation strings, and tests for the fixed total and
+  toggling.
+
 ---
 
 # Track B: Policy rating for unrated sites
@@ -398,6 +424,43 @@ validation, and two failure modes per provider.
 
 ---
 
+# Track C: Domain registration data
+
+**Status, December 25, 2026: plan and prototype only.** Records
+[0020](adr/0020-rdap-domain-lookup.md) and [0021](adr/0021-domain-age-safety-factor.md) hold the
+decisions. The preview is `footprint-preview.html` tab D
+(`src/components/traceguard/prototypes/site-registration.tsx`).
+
+The user asked for a site's age and ownership as a trust data point, checked automatically when a
+site loads. Track C adds public domain registration facts to site details and lets a confirmed
+young domain lower the "Safe from scams" grade. It does not touch "Respects your data", the
+combined WSS, Privacy Score, or the PII gate.
+
+- **Lookup.** One setting, off by default, "Look up domain age when I visit a site". When on, the
+  background worker asks the domain's registry over RDAP through TLS for the registrable domain.
+  Only the domain is sent. A generated IANA bootstrap map ships with the extension, so there is no
+  separate map request. `.kg` and `.mg` have HTTP-only registries and read "Not available".
+- **Cache.** `domainRegistrationCache` in `chrome.storage.local` stores `found`, `unavailable`, and
+  `error` results with a 30-day retention for answers, 24-hour retry for errors, and a 2,000-domain
+  cap. It is included in Export and removed by Clear data. Turning the setting off stops new
+  requests.
+- **Facts shown.** The Reputation section in site details gets a "Domain registration" block with
+  Registered date and age, Registrar, and the age factor line. Owner details are usually redacted
+  and are not shown. "Not available" covers unsupported endings and failed lookups.
+- **Scoring.** Age bands: under 30 days 20, under 6 months 50, under 12 months 75, a year or older
+  100. Age counts 15% only when it is lower than the reputation-plus-forms score, so it can lower
+  Safe from scams by at most 12 points and never raise it. Unknown age leaves the grade unchanged.
+  The full table and formula are in record 0021.
+- **Disclosure.** `PRIVACY.md`, `PRIVACY_AND_PERMISSIONS.md`, `README.md`, and the store listing
+  must name the new request and its default-off setting before release.
+- **Not included.** Port 43 WHOIS, registrar scraping, owner or contact lookup, expiry reminders,
+  a grade bonus for old domains, and any change to the combined WSS.
+
+**Estimate:** one to two weeks for the lookup, cache, scoring, UI, tests, and privacy copy; the
+prototype is already on this branch.
+
+---
+
 # Later, annotated but not scheduled
 
 - **UPS as a derived status score.** Shipped. The model is a function of the record: each
@@ -433,7 +496,9 @@ validation, and two failure modes per provider.
   in v1.10.0 because it counted consecutive visits to well-scoring sites, which is circumstance
   rather than a choice. Its replacement was to have been a streak over records the user had cleared,
   and record [0013](adr/0013-no-forget-action.md) removes that action. Nothing is built until an
-  honest repeatable action exists to count.
+  honest repeatable action exists to count. Record [0019](adr/0019-one-time-setup-points.md)
+  permits a fixed, one-time, self-reported setup checklist with no loop and no effect on scores;
+  that is not a repeatable action.
 
 ---
 

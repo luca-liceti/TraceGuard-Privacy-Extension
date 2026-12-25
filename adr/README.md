@@ -34,3 +34,6 @@ Format follows Michael Nygard's original ADR shape: status, context, decision, c
 | [0016](0016-bundled-summarization-model.md) | Summarization ships a bundled small model |
 | [0017](0017-background-policy-capture.md) | A policy report finds and reads the policy itself |
 | [0018](0018-missing-policy-red-flag.md) | A missing policy is a red flag; an unrated policy is neutral |
+| [0019](0019-one-time-setup-points.md) | Setup points are one-time, self-reported, and separate from scores |
+| [0020](0020-rdap-domain-lookup.md) | Domain registration lookups run on site load through RDAP |
+| [0021](0021-domain-age-safety-factor.md) | Domain age can lower Safe from scams, and unknown age stays neutral |
