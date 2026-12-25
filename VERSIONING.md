@@ -72,17 +72,31 @@ Set these once in the repo (Settings > Secrets and variables > Actions):
   Settings** in the Chrome Web Store Developer Dashboard. `EXTENSION_ID` is the item ID from the
   same dashboard.
 
-To create the OAuth credentials:
+To create the OAuth credentials, use a **Personal** mode Google Cloud project. Personal mode is
+for a single account: only the Google Account that created the app can authorize it, app
+verification is not required, and its tokens are not subject to the 7-day Testing expiry. A
+Personal mode project cannot be switched to External or Internal. If you later need to authorize
+other Google Accounts, create a separate External project.
 
-1. In a Google Cloud project, enable the **Chrome Web Store API** and configure an OAuth consent
-   screen.
-2. Create an OAuth client ID of type **Web application** and add
-   `https://developers.google.com/oauthplayground` as an authorized redirect URI.
-3. In the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground), open the settings
-   and use your own client ID and secret. Authorize the
-   `https://www.googleapis.com/auth/chromewebstore` scope, then exchange the authorization code
-   for tokens. Copy the refresh token.
-4. Turn on 2-Step Verification for the Google account that owns the item. Google requires it to
+1. Sign in to Google Cloud with the Google account that owns the Chrome Web Store item.
+2. Open the [Personal mode onboarding page](https://console.cloud.google.com/auth/overview/personal)
+   and choose **Create a new project** (for example `traceguard-webstore-personal`). Do not reuse
+   an existing External project.
+3. Choose **Web application** and add `https://developers.google.com/oauthplayground` as an
+   authorized redirect URI. Accept the terms and tap **Continue**. Copy the **Client ID** and
+   **Client secret**.
+4. With the new project selected, open
+   [Chrome Web Store API](https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com)
+   and tap **Enable** if it is not on. Open `https://console.cloud.google.com/auth/audience` and
+   confirm the user type shows **Personal**, not Testing or Publish app.
+5. In the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground), open the settings
+   gear, turn on **Use your own OAuth credentials**, and paste the new Client ID and Client secret.
+   Authorize the `https://www.googleapis.com/auth/chromewebstore` scope, then exchange the
+   authorization code for tokens. Copy the refresh token.
+6. Replace `CHROME_WEB_STORE_CLIENT_ID`, `CHROME_WEB_STORE_CLIENT_SECRET`, and
+   `CHROME_WEB_STORE_REFRESH_TOKEN` in the repository secrets. Keep `PUBLISHER_ID` and
+   `EXTENSION_ID` unchanged.
+7. Turn on 2-Step Verification for the Google account that owns the item. Google requires it to
    publish or update an extension.
 
 The API cannot create a new item. The listing must already exist, with its Store listing and

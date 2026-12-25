@@ -193,8 +193,8 @@ These are properties of the design, not bugs to be fixed quietly:
 - **No blocking.** TraceGuard observes. A request recorded as stopped was stopped by the browser or
   by another extension, not by this one. The field is named `blockedByBrowser` so the dashboard
   cannot imply otherwise, and the network summary names the actor.
-- **Cookie coverage is partial.** Names and metadata come from `Set-Cookie` headers, so cookies set
-  before install are invisible.
+- **Cookie coverage is partial.** Cookie details combine `Set-Cookie` headers with page-visible
+  `document.cookie` names, so HttpOnly cookies set before install can be missed.
 - **ToS;DR coverage is thin** relative to the number of sites in existence, and the fallback
   redistribution inflates unrated sites.
 - **`crossSiteExposure` is capped, so old domains drop off.** It holds at most 500 domains per data
