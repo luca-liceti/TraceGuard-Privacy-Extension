@@ -17,7 +17,7 @@ TraceGuard is a local-first privacy journal for Chrome. It scores the sites you 
 The Privacy Score, its history over today, 7 days, or 30 days, and the sites you visited.
 
 ### Site details in the side panel
-![Side panel showing two site grades, detector rows, headers, and fingerprinting](screenshots/site-details.png)
+<img src="screenshots/site-details.png" width="280" alt="Side panel showing two site grades, detector rows, headers, and fingerprinting">
 
 Both site grades, detector results, security headers, fingerprinting attempts, and network counts for the current site.
 
