@@ -73,6 +73,8 @@ interface SiteDetailsPanelProps {
      * e.g. "inputs" for a PII alert. Matches the section ids rendered below.
      */
     highlightSection?: string
+    /** Returns the element that opened the panel so keyboard focus can return to it. */
+    onRestoreFocus?: () => HTMLElement | null
 }
 
 /**
@@ -200,6 +202,7 @@ export function SiteDetailsPanel({
     open,
     onOpenChange,
     highlightSection,
+    onRestoreFocus,
 }: SiteDetailsPanelProps) {
     const { t } = useTranslation();
     const settings = useSettings();
@@ -302,7 +305,15 @@ export function SiteDetailsPanel({
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="w-full sm:max-w-[700px] flex flex-col gap-0 p-0">
+            <SheetContent
+                className="w-full sm:max-w-[700px] flex flex-col gap-0 p-0"
+                onCloseAutoFocus={(event) => {
+                    const target = onRestoreFocus?.()
+                    if (!target) return
+                    event.preventDefault()
+                    target.focus({ preventScroll: true })
+                }}
+            >
                 {/* ─── Fixed Header ────────────────────────────────── */}
                 <SheetHeader className="border-b px-6 py-4 pr-12">
                     <SheetTitle className="break-words">{domain}</SheetTitle>

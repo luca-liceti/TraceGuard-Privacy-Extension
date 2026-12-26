@@ -21,6 +21,7 @@ describe('PrivacySetupPointsCard', () => {
             screen.getByRole('progressbar', { name: 'Setup points: 0 of 100' })
         ).toBeInTheDocument()
         expect(screen.getByText('0 of 45 points')).toBeInTheDocument()
+        expect(screen.getByText('NextDNS or Pi-hole blocks ads before pages load')).toBeInTheDocument()
 
         fireEvent.click(tile)
         expect(tile).toHaveAttribute('aria-pressed', 'true')

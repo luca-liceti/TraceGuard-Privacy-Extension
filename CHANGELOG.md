@@ -25,6 +25,9 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - An unavailable Domain registration row shows Not available once instead of three times.
 - The score trend number now matches the rounded score shown in the ring.
 - Site details now show a line when domain age lookup is off.
+- Closing site details or Settings now returns keyboard focus to the button that opened it.
+- Activity Log rows now add fewer Tab stops: the per-cell view details buttons stay clickable but leave the Tab order.
+- Privacy setup step examples now explain what a filtered DNS service, email alias, and masked card do.
 
 ## v1.40.0
 

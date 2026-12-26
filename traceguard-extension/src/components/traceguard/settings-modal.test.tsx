@@ -180,6 +180,17 @@ describe('settings modal', () => {
         expect((await storedSettings()).enablePIIDetection).toBe(true)
     })
 
+    it('asks before discarding unsaved changes when the close button is clicked', async () => {
+        await open({ enablePIIDetection: true })
+        const pii = await screen.findByRole('switch', { name: /Personal Information Detection/i })
+        fireEvent.click(pii)
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+        const confirm = await screen.findByRole('alertdialog')
+        expect(confirm).toHaveTextContent(/Discard unsaved changes/i)
+    })
+
     it('shows the model recommendation and picker when reports are enabled without summaries', async () => {
         await open({ enableLocalSummaries: false, enableLocalPolicyReports: true })
         const dialog = await screen.findByRole('dialog')
@@ -268,5 +279,23 @@ describe('settings modal', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }))
 
         await waitFor(async () => expect((await storedSettings()).domainAgeLookup).toBe(true))
+    })
+
+    it('returns focus to the button that opened it after closing', async () => {
+        await chrome.storage.local.set({ settings: {} })
+        render(
+            <SettingsProvider>
+                <Harness />
+            </SettingsProvider>
+        )
+        const trigger = screen.getByRole('button', { name: 'open settings' })
+        trigger.focus()
+        fireEvent.click(trigger)
+        await screen.findByRole('dialog')
+
+        fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' })
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        await waitFor(() => expect(trigger).toHaveFocus())
     })
 })

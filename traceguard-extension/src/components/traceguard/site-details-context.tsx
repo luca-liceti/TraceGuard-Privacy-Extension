@@ -46,13 +46,22 @@ export function SiteDetailsProvider({ children }: { children: React.ReactNode })
     const { siteCache } = useSiteCache()
     const [target, setTarget] = React.useState<{ domain: string } & SiteDetailsOptions | null>(null)
     const [open, setOpen] = React.useState(false)
+    const returnFocusRef = React.useRef<HTMLElement | null>(null)
 
     const openSiteDetails = React.useCallback((domain: string, options?: SiteDetailsOptions) => {
+        const active = document.activeElement
+        returnFocusRef.current = active instanceof HTMLElement && active !== document.body ? active : null
         setTarget({ domain, ...options })
         setOpen(true)
     }, [])
 
     const closeSiteDetails = React.useCallback(() => setOpen(false), [])
+
+    const restoreFocus = React.useCallback(() => {
+        const element = returnFocusRef.current
+        returnFocusRef.current = null
+        return element && element.isConnected ? element : null
+    }, [])
 
     const value = React.useMemo(
         () => ({ openSiteDetails, closeSiteDetails }),
@@ -83,6 +92,7 @@ export function SiteDetailsProvider({ children }: { children: React.ReactNode })
                 siteData={cached ?? null}
                 legacyDetails={visit?.details}
                 highlightSection={target?.highlightSection}
+                onRestoreFocus={restoreFocus}
             />
         </SiteDetailsContext.Provider>
     )

@@ -209,6 +209,7 @@ function SectionLink({
   return (
     <button
       type="button"
+      tabIndex={-1}
       title={t("View details")}
       aria-label={`${t("View details")}: ${t(label)}`}
       onClick={(e) => {

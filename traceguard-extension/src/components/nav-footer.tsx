@@ -1,5 +1,6 @@
 "use client"
 
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "@/components/ui/toast"
 import { useNavigate } from "react-router-dom"
@@ -49,6 +50,7 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
   const { setSettingsOpen } = useSettingsModal()
   const { lock } = useAuth()
   const navigate = useNavigate()
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null)
 
   const languages = [
     { code: "en", name: "English (United States)" },
@@ -63,6 +65,7 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
+              ref={settingsTriggerRef}
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
@@ -86,7 +89,7 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
             sideOffset={4}
           >
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+              <DropdownMenuItem onClick={() => setSettingsOpen(true, settingsTriggerRef.current)}>
                 <Settings className="mr-2 size-4" />
                 {t("Settings")}
               </DropdownMenuItem>

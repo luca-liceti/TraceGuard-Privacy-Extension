@@ -108,7 +108,7 @@ export function PrivacySetupPointsCard({
     },
     filteredDns: {
       title: t("Use a filtered DNS service"),
-      example: t("NextDNS or Pi-hole"),
+      example: t("NextDNS or Pi-hole blocks ads before pages load"),
     },
     thirdPartyCookies: {
       title: t("Turn off third-party cookies"),
@@ -116,11 +116,11 @@ export function PrivacySetupPointsCard({
     },
     emailAlias: {
       title: t("Use an email alias"),
-      example: t("SimpleLogin or your email provider"),
+      example: t("A forwarding address from SimpleLogin or your email provider"),
     },
     maskedCard: {
       title: t("Use a masked card"),
-      example: t("A virtual card from your bank"),
+      example: t("A virtual card from your bank that hides your card number"),
     },
     closeAccount: {
       title: t("Close an old account"),
