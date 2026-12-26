@@ -37,7 +37,7 @@ import { z } from 'zod';
 import { loadBlacklist, checkReputation, refreshBlacklistFromRemote } from './services/reputation';
 import { SiteRiskData, ScoreHistoryEntry, PIIDetectionEvent, CrossSiteExposure } from '../lib/types';
 import { resolveSyncCurrentSite } from '../lib/site-sync';
-import { checkTosDR, refreshTosdrCatalog } from './tosdr-api';
+import { checkTosDR, clearTosDRCache, refreshTosdrCatalog } from './tosdr-api';
 import { capturePolicyText, type PolicyCaptureDeps, type PolicyPageReply } from './policy-capture';
 import { extractPolicyDocument } from '../lib/ai/policy-text';
 import { policyCandidates } from '../lib/policy-links';
@@ -1295,6 +1295,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             .then(() => sendResponse({ success: true }))
             .catch((error) => {
                 recordError('Diagnostics relay failed', String(error));
+                sendResponse({ success: false, error: String(error) });
+            });
+        return true;
+    }
+
+    // -------------------------------------------------------------------------
+    // CLEAR RUNTIME CACHES: full data deletion must also clear worker memory
+    // -------------------------------------------------------------------------
+    if (message.type === 'CLEAR_RUNTIME_CACHES') {
+        clearTosDRCache()
+            .then(() => sendResponse({ success: true }))
+            .catch((error) => {
+                captureError('background', error, 'runtime_cache_clear_failed');
                 sendResponse({ success: false, error: String(error) });
             });
         return true;

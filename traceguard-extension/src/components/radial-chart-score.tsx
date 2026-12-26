@@ -71,7 +71,11 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
   const beforeWindow = (history || []).filter(h => h.timestamp < targetDate.getTime())
   const anchorScore = beforeWindow.length > 0 ? beforeWindow[beforeWindow.length - 1].ups : 100
   
-  const scoreChange = currentScore - anchorScore
+  // Compare the rounded numbers the ring shows, so the change label always
+  // matches them (61 after 100 reads "down by 39", not 40).
+  const displayedScore = Math.ceil(currentScore)
+  const displayedAnchor = Math.ceil(anchorScore)
+  const scoreChange = displayedScore - displayedAnchor
   const isUp = scoreChange >= 0
   
   const timeText = timeRange === "1d" ? t("today") : timeRange === "7d" ? t("this week") : t("this month")
@@ -211,7 +215,7 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
           <div className="flex items-center justify-center gap-2 text-center font-medium leading-none tabular-nums min-[480px]:justify-start min-[480px]:text-left md:justify-center md:text-center">
             {scoreChange === 0 
               ? `${t("Score is stable")} ${timeText}` 
-              : `${t("Trending")} ${isUp ? t('up') : t('down')} ${t("by")} ${Math.ceil(Math.abs(scoreChange))} ${t("pts")} ${timeText}`} 
+              : `${t("Trending")} ${isUp ? t('up') : t('down')} ${t("by")} ${Math.abs(scoreChange)} ${t("pts")} ${timeText}`} 
             {isUp ? <TrendingUp className="h-4 w-4 shrink-0" /> : <TrendingDown className="h-4 w-4 shrink-0" />}
           </div>
           <div className="leading-none text-muted-foreground text-center min-[480px]:text-left md:text-center">

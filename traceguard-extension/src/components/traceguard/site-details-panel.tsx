@@ -53,6 +53,7 @@ import { SectionTitle, SectionDescription, SummaryStat, InsightRow } from "./sit
 import { formatDisplayDate } from "./site-display";
 import { SiteGradesSummary } from "./site-grades";
 import { DomainRegistrationDetails } from "./domain-registration-details";
+import { useSettings } from "@/lib/useStorage";
 
 // =============================================================================
 // TYPE HELPERS
@@ -201,6 +202,7 @@ export function SiteDetailsPanel({
     highlightSection,
 }: SiteDetailsPanelProps) {
     const { t } = useTranslation();
+    const settings = useSettings();
     const pluralize = (count: number, singularKey: string, pluralKey: string) =>
         count === 1 ? t(singularKey) : t(pluralKey)
     const [policyFilter, setPolicyFilter] = React.useState<PolicyPointFilter>("all")
@@ -847,13 +849,21 @@ export function SiteDetailsPanel({
                                     <div className="space-y-2">
                                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                                             <SummaryStat label={t("Status")} value={reputationLegacy.status || t("Unknown")} highlight={!isClean} />
-                                            <SummaryStat label={t("Checks")} value={checks.length} />
+                                            {checks.length === 0
+                                                ? <SummaryStat label={t("Checked")} value={t("Local blacklist")} />
+                                                : <SummaryStat label={t("Checks")} value={checks.length} />}
                                         </div>
 
                                         <div className="flex flex-col gap-1.5">
                                             {isClean ? (
-                                                <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                                    {t("This site has a")}{" "}<strong>{t("clean reputation")}</strong> {t("— no safety warnings found in any database")}</InsightRow>
+                                                checks.length === 0 ? (
+                                                    <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
+                                                        {t("No safety warnings found for this site.")}
+                                                    </InsightRow>
+                                                ) : (
+                                                    <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
+                                                        {t("This site has a")}{" "}<strong>{t("clean reputation")}</strong> {t("— no safety warnings found in any database")}</InsightRow>
+                                                )
                                             ) : (
                                                 <InsightRow icon={AlertTriangle} iconClass={getIndicatorTextColor('error')}>
                                                     {t("This site has been flagged as")}{" "}<strong>{t("suspicious or unsafe")}</strong> {t("in one or more security databases")}</InsightRow>
@@ -907,6 +917,11 @@ export function SiteDetailsPanel({
                                     secure={siteData.secure}
                                     safety={grades.safety}
                                 />
+                            )}
+                            {!siteData?.domainRegistration && settings && settings.domainAgeLookup !== true && (
+                                <p className="text-xs text-muted-foreground">
+                                    {t("Domain age lookup is off. Turn it on in Settings to see registration facts.")}
+                                </p>
                             )}
                         </div>
 

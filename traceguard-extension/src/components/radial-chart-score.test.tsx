@@ -4,12 +4,15 @@
  * chart container must expose the score as an image role with a label.
  */
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { RadialChartScore } from './radial-chart-score';
 import { getScoreColor } from '@/lib/risk-utils';
+import '@/lib/i18n';
+
+const mockState = vi.hoisted(() => ({ ups: 100 }));
 
 vi.mock('@/lib/useStorage', () => ({
-    useAppState: () => ({ ups: 100 }),
+    useAppState: () => ({ ups: mockState.ups }),
     useScoreHistory: () => [{ timestamp: Date.now(), ups: 100 }],
     useActivityLogs: () => [],
     useSettings: () => ({ whitelist: [] }),
@@ -32,6 +35,10 @@ vi.mock('recharts', async (importOriginal) => {
 });
 
 describe('privacy score ring', () => {
+    beforeEach(() => {
+        mockState.ups = 100;
+    });
+
     it('exposes the score as a labelled image', () => {
         render(<RadialChartScore />);
         const chart = screen.getByRole('img');
@@ -43,5 +50,13 @@ describe('privacy score ring', () => {
         const scoreText = await screen.findByText('100');
 
         expect(scoreText).toHaveClass('fill-current', getScoreColor(100));
+    });
+
+    it('reports the trend from the rounded scores shown in the ring', async () => {
+        mockState.ups = 60.5;
+        render(<RadialChartScore timeRange="1d" />);
+
+        expect(await screen.findByText('61')).toBeInTheDocument();
+        expect(await screen.findByText(/Trending down by 39 pts today/)).toBeInTheDocument();
     });
 });

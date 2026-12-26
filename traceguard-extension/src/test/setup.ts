@@ -117,6 +117,14 @@ const chromeMock = {
                 }
                 notifyChanged(changes, 'session');
             }),
+            clear: vi.fn(async () => {
+                const changes: Record<string, chrome.storage.StorageChange> = {};
+                for (const k of Object.keys(_sessionStore)) {
+                    changes[k] = { oldValue: _sessionStore[k], newValue: undefined };
+                }
+                _sessionStore = {};
+                notifyChanged(changes, 'session');
+            }),
             setAccessLevel: vi.fn().mockResolvedValue(undefined),
         },
         onChanged: {

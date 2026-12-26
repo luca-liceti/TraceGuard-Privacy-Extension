@@ -378,6 +378,11 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                 safety={siteGrades.safety}
                                                             />
                                                         )}
+                                                        {!currentSite.domainRegistration && settings && settings.domainAgeLookup !== true && (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {t("Domain age lookup is off. Turn it on in Settings to see registration facts.")}
+                                                            </p>
+                                                        )}
                                                     </>
                                                 )}
                                                 {key === 'tracking' && (

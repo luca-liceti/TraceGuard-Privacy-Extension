@@ -520,10 +520,19 @@ export const storage = {
         });
     },
 
-    // Full factory reset: clears local + session storage.
+    // Full factory reset: clears local + session storage. The worker keeps an
+    // in-memory copy of the ToS;DR cache, so it must drop that copy too or the
+    // next lookup writes old entries back into storage.
     clearAll: async (): Promise<void> => {
         await chrome.storage.local.clear();
         await chrome.storage.session.clear();
+        try {
+            await chrome.runtime.sendMessage({ type: 'CLEAR_RUNTIME_CACHES' });
+        } catch (error) {
+            logEvent('storage', 'warn', 'runtime_cache_clear_failed', 'Could not ask the worker to clear its caches', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
     },
 
     // Get storage usage info

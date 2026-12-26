@@ -156,4 +156,25 @@ describe('background message router', () => {
         expect(stored.notifications).toBeUndefined();
         expect(stored.state.piiEventsCount).toBe(0);
     });
+
+    it('clears the ToS;DR cache when the dashboard deletes all data', async () => {
+        await import('./index');
+        await chrome.storage.local.set({
+            tosdr_cache: { 'old.example': { data: { found: false, score: 0, source: 'fallback' }, timestamp: 1 } },
+        });
+
+        const onMessage = registeredMessageListener();
+        const response = await new Promise<unknown>((resolve) => {
+            const keepChannelOpen = onMessage(
+                { type: 'CLEAR_RUNTIME_CACHES' },
+                { id: chrome.runtime.id } as chrome.runtime.MessageSender,
+                resolve,
+            );
+            expect(keepChannelOpen).toBe(true);
+        });
+
+        expect(response).toEqual({ success: true });
+        const stored = await chrome.storage.local.get('tosdr_cache');
+        expect(stored.tosdr_cache).toBeUndefined();
+    });
 });

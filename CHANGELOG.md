@@ -19,6 +19,12 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 - Help explains Privacy setup points, and the command palette finds Privacy setup points and the domain age setting.
 - First-party requests are no longer counted as trackers.
 - The setup point value stays right-aligned on every tile, and the command palette shows Ctrl K outside macOS.
+- Delete All Data now clears the ToS;DR cache in memory, so deleted rating cache entries cannot come back.
+- Clear Activity Logs now says that saved site summaries stay, and an empty Activity Log no longer says no sites were analyzed.
+- Reputation with no database checks names the local blacklist check instead of claiming no warnings were found in any database.
+- An unavailable Domain registration row shows Not available once instead of three times.
+- The score trend number now matches the rounded score shown in the ring.
+- Site details now show a line when domain age lookup is off.
 
 ## v1.40.0
 

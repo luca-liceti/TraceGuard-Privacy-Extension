@@ -746,8 +746,8 @@ export function DataTable({
             />
           ) : (
             <EmptyFilterState
-              title={t("No sites analyzed yet")}
-              description={t("Visit some websites and TraceGuard will score them here.")}
+              title={t("No activity logs yet")}
+              description={t("Visit some websites and TraceGuard will show their visits here.")}
             />
           )}
         </div>

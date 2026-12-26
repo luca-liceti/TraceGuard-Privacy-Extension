@@ -76,8 +76,8 @@ export function DomainRegistrationDetails({
         date: formatRegistrationDate(registration.createdAt as number, i18n.language),
         age: formatDomainAge(registration.createdAt as number, now, i18n.language),
       })
-    : t("Not available")
-  const registrar = registration.registrar?.trim() ? registration.registrar.trim() : t("Not available")
+    : null
+  const registrar = registration.registrar?.trim() || null
 
   let factor: string
   let detail: string
@@ -105,16 +105,22 @@ export function DomainRegistrationDetails({
           <h3 className="text-sm font-semibold">{t("Domain registration")}</h3>
           <StatusBadge tone={badgeTone}>{badgeLabel}</StatusBadge>
         </div>
-        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <div className="flex min-w-0 gap-1">
-            <dt className="shrink-0 text-muted-foreground">{t("Registered")}:</dt>
-            <dd className="min-w-0 break-words text-foreground">{registered}</dd>
-          </div>
-          <div className="flex min-w-0 gap-1">
-            <dt className="shrink-0 text-muted-foreground">{t("Registrar")}:</dt>
-            <dd className="min-w-0 break-words text-foreground">{registrar}</dd>
-          </div>
-        </dl>
+        {(registered || registrar) && (
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            {registered && (
+              <div className="flex min-w-0 gap-1">
+                <dt className="shrink-0 text-muted-foreground">{t("Registered")}:</dt>
+                <dd className="min-w-0 break-words text-foreground">{registered}</dd>
+              </div>
+            )}
+            {registrar && (
+              <div className="flex min-w-0 gap-1">
+                <dt className="shrink-0 text-muted-foreground">{t("Registrar")}:</dt>
+                <dd className="min-w-0 break-words text-foreground">{registrar}</dd>
+              </div>
+            )}
+          </dl>
+        )}
         <p className="text-xs leading-relaxed text-muted-foreground">
           <span className="font-medium text-foreground">{factor}.</span>{" "}
           {detail}

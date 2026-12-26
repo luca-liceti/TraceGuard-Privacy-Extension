@@ -434,6 +434,18 @@ describe('storage clear/reset paths', () => {
         expect(errorLog).toBeUndefined();
     });
 
+    it('clearAll asks the worker to drop its in-memory caches', async () => {
+        await chrome.storage.local.set({
+            tosdr_cache: { 'a.com': { data: { found: false, score: 0, source: 'fallback' }, timestamp: 1 } },
+        });
+
+        await storage.clearAll();
+
+        const stored = await chrome.storage.local.get('tosdr_cache');
+        expect(stored.tosdr_cache).toBeUndefined();
+        expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'CLEAR_RUNTIME_CACHES' });
+    });
+
     it('resetScore removes encrypted scoreHistory/siteCache/crossSiteExposure and open counts', async () => {
         const key = await makeKey();
         await chrome.storage.local.set({

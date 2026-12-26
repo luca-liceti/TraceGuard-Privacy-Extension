@@ -1155,7 +1155,7 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Clear Activity Logs?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("Deletes all activity logs. Your privacy score stays.")}
+                                                 {t("Deletes all activity logs. Your privacy score and saved site summaries stay.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>

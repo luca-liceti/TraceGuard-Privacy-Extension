@@ -70,7 +70,9 @@ describe('DomainRegistrationDetails', () => {
   it('shows unknown age as neutral without claiming a drop', () => {
     renderBlock(registration({ status: 'unavailable', createdAt: null, registrar: null, checkedAt: NOW }))
 
-    expect(screen.getAllByText('Not available')).toHaveLength(3)
+    expect(screen.getAllByText('Not available')).toHaveLength(1)
+    expect(screen.queryByText(/Registered:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Registrar:/)).not.toBeInTheDocument()
     expect(screen.getByText(/Not counted\./)).toBeInTheDocument()
     expect(screen.getByText(/Safe from scams uses reputation and forms only\./)).toBeInTheDocument()
     expect(screen.queryByText(/instead of/)).not.toBeInTheDocument()
