@@ -114,6 +114,7 @@
 
 ## Releasing
 
+- **Every release starts with a multi-agent audit of the built extension.** Build `dist` first, then run several fresh agents in parallel with different personas, separate browser profiles, and one local fixture port each. Keep the test kit in a temp folder, never in the repository. Each agent uses only the extension UI (a black-box review), covers the whole extension plus the new surfaces, writes a report with exact labels, steps, severity, and screenshot paths, and stops every process it started. Fix every verified blocker and major finding, and the cheap minor ones, before tagging; rerun the checks after the fixes.
 - Every release must include a `CHANGELOG.md` entry at the top of the file (newest first) with a **What's new** and/or **What was fixed** section describing the user-facing changes. Write it before tagging: the Release workflow copies that top section into the GitHub release body, so a tag without an entry ships an empty release.
 - Release by tagging: bump the version with `npm version patch|minor|major`, then `git push && git push --tags`.
 - Before tagging, run `CHECK_TRANSLATION_COVERAGE=1 npm run test:run -- src/lib/translations.test.ts` from `traceguard-extension/`. The Release workflow runs the same check, so a tag with missing translations fails before the ZIP is built.
