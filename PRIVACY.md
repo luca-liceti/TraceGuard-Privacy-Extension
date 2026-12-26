@@ -1,6 +1,6 @@
 # TraceGuard Privacy Policy
 
-Effective date: November 17, 2026
+Effective date: December 26, 2026
 
 TraceGuard is a **local-first privacy journal**. It analyzes the pages you visit on your own
 device to help you understand and change your browsing habits, and stores that analysis locally
@@ -27,6 +27,9 @@ in Chrome extension storage. It has no backend and no user accounts.
   digest itself is built on demand from the records above. It is shown as an in-app toast,
   recorded as a notification entry, and available as a section at the top of Your Footprint;
   beyond that entry it creates no new record of your activity and is never transmitted.
+- Self-reported Privacy setup point marks: the setup steps you mark as done on Your Footprint.
+  They stay on this device under `setupPointMarks`, are included in Export, and are removed by
+  Clear data and Reset.
 
 The personal-info confirmation card reads the existing cross-site record before it adds the new
 entry, so its context describes what the ledger already knew. It does not create a separate

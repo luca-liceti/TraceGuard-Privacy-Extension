@@ -34,7 +34,7 @@ export default function PrivacyPolicyPage() {
     <>
       <PageHeader
         title={t("TraceGuard Privacy Policy")}
-        description={t("Effective date: August 3, 2026")}
+        description={t("Effective date: December 26, 2026")}
       />
 
       <section className="space-y-4 leading-relaxed text-muted-foreground">
@@ -44,6 +44,10 @@ export default function PrivacyPolicyPage() {
 
         <p>
           {t("It stores analysis results: domain names, timestamps, detector results, score history, settings, and PII field types.")}
+        </p>
+
+        <p>
+          {t("Privacy setup point marks are self-reported, stored on this device, and included in Export.")}
         </p>
 
         <p>
@@ -57,6 +61,14 @@ export default function PrivacyPolicyPage() {
         <p>
           {t("Live Rating Lookup sends a site domain to ToS;DR. Local AI summaries send selected analysis facts to Ollama on this device.")}{" "}
           {t("TraceGuard has no analytics, telemetry, ads, or data sales.")}
+        </p>
+
+        <p>
+          {t("Domain Age Lookup is off by default. When enabled, it sends the registrable domain of a visited site to its public RDAP registry over HTTPS.")}
+        </p>
+
+        <p>
+          {t("The registry sees your IP address. No page data, cookies, or history are sent. Answers are saved locally for 30 days.")}
         </p>
 
         <p>

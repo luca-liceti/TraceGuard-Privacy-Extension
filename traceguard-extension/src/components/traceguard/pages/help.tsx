@@ -72,6 +72,7 @@ export default function HelpPage() {
       wss: "What is a site's safety score (WSS)?",
       httpCap: "Why is Safe from scams capped at 49?",
       domainAge: "What does domain age change?",
+      setupPoints: "What are Privacy setup points?",
       scoreChange: "Why did my Privacy Score change?",
       handoverCost: "How do I remove a site's handover cost?",
       missingRating: "Why is a site's privacy rating missing?",
@@ -99,6 +100,7 @@ export default function HelpPage() {
       wss: "The site shows two grades, never averaged: Safe from scams (blacklist, forms, domain age) and Respects your data (trackers, cookies, fingerprinting, policy). The combined score stays in details.",
       httpCap: "Plain HTTP is not encrypted. TraceGuard caps Safe from scams at 49 until the site loads over HTTPS.",
       domainAge: "Domain age counts only in Safe from scams and can only lower it, by at most 12 points. Unknown age changes nothing. The lookup is off by default and sends the site's domain to its RDAP registry.",
+      setupPoints: "A one-time checklist on Your Footprint. Mark steps you have done to earn up to 100 points. Marks stay on this device, can be undone, and never change your Privacy Score or site grades.",
       scoreChange: "It falls when PII Detection finds personal data at a weak site. It rises when you mark a site done in Your Footprint. Sent requests do not count. Visiting alone does not change it.",
       handoverCost: "Mark the site done in Your Footprint. Its open handovers leave your score and stay listed as done until you undo it.",
       missingRating: "Community ratings cover services in bundled ToS;DR data. Enable Live Rating Lookup in Settings → Privacy to request a current rating by sending the site's domain to ToS;DR.",
@@ -181,6 +183,11 @@ export default function HelpPage() {
           question: t(helpText.questions.domainAge),
           answer: t(helpText.answers.domainAge),
           keywords: "domain age registration rdap whois young domain safe from scams"
+        },
+        {
+          question: t(helpText.questions.setupPoints),
+          answer: t(helpText.answers.setupPoints),
+          keywords: "setup points privacy setup checklist marked by you footprint 100 points"
         },
         {
           question: t(helpText.questions.scoreChange),

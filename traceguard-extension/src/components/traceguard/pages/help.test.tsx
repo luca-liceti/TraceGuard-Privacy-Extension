@@ -43,6 +43,13 @@ describe('HelpPage search', () => {
         expect(screen.getByText('What does domain age change?')).toBeInTheDocument();
     });
 
+    it('finds the Privacy setup points help entry by name', () => {
+        renderHelp();
+        search('setup points');
+
+        expect(screen.getByText('What are Privacy setup points?')).toBeInTheDocument();
+    });
+
     it('finds the report-company guide by its content', () => {
         renderHelp();
         search('deletion request');

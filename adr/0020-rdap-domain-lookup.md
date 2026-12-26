@@ -1,6 +1,6 @@
 # 0020. Domain registration lookups run on site load through RDAP
 
-**Status:** Accepted (built in v1.40.0 with the inline row)
+**Status:** Accepted (built for v1.40.1 with the inline row)
 **Date:** 2026-12-25
 
 ## Context

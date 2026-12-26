@@ -364,6 +364,12 @@ export async function importAllData(text: string, password: string | null): Prom
         plain.push(['domainRegistrationCache', normalizeDomainRegistrationCache(value)]);
     }
 
+    // A JSON object with no TraceGuard key is not a backup. Without this check
+    // the import writes nothing and the dialog still reports success.
+    if (vault.length === 0 && plain.length === 0) {
+        throw new Error('This file is not a TraceGuard backup.');
+    }
+
     const session = await chrome.storage.session.get<{ cryptoKeyHex?: string }>('cryptoKeyHex');
     if (!session.cryptoKeyHex) throw new Error('Unlock your vault before importing a backup.');
     const key = await importKey(session.cryptoKeyHex);

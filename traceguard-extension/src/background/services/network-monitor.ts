@@ -206,7 +206,11 @@ export async function getAndClearNetworkData(tabId: number): Promise<NetworkSnap
     // Parallelize: the database getters are memoized, so awaiting them serially
     // in a 2,000-request loop added up to thousands of sequential microtasks.
     await Promise.all(Object.values(data.requests).map(async (req) => {
-        req.isTracker = await isTrackerDomain(req.domain);
+        // A first-party request is never a tracker, even when a list names the
+        // site's own domain (tracker-radar includes many site entries). This
+        // matches enrichTrackers, which drops same-party requests, and keeps
+        // the tracker count in the network summary consistent with the table.
+        req.isTracker = req.isThirdParty && await isTrackerDomain(req.domain);
         const radar = await lookupTrackerDomain(req.domain);
         const disconnectEntity = await getDisconnectEntity(req.domain);
         req.organization = radar?.owner || radar?.displayName || disconnectEntity || null;

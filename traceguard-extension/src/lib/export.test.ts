@@ -77,9 +77,13 @@ describe('importAllData', () => {
         await expect(importAllData('[]', null)).rejects.toThrow('not a TraceGuard backup');
     });
 
+    it('rejects a JSON object with no TraceGuard data', async () => {
+        await expect(importAllData('{"foo":1}', null)).rejects.toThrow('not a TraceGuard backup');
+    });
+
     it('rejects a locked vault', async () => {
         await chrome.storage.session.remove('cryptoKeyHex');
-        await expect(importAllData('{}', null)).rejects.toThrow('Unlock your vault');
+        await expect(importAllData(JSON.stringify({ settings: { theme: 'dark' } }), null)).rejects.toThrow('Unlock your vault');
     });
 
     it('restores vault fields (re-encrypted) and plaintext fields (as-is)', async () => {

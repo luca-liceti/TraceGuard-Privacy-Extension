@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
+  Award,
   Globe,
   Palette,
   ShieldUser,
@@ -168,14 +169,14 @@ export function SearchCommand() {
   const handleResetScore = () => {
     requestConfirmation({
       title: t("Reset your Privacy Score to 100?"),
-      description: t("This will clear your browsing history data."),
+      description: t("Clears your score history, site data, handovers, setup marks, and saved domain facts. Logs stay."),
       confirmLabel: t("Reset Privacy Score"),
       onConfirm: async () => {
         await storage.resetScore()
         toast.add({
           type: "success",
           title: t("Privacy Score Reset"),
-          description: t("Your UPS has been reset to 100."),
+          description: t("Score history, site data, setup marks, and domain facts were cleared."),
         })
       },
     })
@@ -228,6 +229,8 @@ export function SearchCommand() {
 
   // ── JSX ────────────────────────────────────────────────────────────────────
 
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform)
+
   return (
     <>
       {/* Trigger button */}
@@ -239,7 +242,7 @@ export function SearchCommand() {
         <span className="hidden min-w-0 truncate lg:inline-block">{t("Search data or settings...")}</span>
         <span className="inline-flex min-w-0 truncate lg:hidden">{t("Search...")}</span>
         <kbd className="pointer-events-none absolute right-[0.3rem] top-[0.3rem] hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-xs font-medium opacity-100 sm:flex">
-          <span className="text-xs">⌘</span>K
+          {isMac ? "⌘K" : "Ctrl K"}
         </kbd>
       </Button>
 
@@ -282,6 +285,10 @@ export function SearchCommand() {
             <CommandItem value="footprint exposure data sites trackers what you shared" onSelect={() => goTo("/exposure")}>
               <Footprints className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Your Footprint")}</span>
+            </CommandItem>
+            <CommandItem value="privacy setup points checklist marked by you footprint" onSelect={() => goTo("/exposure")}>
+              <Award className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Privacy setup points")}</span>
             </CommandItem>
             <CommandItem value="rankings stats sites analysis" onSelect={() => goTo("/rankings")}>
               <BarChart2 className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -340,6 +347,10 @@ export function SearchCommand() {
             <CommandItem value="pii detection privacy monitor personal data" onSelect={() => openSettings("privacy")}>
               <ShieldUser className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("PII Detection")}</span>
+            </CommandItem>
+            <CommandItem value="domain age lookup registration rdap look up domain age when i visit a site" onSelect={() => openSettings("privacy")}>
+              <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Look up domain age when I visit a site")}</span>
             </CommandItem>
             <CommandItem value="vault auto-lock auto lock timeout" onSelect={() => openSettings("privacy")}>
               <Lock className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />

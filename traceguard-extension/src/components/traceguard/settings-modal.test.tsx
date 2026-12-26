@@ -93,7 +93,7 @@ describe('settings modal', () => {
         }
 
         const clearCard = within(dialog).getByText('Clear Data', { selector: 'label' }).closest('div.rounded-lg') as HTMLElement
-        expect(within(clearCard).getByText('Clear logs, or reset your privacy score and history.')).toBeInTheDocument()
+        expect(within(clearCard).getByText('Clear logs, or reset score, site data, setup marks, and domain facts.')).toBeInTheDocument()
         expect(within(clearCard).getByRole('button', { name: 'Clear Activity Logs' })).not.toHaveClass('w-full')
         expect(within(clearCard).getByRole('button', { name: 'Reset Privacy Score' })).not.toHaveClass('w-full')
     })
@@ -244,6 +244,17 @@ describe('settings modal', () => {
         const messages = [...region.querySelectorAll('p.font-medium')].map(node => node.textContent)
         expect(messages).toEqual(['late failure observed', 'earlier failure'])
         expect(within(reopened).getByText('2 errors')).toBeInTheDocument()
+    })
+
+    it('names setup marks and saved facts in the Reset Privacy Score confirmation', async () => {
+        await open({})
+        const dialog = await screen.findByRole('dialog')
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Data/i }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Reset Privacy Score' }))
+
+        const confirmation = await screen.findByRole('alertdialog')
+        expect(confirmation).toHaveTextContent(/setup marks, and domain facts/i)
+        expect(confirmation).toHaveTextContent('Logs stay.')
     })
 
     it('leaves domain age lookup off by default and saves it when turned on', async () => {

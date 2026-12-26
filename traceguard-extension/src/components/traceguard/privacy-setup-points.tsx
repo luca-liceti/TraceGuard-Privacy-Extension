@@ -326,8 +326,8 @@ function SetupPointTile({
         aria-hidden="true"
       />
       <span className="min-w-0 flex-1 space-y-1">
-        <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-0.5">
-          <span className="text-sm font-medium leading-snug">{title}</span>
+        <span className="flex items-start justify-between gap-x-2">
+          <span className="min-w-0 flex-1 text-sm font-medium leading-snug">{title}</span>
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {t("+{{points}} points", { points: item.points })}
           </span>

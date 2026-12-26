@@ -7,6 +7,7 @@ vi.mock('./database-loader', () => ({
 }));
 
 import { getAndClearNetworkData, initNetworkMonitor } from './network-monitor';
+import { isTrackerDomain } from './database-loader';
 
 type Listener = (details: {
     tabId: number;
@@ -81,5 +82,24 @@ describe('network monitor request privacy', () => {
         const data = await getAndClearNetworkData(2);
         expect(data).not.toBeNull();
         expect(Object.keys(data!.requests)).toHaveLength(1);
+    });
+
+    it('does not count a first-party request as a tracker', async () => {
+        vi.mocked(isTrackerDomain).mockResolvedValue(true);
+        try {
+            const { before } = registeredListeners();
+            before({ tabId: 3, type: 'main_frame', url: 'https://example.com/', timeStamp: 1 });
+            before({ tabId: 3, type: 'script', url: 'https://example.com/app.js', timeStamp: 2 });
+            before({ tabId: 3, type: 'script', url: 'https://tracker-site.com/t.js', timeStamp: 3 });
+
+            const data = await getAndClearNetworkData(3);
+            const requests = Object.values(data!.requests);
+            const own = requests.find((request) => request.domain === 'example.com');
+            const thirdParty = requests.find((request) => request.domain === 'tracker-site.com');
+            expect(own?.isTracker).toBe(false);
+            expect(thirdParty?.isTracker).toBe(true);
+        } finally {
+            vi.mocked(isTrackerDomain).mockResolvedValue(false);
+        }
     });
 });

@@ -481,7 +481,7 @@ export function SettingsModal() {
         toast.add({
             type: 'success',
             title: t('Privacy Score Reset'),
-            description: t('Your UPS has been reset to 100.'),
+            description: t('Score history, site data, setup marks, and domain facts were cleared.'),
         })
     }
 
@@ -1141,7 +1141,7 @@ export function SettingsModal() {
 
                         <SettingItem
                             label={t("Clear Data")}
-                            description={t("Clear logs, or reset your privacy score and history.")}
+                            description={t("Clear logs, or reset score, site data, setup marks, and domain facts.")}
                             stacked
                         >
                             <div className="flex flex-wrap gap-2">
@@ -1174,7 +1174,8 @@ export function SettingsModal() {
                                          <AlertDialogHeader>
                                              <AlertDialogTitle>{t("Reset Privacy Score?")}</AlertDialogTitle>
                                              <AlertDialogDescription>
-                                                 {t("Resets your privacy score to 100 and clears its history. Logs stay.")}
+                                                 {t("Clears score history, site data, handovers, setup marks, and domain facts.")}{" "}
+                                                 {t("Logs stay.")}
                                              </AlertDialogDescription>
                                          </AlertDialogHeader>
                                          <AlertDialogFooter>

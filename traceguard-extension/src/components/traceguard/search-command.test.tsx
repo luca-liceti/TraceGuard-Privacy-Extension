@@ -78,4 +78,22 @@ describe('SearchCommand', () => {
         expect(await screen.findByRole('option', { name: /site-30\.com/i })).toBeInTheDocument()
         expect(screen.queryByText('No results found.')).not.toBeInTheDocument()
     })
+
+    it('finds Privacy setup points and the domain age setting', async () => {
+        render(
+            <MemoryRouter>
+                <SettingsProvider>
+                    <SearchCommand />
+                </SettingsProvider>
+            </MemoryRouter>,
+        )
+
+        fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+        const input = await screen.findByPlaceholderText('Type a command or search...')
+        fireEvent.change(input, { target: { value: 'setup points' } })
+        expect(await screen.findByRole('option', { name: /Privacy setup points/i })).toBeInTheDocument()
+
+        fireEvent.change(input, { target: { value: 'domain age' } })
+        expect(await screen.findByRole('option', { name: /Look up domain age when I visit a site/i })).toBeInTheDocument()
+    })
 })
