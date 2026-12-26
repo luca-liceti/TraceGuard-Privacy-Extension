@@ -36,6 +36,13 @@ describe('HelpPage search', () => {
         expect(screen.getByText('Optional requests')).toBeInTheDocument();
     });
 
+    it('finds the domain age help entry by name', () => {
+        renderHelp();
+        search('domain age');
+
+        expect(screen.getByText('What does domain age change?')).toBeInTheDocument();
+    });
+
     it('finds the report-company guide by its content', () => {
         renderHelp();
         search('deletion request');

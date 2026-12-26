@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DomainRegistrationDetails } from './domain-registration-details'
-import { calculateSiteGrades } from '@/lib/scoring'
+import { calculateDomainAgeScore, calculateSiteGrades } from '@/lib/scoring'
 import type { DomainRegistration, ScoreBreakdown } from '@/lib/types'
 import '@/lib/i18n'
 
@@ -30,24 +30,17 @@ function registration(overrides: Partial<DomainRegistration> = {}): DomainRegist
 
 function renderBlock(
   facts: DomainRegistration,
-  options: { breakdown?: ScoreBreakdown; secure?: boolean; withBreakdown?: boolean } = {},
+  options: { breakdown?: ScoreBreakdown; secure?: boolean } = {},
 ) {
   const breakdown = options.breakdown ?? PERFECT
-  const base = options.withBreakdown === false ? null : calculateSiteGrades(breakdown, { secure: options.secure }).safety
-  const aged = options.withBreakdown === false ? null : calculateSiteGrades(breakdown, {
-    secure: options.secure,
-    domainAgeScore: facts.createdAt === null
-      ? null
-      : facts.createdAt <= NOW - 365 * DAY ? 100
-        : facts.createdAt <= NOW - 182 * DAY ? 75
-          : facts.createdAt <= NOW - 30 * DAY ? 50 : 20,
-  }).safety
+  const ageScore = calculateDomainAgeScore(facts.createdAt, NOW)
+  const safety = calculateSiteGrades(breakdown, { secure: options.secure, domainAgeScore: ageScore }).safety
   render(
     <DomainRegistrationDetails
       registration={facts}
-      breakdown={options.withBreakdown === false ? undefined : breakdown}
+      breakdown={breakdown}
       secure={options.secure}
-      safety={aged ?? base}
+      safety={safety}
     />
   )
 }

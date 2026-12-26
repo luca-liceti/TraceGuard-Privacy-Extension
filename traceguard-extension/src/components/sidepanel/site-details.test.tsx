@@ -97,6 +97,32 @@ test('clicking the site URL opens its activity log in the dashboard', () => {
     }
 })
 
+test('shows domain registration facts and the age factor inside Reputation', () => {
+    const facts = {
+        status: 'found' as const,
+        createdAt: Date.now() - 14 * 24 * 60 * 60 * 1000,
+        registrar: 'Example Registrar LLC',
+        checkedAt: Date.now(),
+    }
+    const site = {
+        ...siteWithPolicy,
+        domain: 'young.example',
+        wss: 100,
+        breakdown: { reputation: 100, tracking: 100, cookies: 100, fingerprinting: 100, input: 100, policy: 100 },
+        safetyGrade: 88,
+        dataGrade: 100,
+        secure: true,
+        domainRegistration: facts,
+    } as unknown as SiteRiskData
+
+    render(<SiteDetails currentSite={site} variant="sidepanel" />)
+    fireEvent.click(screen.getByText('Reputation'))
+
+    expect(screen.getByRole('heading', { name: 'Domain registration' })).toBeInTheDocument()
+    expect(screen.getByText('Under 30 days')).toBeInTheDocument()
+    expect(screen.getByText(/Safe from scams: 88 instead of 100\./)).toBeInTheDocument()
+})
+
 test('popup renders the policy points without a nested scroll area', () => {
     const { container } = renderWithPolicy('popup')
 

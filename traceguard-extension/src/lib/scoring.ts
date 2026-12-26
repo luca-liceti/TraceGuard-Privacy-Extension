@@ -136,6 +136,29 @@ export const DOMAIN_AGE_SCORES = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * Subtracts calendar months in UTC without overflowing into the next month.
+ * A day that does not exist in the target month is clamped to its last day
+ * (March 31 minus 6 months is September 30, not October 1; February 29 minus
+ * 12 months is February 28).
+ */
+function utcMonthsBefore(now: number, months: number): number {
+    const date = new Date(now);
+    const totalMonths = date.getUTCFullYear() * 12 + date.getUTCMonth() - months;
+    const year = Math.floor(totalMonths / 12);
+    const month = totalMonths - year * 12;
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return Date.UTC(
+        year,
+        month,
+        Math.min(date.getUTCDate(), lastDay),
+        date.getUTCHours(),
+        date.getUTCMinutes(),
+        date.getUTCSeconds(),
+        date.getUTCMilliseconds(),
+    );
+}
+
+/**
  * Converts a domain registration date into an age score, or null when the date
  * is missing, invalid, or in the future. Bands: under 30 days 20, under 6
  * months 50, under 12 months 75, a year or older 100. Calendar months are
@@ -148,12 +171,8 @@ export function calculateDomainAgeScore(
     if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return null;
     if (!Number.isFinite(now) || createdAt > now) return null;
     if (now - createdAt < 30 * DAY_MS) return DOMAIN_AGE_SCORES.under30Days;
-    const sixMonthsAgo = new Date(now);
-    sixMonthsAgo.setUTCMonth(sixMonthsAgo.getUTCMonth() - 6);
-    if (createdAt > sixMonthsAgo.getTime()) return DOMAIN_AGE_SCORES.under6Months;
-    const twelveMonthsAgo = new Date(now);
-    twelveMonthsAgo.setUTCMonth(twelveMonthsAgo.getUTCMonth() - 12);
-    if (createdAt > twelveMonthsAgo.getTime()) return DOMAIN_AGE_SCORES.under12Months;
+    if (createdAt > utcMonthsBefore(now, 6)) return DOMAIN_AGE_SCORES.under6Months;
+    if (createdAt > utcMonthsBefore(now, 12)) return DOMAIN_AGE_SCORES.under12Months;
     return DOMAIN_AGE_SCORES.yearOrMore;
 }
 

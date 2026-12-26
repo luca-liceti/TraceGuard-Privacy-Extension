@@ -16,19 +16,6 @@ export const DOMAIN_REGISTRATION_MAX_ENTRIES = 2000;
 export const DOMAIN_REGISTRATION_ANSWER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const DOMAIN_REGISTRATION_ERROR_TTL_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Common two-label public suffixes, matching the list in extractMainDomain
- * (`tosdr-api.ts`). A registrable domain keeps one extra label under these.
- */
-export const MULTI_PART_PUBLIC_SUFFIXES: readonly string[] = [
-    'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au',
-    'co.nz', 'net.nz', 'org.nz', 'co.jp', 'ne.jp', 'or.jp', 'com.br',
-    'co.in', 'net.in', 'org.in', 'com.mx', 'com.ar', 'com.tr', 'com.cn',
-    'com.hk', 'com.sg', 'com.tw', 'co.kr', 'co.za', 'co.il', 'com.ua',
-    'co.ke', 'com.ng', 'com.ph', 'com.my', 'com.vn', 'com.pk', 'com.eg',
-    'com.sa', 'com.co', 'com.pe', 'com.ve', 'co.th',
-];
-
 const STATUSES: readonly DomainRegistrationStatus[] = ['found', 'unavailable', 'error'];
 const MAX_REGISTRAR_LENGTH = 200;
 

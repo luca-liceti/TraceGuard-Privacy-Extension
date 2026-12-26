@@ -460,10 +460,11 @@ combined WSS, Privacy Score, or the PII gate.
   a grade bonus for old domains, and any change to the combined WSS.
 
 **Built:** `src/background/rdap.ts`, `src/background/domain-registration.ts`, the generated
-`src/assets/rdap-bootstrap.json` (built by `scripts/build-rdap-bootstrap.js` and refreshed at
-release), scoring in `src/lib/scoring.ts`, and the inline row in
-`src/components/traceguard/domain-registration-details.tsx`. Tests cover parsing, cache TTLs and
-cap, backoff, no-request cases, the age bands and caps, and the site details wording.
+`src/assets/rdap-bootstrap.json` (IANA registry bases plus ICANN public suffix rules, built by
+`scripts/build-rdap-bootstrap.js` and refreshed at release), scoring in `src/lib/scoring.ts`, and
+the inline row in `src/components/traceguard/domain-registration-details.tsx`, shown in both the
+dashboard panel and the side panel. Tests cover parsing, cache TTLs and cap, backoff, no-request
+cases, suffix edge cases, the age bands and caps, and the site details wording.
 
 ---
 

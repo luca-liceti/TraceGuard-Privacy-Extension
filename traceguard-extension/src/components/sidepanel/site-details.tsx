@@ -27,6 +27,7 @@ import { ratePrivacyPolicyLocally, type PolicyReportResult } from "@/lib/ai/poli
 import { listRunningOllamaModels } from "@/lib/ai/ollama"
 import { logEvent } from "@/lib/diagnostics"
 import { SiteGradesSummary } from "@/components/traceguard/site-grades"
+import { DomainRegistrationDetails } from "@/components/traceguard/domain-registration-details"
 
 // Icon follows the safety bands: Good and above is safe, Fair is a caution,
 // Poor and Critical (an unsafe site) is the X. It inherits the score color.
@@ -369,6 +370,14 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                             <span>{t("Checked")}</span>
                                                             <span className="font-medium">{t("Local blacklist")}</span>
                                                         </div>
+                                                        {currentSite.domainRegistration && (
+                                                            <DomainRegistrationDetails
+                                                                registration={currentSite.domainRegistration}
+                                                                breakdown={currentSite.breakdown}
+                                                                secure={currentSite.secure}
+                                                                safety={siteGrades.safety}
+                                                            />
+                                                        )}
                                                     </>
                                                 )}
                                                 {key === 'tracking' && (

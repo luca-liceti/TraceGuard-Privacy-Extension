@@ -60,7 +60,7 @@ export default function HelpPage() {
     localStorage: "Local storage",
     localStorageDescription: "Stores settings, site analysis, activity records, and score history on this device. Vault data is encrypted.",
     optionalRequests: "Optional requests",
-    optionalRequestsDescription: "Live Rating Lookup sends a domain to ToS;DR. Policy reports fetch pages directly; hosts see metadata; fallback tabs may use your session.",
+    optionalRequestsDescription: "Live Rating Lookup sends a domain to ToS;DR. Domain age lookup sends domains to RDAP. Policy reports fetch pages; hosts see metadata.",
     moreHelp: "Need more help?",
     reportDescription: "Report a reproducible problem or suggest an improvement.",
     searchEmpty: "Try another search term or clear your search.",
@@ -71,6 +71,7 @@ export default function HelpPage() {
       ups: "What is the Privacy Score (UPS)?",
       wss: "What is a site's safety score (WSS)?",
       httpCap: "Why is Safe from scams capped at 49?",
+      domainAge: "What does domain age change?",
       scoreChange: "Why did my Privacy Score change?",
       handoverCost: "How do I remove a site's handover cost?",
       missingRating: "Why is a site's privacy rating missing?",
@@ -95,8 +96,9 @@ export default function HelpPage() {
       dashboard: "The side panel shows your score and active site. The dashboard shows history, trends, rankings, and footprint. Choose the icon action in Settings → Appearance.",
       blocking: "TraceGuard reports detected privacy and safety signals. It does not block trackers, requests, or websites.",
       ups: "The User Privacy Score (UPS) starts at 100. It falls when weak sites get personal data and rises when you mark a site done in Your Footprint. Time and visits do not change it. It never reaches zero.",
-      wss: "The site shows two grades, never averaged: Safe from scams (blacklist, forms) and Respects your data (trackers, cookies, fingerprinting, policy). The combined score stays in details.",
+      wss: "The site shows two grades, never averaged: Safe from scams (blacklist, forms, domain age) and Respects your data (trackers, cookies, fingerprinting, policy). The combined score stays in details.",
       httpCap: "Plain HTTP is not encrypted. TraceGuard caps Safe from scams at 49 until the site loads over HTTPS.",
+      domainAge: "Domain age counts only in Safe from scams and can only lower it, by at most 12 points. Unknown age changes nothing. The lookup is off by default and sends the site's domain to its RDAP registry.",
       scoreChange: "It falls when PII Detection finds personal data at a weak site. It rises when you mark a site done in Your Footprint. Sent requests do not count. Visiting alone does not change it.",
       handoverCost: "Mark the site done in Your Footprint. Its open handovers leave your score and stay listed as done until you undo it.",
       missingRating: "Community ratings cover services in bundled ToS;DR data. Enable Live Rating Lookup in Settings → Privacy to request a current rating by sending the site's domain to ToS;DR.",
@@ -174,6 +176,11 @@ export default function HelpPage() {
           question: t(helpText.questions.httpCap),
           answer: t(helpText.answers.httpCap),
           keywords: "plain http https 49 cap unencrypted safe from scams"
+        },
+        {
+          question: t(helpText.questions.domainAge),
+          answer: t(helpText.answers.domainAge),
+          keywords: "domain age registration rdap whois young domain safe from scams"
         },
         {
           question: t(helpText.questions.scoreChange),

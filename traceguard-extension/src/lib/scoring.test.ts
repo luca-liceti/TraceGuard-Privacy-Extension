@@ -180,6 +180,15 @@ describe('domain age factor', () => {
         expect(calculateDomainAgeScore(monthsAgo(40), NOW)).toBe(DOMAIN_AGE_SCORES.yearOrMore);
     });
 
+    it('clamps calendar month subtraction at month ends and leap days', () => {
+        const marchEnd = Date.UTC(2026, 2, 31, 12);
+        expect(calculateDomainAgeScore(Date.UTC(2025, 9, 1), marchEnd)).toBe(DOMAIN_AGE_SCORES.under6Months);
+        expect(calculateDomainAgeScore(Date.UTC(2025, 8, 30), marchEnd)).toBe(DOMAIN_AGE_SCORES.under12Months);
+        const leapDay = Date.UTC(2028, 1, 29, 12);
+        expect(calculateDomainAgeScore(Date.UTC(2027, 1, 28), leapDay)).toBe(DOMAIN_AGE_SCORES.yearOrMore);
+        expect(calculateDomainAgeScore(Date.UTC(2027, 2, 1), leapDay)).toBe(DOMAIN_AGE_SCORES.under12Months);
+    });
+
     it('treats a missing, invalid, or future date as unknown', () => {
         expect(calculateDomainAgeScore(null, NOW)).toBeNull();
         expect(calculateDomainAgeScore(undefined, NOW)).toBeNull();

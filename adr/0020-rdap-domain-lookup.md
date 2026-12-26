@@ -78,11 +78,18 @@ same note at release. No lookup happens while the setting is off.
   `scripts/build-rdap-bootstrap.js`, the bundled map in `src/assets/rdap-bootstrap.json`, the site
   update in `src/background/domain-registration.ts`, and the setting under `domainAgeLookup`. Site
   details uses the compact inline row chosen on December 26, 2026 (`DomainRegistrationDetails` in
-  `src/components/traceguard/domain-registration-details.tsx`). Tests in
-  `src/background/rdap.test.ts`, `src/background/domain-registration.test.ts`, and
-  `src/lib/domain-registration.test.ts` cover parsing, the cache TTLs and cap, backoff, and the
-  no-request cases. `.kg` and `.mg` are absent from the map because the IANA source lists only HTTP
-  endpoints for them.
+  `src/components/traceguard/domain-registration-details.tsx`), shown in both the dashboard panel
+  and the side panel's Reputation accordion. Tests in `src/background/rdap.test.ts`,
+  `src/background/domain-registration.test.ts`, and `src/lib/domain-registration.test.ts` cover
+  parsing, the cache TTLs and cap, backoff, the no-request cases, and a stalled body timeout.
+  `.kg` and `.mg` are absent from the map because the IANA source lists only HTTP endpoints for them.
+- **Registrable domain uses the Public Suffix List.** The same bundled asset carries the
+  ICANN-section rules (multi-label, wildcard, and exception), so endings such as `com.pl` or `*.ck`
+  resolve to the right registrable domain instead of a shared two-label guess. Private hosting
+  suffixes such as `github.io` are left out on purpose, so the hosting domain's facts are looked up
+  and a user's own subdomain is not sent. Redirects are rejected, the 8-second timeout also covers
+  reading the body, and a missing or malformed bundled map is reported with `captureError` and
+  caches nothing.
 - **Prototype:** `footprint-preview.html` tab D
   (`src/components/traceguard/prototypes/site-registration.tsx`) shows the three states with demo
   data and makes no network request.

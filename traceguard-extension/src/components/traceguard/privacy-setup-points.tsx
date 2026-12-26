@@ -22,11 +22,11 @@ import { MetricGrid, MetricItem } from "@/components/traceguard/metric-tile"
 import { UI } from "@/lib/design-tokens"
 import { captureError, logEvent } from "@/lib/diagnostics"
 import {
-  SETUP_POINTS,
   SETUP_POINTS_STORAGE_KEY,
   SETUP_POINTS_TOTAL,
   SETUP_POINT_GROUPS,
   normalizeSetupPointMarks,
+  setupGroupItems,
   setupPointsEarned,
   type SetupActionId,
   type SetupGroupId,
@@ -81,10 +81,10 @@ export function PrivacySetupPointsCard({ className }: { className?: string } = {
       setIsLoading(false)
     }
 
-    chrome.storage.local
-      .get(SETUP_POINTS_STORAGE_KEY)
-      .then(result => {
-        if (active) apply(result[SETUP_POINTS_STORAGE_KEY])
+    storage
+      .getSetupPointMarks()
+      .then(next => {
+        if (active) apply(next)
       })
       .catch(error => {
         logEvent("storage", "warn", "setup_point_marks_read_failed", "Could not read privacy setup marks", {
@@ -194,7 +194,7 @@ export function PrivacySetupPointsCard({ className }: { className?: string } = {
       </CardHeader>
       <CardContent className="space-y-5 p-6 pt-0">
         {SETUP_POINT_GROUPS.map(group => {
-          const items = SETUP_POINTS.filter(item => group.ids.includes(item.id))
+          const items = setupGroupItems(group.id)
           const groupTotal = items.reduce((sum, item) => sum + item.points, 0)
           const groupMarked = items.reduce(
             (sum, item) => sum + (marked.includes(item.id) ? item.points : 0),

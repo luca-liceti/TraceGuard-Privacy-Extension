@@ -3,17 +3,21 @@
  *
  * Looks up public registration facts for a site's registrable domain through
  * the registry's RDAP service over HTTPS. Only the registrable domain is sent,
- * with no cookies or credentials. The TLD-to-base-URL map is bundled from the
- * IANA bootstrap by scripts/build-rdap-bootstrap.js, so no separate map request
- * is made. A TLD with no HTTPS endpoint (including .kg and .mg) is cached as
- * unavailable without a request. See record 0020.
+ * with no cookies or credentials. Redirects are rejected so HTTPS cannot be
+ * downgraded, and the timeout covers reading the body.
+ *
+ * The TLD-to-base-URL map and the ICANN public suffix rules are bundled from
+ * scripts/build-rdap-bootstrap.js, so no separate map request is made. Private
+ * hosting suffixes (for example github.io) are not included, so those sites
+ * reduce to the hosting domain rather than sending a user's subdomain. A TLD
+ * with no HTTPS endpoint (including .kg and .mg) is cached as unavailable
+ * without a request. See record 0020.
  */
 import { captureError, logEvent } from '../lib/diagnostics';
 import {
     cleanRegistrationText,
     DOMAIN_REGISTRATION_CACHE_KEY,
     DOMAIN_REGISTRATION_MAX_ENTRIES,
-    MULTI_PART_PUBLIC_SUFFIXES,
     isDomainRegistrationFresh,
     normalizeDomainRegistrationCache,
     trimDomainRegistrationCache,
@@ -32,8 +36,18 @@ const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const TLD_PATTERN = /^[a-z0-9-]{2,63}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/;
 
+export interface PublicSuffixRules {
+    /** Exact multi-label rules, for example co.uk or com.pl. */
+    exact: Set<string>;
+    /** Wildcard rule bases, for example ck for *.ck. */
+    wildcard: Set<string>;
+    /** Exception rules without the leading !, for example www.ck. */
+    exception: Set<string>;
+}
+
 export interface RdapBootstrap {
     tlds: Record<string, string>;
+    publicSuffixes: PublicSuffixRules;
 }
 
 export interface RegistrableDomain {
@@ -54,15 +68,50 @@ export function resetRdapForTests(): void {
     backoffUntil.clear();
 }
 
-/** Keeps only valid HTTPS registry bases from the bundled bootstrap map. */
-export function parseRdapBootstrap(raw: unknown): RdapBootstrap {
+function isSuffixBody(value: string): boolean {
+    if (!value || value.length > 253) return false;
+    return value.split('.').every(label => HOST_LABEL.test(label));
+}
+
+/** Validates the bundled public suffix rules. Returns null when unusable. */
+export function parsePublicSuffixRules(list: unknown): PublicSuffixRules | null {
+    if (!Array.isArray(list)) return null;
+    const exact = new Set<string>();
+    const wildcard = new Set<string>();
+    const exception = new Set<string>();
+    for (const raw of list) {
+        if (typeof raw !== 'string') continue;
+        const rule = raw.trim().toLowerCase();
+        if (!rule) continue;
+        if (rule.startsWith('!')) {
+            const body = rule.slice(1);
+            if (isSuffixBody(body)) exception.add(body);
+        } else if (rule.startsWith('*.')) {
+            const base = rule.slice(2);
+            if (isSuffixBody(base)) wildcard.add(base);
+        } else if (isSuffixBody(rule)) {
+            exact.add(rule);
+        }
+    }
+    if (exact.size === 0 && wildcard.size === 0) return null;
+    return { exact, wildcard, exception };
+}
+
+/**
+ * Keeps only valid HTTPS registry bases and public suffix rules from the
+ * bundled map. Returns null when the map is malformed or empty, so a broken
+ * asset is reported instead of marking every site unavailable.
+ */
+export function parseRdapBootstrap(raw: unknown): RdapBootstrap | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const record = raw as { tlds?: unknown; publicSuffixes?: unknown };
+    if (!record.tlds || typeof record.tlds !== 'object' || Array.isArray(record.tlds)) return null;
+    const publicSuffixes = parsePublicSuffixRules(record.publicSuffixes);
+    if (!publicSuffixes) return null;
+
     const tlds: Record<string, string> = {};
-    const source = raw && typeof raw === 'object' && !Array.isArray(raw)
-        ? (raw as { tlds?: unknown }).tlds
-        : undefined;
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return { tlds };
     let skipped = 0;
-    for (const [rawTld, rawBase] of Object.entries(source as Record<string, unknown>)) {
+    for (const [rawTld, rawBase] of Object.entries(record.tlds as Record<string, unknown>)) {
         const tld = rawTld.trim().toLowerCase();
         if (!TLD_PATTERN.test(tld) || typeof rawBase !== 'string' || !rawBase.startsWith('https://')) {
             skipped += 1;
@@ -87,17 +136,22 @@ export function parseRdapBootstrap(raw: unknown): RdapBootstrap {
             kept: Object.keys(tlds).length,
         });
     }
-    return { tlds };
+    if (Object.keys(tlds).length === 0 || publicSuffixes.exact.size + publicSuffixes.wildcard.size === 0) {
+        return null;
+    }
+    return { tlds, publicSuffixes };
 }
 
 async function fetchRdapBootstrap(): Promise<RdapBootstrap> {
     const url = chrome.runtime.getURL(BOOTSTRAP_ASSET_PATH);
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${BOOTSTRAP_ASSET_PATH} responded ${response.status}`);
-    return parseRdapBootstrap(await response.json());
+    const parsed = parseRdapBootstrap(await response.json());
+    if (!parsed) throw new Error(`${BOOTSTRAP_ASSET_PATH} is malformed`);
+    return parsed;
 }
 
-/** Loads the bundled TLD map once. A rejection is not cached. */
+/** Loads the bundled map once. A rejection is not cached. */
 export function loadRdapBootstrap(): Promise<RdapBootstrap> {
     if (!bootstrapPromise) {
         bootstrapPromise = fetchRdapBootstrap().catch(error => {
@@ -108,12 +162,8 @@ export function loadRdapBootstrap(): Promise<RdapBootstrap> {
     return bootstrapPromise;
 }
 
-/**
- * Reduces a hostname to the registrable domain and its TLD. Returns null for a
- * single label, an IP address, or a host with invalid labels. Common two-label
- * public suffixes (for example co.uk) keep one extra label.
- */
-export function splitRegistrableDomain(hostname: string): RegistrableDomain | null {
+/** Lowercase labels for a valid hostname, or null for an IP or invalid host. */
+function hostnameLabels(hostname: string): string[] | null {
     if (typeof hostname !== 'string') return null;
     const host = hostname.trim().toLowerCase().replace(/\.$/, '');
     if (!host || host.length > 253 || host.includes(':') || host.startsWith('[')) return null;
@@ -122,21 +172,41 @@ export function splitRegistrableDomain(hostname: string): RegistrableDomain | nu
     if (labels.some(label => !HOST_LABEL.test(label))) return null;
     // Numeric IPv4 literals have no registration record.
     if (labels.every(label => /^\d{1,3}$/.test(label))) return null;
+    return labels;
+}
 
-    for (const suffix of MULTI_PART_PUBLIC_SUFFIXES) {
-        if (host === suffix) return null;
-        if (host.endsWith(`.${suffix}`)) {
-            const suffixLabels = suffix.split('.').length;
-            if (labels.length <= suffixLabels) return null;
-            return {
-                domain: labels.slice(-(suffixLabels + 1)).join('.'),
-                tld: labels[labels.length - 1],
-            };
+/**
+ * Reduces a hostname to its registrable domain and TLD using the public suffix
+ * rules (standard PSL algorithm). Returns null for a single label, an IP
+ * address, an invalid host, or a host that is itself a public suffix.
+ */
+export function splitRegistrableDomain(hostname: string, rules: PublicSuffixRules): RegistrableDomain | null {
+    const labels = hostnameLabels(hostname);
+    if (!labels) return null;
+    const tld = labels[labels.length - 1];
+
+    // Exception rules win over all other rules. The longest match comes first
+    // because the loop starts at the full host.
+    for (let index = 0; index < labels.length; index += 1) {
+        const candidate = labels.slice(index).join('.');
+        if (rules.exception.has(candidate)) {
+            return { domain: candidate, tld };
         }
     }
+
+    // Prevailing rule: the matching exact or wildcard rule with most labels,
+    // with the implicit * rule giving a public suffix of one label.
+    let suffixLength = 1;
+    for (let index = 0; index < labels.length; index += 1) {
+        const candidate = labels.slice(index).join('.');
+        const candidateLength = labels.length - index;
+        if (rules.exact.has(candidate)) suffixLength = Math.max(suffixLength, candidateLength);
+        if (rules.wildcard.has(candidate)) suffixLength = Math.max(suffixLength, candidateLength + 1);
+    }
+    if (labels.length <= suffixLength) return null;
     return {
-        domain: labels.slice(-2).join('.'),
-        tld: labels[labels.length - 1],
+        domain: labels.slice(-(suffixLength + 1)).join('.'),
+        tld,
     };
 }
 
@@ -247,24 +317,59 @@ export function parseRdapDomainResponse(body: unknown, now: number = Date.now())
     return { createdAt, registrar: findRegistrarName(record.entities) };
 }
 
-async function readBoundedText(response: Response, maxBytes: number): Promise<string | null> {
+function withReadTimeout<T>(promise: Promise<T>, deadline: number): Promise<T> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return Promise.reject(new Error('RDAP response body timed out'));
+    return new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('RDAP response body timed out')), remaining);
+        promise.then(
+            value => {
+                clearTimeout(timer);
+                resolve(value);
+            },
+            error => {
+                clearTimeout(timer);
+                reject(error);
+            },
+        );
+    });
+}
+
+async function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+    try {
+        await reader.cancel();
+    } catch (error) {
+        logEvent('enrich', 'debug', 'rdap_body_cancel_failed', 'Could not cancel an RDAP response body', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+
+/** Reads the body up to a byte cap within the remaining request time. */
+async function readBoundedText(response: Response, maxBytes: number, timeoutMs: number): Promise<string | null> {
+    const deadline = Date.now() + Math.max(1, timeoutMs);
     if (!response.body) {
-        const text = await response.text();
+        const text = await withReadTimeout(response.text(), deadline);
         return new TextEncoder().encode(text).byteLength > maxBytes ? null : text;
     }
     const reader = response.body.getReader();
     const chunks: Uint8Array[] = [];
     let total = 0;
-    for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (!value) continue;
-        total += value.byteLength;
-        if (total > maxBytes) {
-            await reader.cancel();
-            return null;
+    try {
+        for (;;) {
+            const { done, value } = await withReadTimeout(reader.read(), deadline);
+            if (done) break;
+            if (!value) continue;
+            total += value.byteLength;
+            if (total > maxBytes) {
+                await cancelReader(reader);
+                return null;
+            }
+            chunks.push(value);
         }
-        chunks.push(value);
+    } catch (error) {
+        await cancelReader(reader);
+        throw error;
     }
     const merged = new Uint8Array(total);
     let offset = 0;
@@ -322,6 +427,7 @@ async function fetchDomainRegistration(
             headers: { Accept: 'application/rdap+json' },
             credentials: 'omit',
             cache: 'no-store',
+            redirect: 'error',
         }, RDAP_TIMEOUT_MS));
         const durationMs = Date.now() - startedAt;
 
@@ -355,7 +461,8 @@ async function fetchDomainRegistration(
             return failedEntry(previous, now);
         }
 
-        const text = await readBoundedText(response, RDAP_MAX_BODY_BYTES);
+        const remainingMs = RDAP_TIMEOUT_MS - (Date.now() - startedAt);
+        const text = await readBoundedText(response, RDAP_MAX_BODY_BYTES, remainingMs);
         if (text === null) {
             logEvent('enrich', 'warn', 'rdap_lookup_failed', 'RDAP response was larger than allowed', {
                 tld: registrable.tld,
@@ -418,15 +525,29 @@ export interface DomainRegistrationResolution {
 
 /**
  * Finds the registration facts for a hostname. Fresh cached answers are used
- * without a request. When the setting is off, no request is made and saved
- * facts stay usable. Errors are retried after 24 hours; answers after 30 days.
+ * without a network request. When the setting is off, no network request is
+ * made and saved facts stay usable. Errors are retried after 24 hours; answers
+ * after 30 days.
  */
 export async function resolveDomainRegistration(
     hostname: string,
     options: { allowNetwork: boolean; now?: number },
 ): Promise<DomainRegistrationResolution> {
     const now = options.now ?? Date.now();
-    const registrable = splitRegistrableDomain(hostname);
+    if (!hostnameLabels(hostname)) {
+        return { registrable: null, entry: null, decision: 'invalid-host' };
+    }
+
+    let bootstrap: RdapBootstrap;
+    try {
+        bootstrap = await loadRdapBootstrap();
+    } catch (error) {
+        // A missing or malformed bundled map is a broken asset, not a site
+        // without data: report it and cache nothing so the next visit retries.
+        captureError('enrich', error, 'rdap_bootstrap_load_failed');
+        return { registrable: null, entry: null, decision: 'bootstrap-unavailable' };
+    }
+    const registrable = splitRegistrableDomain(hostname, bootstrap.publicSuffixes);
     if (!registrable) {
         return { registrable: null, entry: null, decision: 'invalid-host' };
     }
@@ -453,16 +574,7 @@ export async function resolveDomainRegistration(
         return { registrable, entry: cached ?? null, decision: 'cache-only' };
     }
 
-    let base: string | null = null;
-    try {
-        const bootstrap = await loadRdapBootstrap();
-        base = bootstrap.tlds[registrable.tld] ?? null;
-    } catch (error) {
-        // A missing bundled map is a broken asset, not a site without data:
-        // report it and cache nothing so the next visit retries.
-        captureError('enrich', error, 'rdap_bootstrap_load_failed');
-        return { registrable, entry: cached ?? null, decision: 'bootstrap-unavailable' };
-    }
+    const base = bootstrap.tlds[registrable.tld] ?? null;
     if (!base) {
         // No HTTPS RDAP endpoint for this ending (including .kg and .mg).
         const entry: DomainRegistration = { status: 'unavailable', createdAt: null, registrar: null, checkedAt: now };
