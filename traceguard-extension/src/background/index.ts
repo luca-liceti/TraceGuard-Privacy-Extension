@@ -50,6 +50,7 @@ import { trimExposureDomains } from '../lib/exposure';
 import { encryptData, decryptData, decryptDataStrict, importKey, DECRYPT_FAILED } from '../lib/crypto';
 import { preWarmDatabases } from './services/database-loader';
 import { handlePageAnalysis as runPageAnalysis } from './handlers/page-analysis';
+import { refreshDomainRegistration } from './domain-registration';
 import { initNetworkMonitor, setNetworkMonitorEnabled } from './services/network-monitor';
 import { isLocalUrl } from '../lib/utils';
 import { runDataMigrations } from './services/migrations';
@@ -1153,6 +1154,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             if (key) await deriveUps(key);
         }).then(() => {
             sendResponse({ success: true });
+            // Look up domain age after the analysis is saved, so a registry
+            // request never delays page scoring. Only document loads trigger it.
+            if (message.isInitialLoad !== false) scheduleDomainRegistrationRefresh(message.url);
         }).catch(error => {
             recordError('Page analysis failed', String(error));
             sendResponse({ success: false, error: String(error) });
@@ -1334,6 +1338,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 // PAGE ANALYSIS HANDLER
 // Processes the privacy analysis data received from web pages
 // =============================================================================
+
+/**
+ * Starts the optional domain registration lookup for a page that was just
+ * analyzed. Failures are recorded and never affect the analysis response.
+ */
+function scheduleDomainRegistrationRefresh(url: unknown) {
+    if (typeof url !== 'string') return;
+    let hostname: string;
+    try {
+        hostname = new URL(url).hostname;
+    } catch {
+        logEvent('background', 'warn', 'rdap_invalid_page_url', 'Skipped a domain registration lookup for an invalid page URL');
+        return;
+    }
+    void refreshDomainRegistration(hostname, {
+        getCryptoKey,
+        queueWrite: queueTelemetryWrite,
+        afterGradeChange: async (key) => {
+            if (key) await deriveUps(key);
+        },
+    }).catch(error => captureError('enrich', error, 'domain_registration_update_failed'));
+}
 
 /**
  * Supplies the worker-scoped helpers to the extracted page-analysis handler.

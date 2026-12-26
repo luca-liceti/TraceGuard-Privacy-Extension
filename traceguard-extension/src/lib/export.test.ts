@@ -172,4 +172,33 @@ describe('importAllData', () => {
         });
         await expect(importAllData(envelope, null)).rejects.toThrow('password-protected');
     });
+
+    it('restores valid domain registration cache entries and the domain age setting', async () => {
+        const backup = JSON.stringify({
+            settings: { domainAgeLookup: true },
+            domainRegistrationCache: {
+                'Example.com': { status: 'found', createdAt: 1_700_000_000_000, registrar: 'Example Registrar', checkedAt: 1_700_000_100_000 },
+                'bad.example': { status: 'unknown', checkedAt: 2 },
+                'nodate.example': { status: 'found', createdAt: null, registrar: null, checkedAt: 2 },
+                'null.example': null,
+            },
+        });
+
+        const restored = await importAllData(backup, null);
+        expect(restored).toEqual(expect.arrayContaining(['settings', 'domainRegistrationCache']));
+
+        const local = (await chrome.storage.local.get(null)) as Record<string, any>;
+        expect(local.settings.domainAgeLookup).toBe(true);
+        expect(local.domainRegistrationCache).toEqual({
+            'example.com': {
+                status: 'found',
+                createdAt: 1_700_000_000_000,
+                registrar: 'Example Registrar',
+                checkedAt: 1_700_000_100_000,
+            },
+        });
+
+        await expect(importAllData(JSON.stringify({ domainRegistrationCache: [] }), null))
+            .rejects.toThrow('invalid domain registration cache');
+    });
 });

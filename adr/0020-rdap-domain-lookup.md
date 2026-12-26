@@ -1,6 +1,6 @@
 # 0020. Domain registration lookups run on site load through RDAP
 
-**Status:** Proposed (plan and prototype only)
+**Status:** Accepted (built in v1.40.0 with the inline row)
 **Date:** 2026-12-25
 
 ## Context
@@ -58,7 +58,7 @@ date. The response body is bounded and parsed as JSON; no page content is involv
 already allow these requests from the service worker.
 
 **Disclosure moves with the feature.** `PRIVACY.md` and `PRIVACY_AND_PERMISSIONS.md` describe the
-new request when built: enabling the setting sends the domain of each visited site without cached
+new request: enabling the setting sends the domain of each visited site without cached
 data to that domain's registry, which can observe the request's network metadata including the IP
 address, while no page data, cookies, or history are sent. `README.md` and the store listing get the
 same note at release. No lookup happens while the setting is off.
@@ -74,6 +74,15 @@ same note at release. No lookup happens while the setting is off.
   through; owner and contact details are usually redacted and are not displayed or inferred.
 - **Every failure reports through diagnostics.** `logEvent` records lookup outcome, TLD, duration,
   and cache decision without full URLs; genuine parse or invariant bugs use `captureError`.
+- **Built:** the lookup lives in `src/background/rdap.ts`, the bootstrap script in
+  `scripts/build-rdap-bootstrap.js`, the bundled map in `src/assets/rdap-bootstrap.json`, the site
+  update in `src/background/domain-registration.ts`, and the setting under `domainAgeLookup`. Site
+  details uses the compact inline row chosen on December 26, 2026 (`DomainRegistrationDetails` in
+  `src/components/traceguard/domain-registration-details.tsx`). Tests in
+  `src/background/rdap.test.ts`, `src/background/domain-registration.test.ts`, and
+  `src/lib/domain-registration.test.ts` cover parsing, the cache TTLs and cap, backoff, and the
+  no-request cases. `.kg` and `.mg` are absent from the map because the IANA source lists only HTTP
+  endpoints for them.
 - **Prototype:** `footprint-preview.html` tab D
   (`src/components/traceguard/prototypes/site-registration.tsx`) shows the three states with demo
   data and makes no network request.

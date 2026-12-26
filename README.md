@@ -42,10 +42,14 @@ When you type personal info on a low-trust site, TraceGuard asks whether you tru
 
 Every analyzed site gets two separate grades from 0 to 100. They are never averaged:
 
-- **Safe from scams** uses reputation (60%) and sensitive form fields (40%). A site with a password, card, or SSN form and no rated privacy policy cannot score above 49. A page served over plain HTTP also caps at 49.
+- **Safe from scams** uses reputation (60%) and sensitive form fields (40%). When domain age is known, a domain younger than a year can lower it by at most 12 points; unknown age changes nothing and a domain a year or older adds no points. A site with a password, card, or SSN form and no rated privacy policy cannot score above 49. A page served over plain HTTP also caps at 49.
 - **Respects your data** uses tracking (35%), cookies (20%), fingerprinting (20%), and privacy policy (25%). A site with no privacy policy cannot score above 49. An unrated policy is left out and the other weights are rescaled.
 
-The side panel shows both grades next to one combined Website Safety Score. Rankings and activity logs also use the combined score, which weights reputation 25%, tracking 25%, cookies 15%, fingerprinting 15%, input fields 10%, and policy 10%. A page served over plain HTTP caps the combined score at 49, and a page with no privacy policy caps it at 79.
+The side panel shows both grades next to one combined Website Safety Score. Rankings and activity logs also use the combined score, which weights reputation 25%, tracking 25%, cookies 15%, fingerprinting 15%, input fields 10%, and policy 10%. A page served over plain HTTP caps the combined score at 49, and a page with no privacy policy caps it at 79. Domain age never changes Respects your data or the combined score.
+
+### Domain registration
+
+Domain age lookup is off by default. When you turn on **Look up domain age when I visit a site** in Privacy settings, TraceGuard reads the public RDAP record for each visited site's registrable domain over HTTPS. Site details then show the registration date and age, the registrar, and how the age affected Safe from scams. Only the domain is sent, with no cookies or credentials. Endings with no HTTPS registry, including `.kg` and `.mg`, read Not available. Saved facts stay on this device, are included in Export, and are removed by Clear data.
 
 ### Privacy Score
 
@@ -100,6 +104,7 @@ A master password you create derives a key that encrypts sensitive history with 
 Core analysis runs on your device. TraceGuard has no server of its own. These requests can leave your device or contact another program:
 
 - **ToS;DR per-site lookup** (off by default): sends one site domain to ToS;DR when you enable it.
+- **Domain age lookup** (off by default): sends one site's registrable domain to its public RDAP registry over HTTPS. The registry can see network metadata, including your IP address; no page data, cookies, or history are sent.
 - **ToS;DR catalog refresh** (on by default): fetches the same public ratings catalog for every user and includes no browsing data.
 - **Threat-feed updates** (always on): fetch signed phishing and malware domain lists. The request includes no browsing data.
 - **Local policy reports** (off by default): fetch up to four policy page candidates without cookies. If none has readable text, TraceGuard may briefly open one inactive tab, which can use your browser session and cookies. Policy text and the page address go only to Ollama on your device.

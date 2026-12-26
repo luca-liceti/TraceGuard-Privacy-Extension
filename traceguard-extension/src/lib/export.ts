@@ -28,6 +28,7 @@ import {
     importKey,
 } from './crypto';
 import { readSiteCacheStrict, replaceSiteCache, SITE_CACHE_PREFIX } from './site-cache';
+import { normalizeDomainRegistrationCache } from './domain-registration';
 import { normalizeSetupPointMarks } from './setup-points';
 import type { SiteRiskData } from './types';
 
@@ -250,6 +251,7 @@ const UserSettingsSchema = z.object({
     autoLockTimeout: z.number().finite().min(-1).max(10080).optional(),
     databaseRefreshDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7), z.literal(14), z.literal(30)]).optional(),
     enableCloudTosdr: z.boolean().optional(),
+    domainAgeLookup: z.boolean().optional(),
     enableLocalSummaries: z.boolean().optional(),
     localSummaryModel: z.string().max(100).optional(),
     enableLocalPolicyReports: z.boolean().optional(),
@@ -352,6 +354,14 @@ export async function importAllData(text: string, password: string | null): Prom
         // Known actions only: a backup from a newer version must not put an
         // unknown id into the card, where it could never be displayed or undone.
         plain.push(['setupPointMarks', normalizeSetupPointMarks(value)]);
+    }
+    if ('domainRegistrationCache' in data) {
+        const value = data.domainRegistrationCache;
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+            throw new Error('This backup contains an invalid domain registration cache.');
+        }
+        // Keep only entries with a valid status, creation date, and check time.
+        plain.push(['domainRegistrationCache', normalizeDomainRegistrationCache(value)]);
     }
 
     const session = await chrome.storage.session.get<{ cryptoKeyHex?: string }>('cryptoKeyHex');

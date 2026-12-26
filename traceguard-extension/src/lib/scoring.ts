@@ -118,6 +118,56 @@ export const MAX_SAFETY_UNVERIFIED_FORM = 49;
 /** A site with no privacy policy at all cannot get a good data grade. */
 export const MAX_DATA_WITHOUT_POLICY = 49;
 
+/**
+ * Domain age is an optional third factor in the safety grade only. It is
+ * asymmetric: an age score of 100 leaves the base score unchanged, and a
+ * younger domain can only lower it. See record 0021.
+ */
+export const DOMAIN_AGE_WEIGHT = 0.15;
+
+/** Age score bands. Older domains score higher; a year or older is neutral. */
+export const DOMAIN_AGE_SCORES = {
+    under30Days: 20,
+    under6Months: 50,
+    under12Months: 75,
+    yearOrMore: 100,
+} as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Converts a domain registration date into an age score, or null when the date
+ * is missing, invalid, or in the future. Bands: under 30 days 20, under 6
+ * months 50, under 12 months 75, a year or older 100. Calendar months are
+ * subtracted in UTC so a time zone or daylight saving shift cannot move a band.
+ */
+export function calculateDomainAgeScore(
+    createdAt: number | null | undefined,
+    now: number = Date.now(),
+): number | null {
+    if (typeof createdAt !== 'number' || !Number.isFinite(createdAt) || createdAt <= 0) return null;
+    if (!Number.isFinite(now) || createdAt > now) return null;
+    if (now - createdAt < 30 * DAY_MS) return DOMAIN_AGE_SCORES.under30Days;
+    const sixMonthsAgo = new Date(now);
+    sixMonthsAgo.setUTCMonth(sixMonthsAgo.getUTCMonth() - 6);
+    if (createdAt > sixMonthsAgo.getTime()) return DOMAIN_AGE_SCORES.under6Months;
+    const twelveMonthsAgo = new Date(now);
+    twelveMonthsAgo.setUTCMonth(twelveMonthsAgo.getUTCMonth() - 12);
+    if (createdAt > twelveMonthsAgo.getTime()) return DOMAIN_AGE_SCORES.under12Months;
+    return DOMAIN_AGE_SCORES.yearOrMore;
+}
+
+/** Names the age band for diagnostics and tests. */
+export function domainAgeBand(ageScore: number | null | undefined): string {
+    switch (ageScore) {
+        case DOMAIN_AGE_SCORES.under30Days: return 'under-30-days';
+        case DOMAIN_AGE_SCORES.under6Months: return 'under-6-months';
+        case DOMAIN_AGE_SCORES.under12Months: return 'under-12-months';
+        case DOMAIN_AGE_SCORES.yearOrMore: return 'year-or-more';
+        default: return 'unknown';
+    }
+}
+
 export interface SiteGrades {
     /** Safe from scams: 0 to 100. */
     safety: number;
@@ -140,7 +190,15 @@ export function calculateSiteGrades(breakdown: ScoreBreakdown, context: WssConte
     const input = validateScore(breakdown.input);
     const policy = validateScore(breakdown.policy);
 
-    const safetyWeighted = reputation * SAFETY_WEIGHTS.reputation + input * SAFETY_WEIGHTS.input;
+    const safetyBase = reputation * SAFETY_WEIGHTS.reputation + input * SAFETY_WEIGHTS.input;
+    const domainAgeScore = typeof context.domainAgeScore === 'number' && Number.isFinite(context.domainAgeScore)
+        ? Math.max(0, Math.min(100, context.domainAgeScore))
+        : null;
+    // Age can only lower the score. The factor is applied before the caps, so
+    // plain HTTP and an unverified form can still lower the result.
+    const safetyWeighted = domainAgeScore === null
+        ? safetyBase
+        : Math.min(safetyBase, safetyBase * (1 - DOMAIN_AGE_WEIGHT) + domainAgeScore * DOMAIN_AGE_WEIGHT);
     const policyUnrated = policy === POLICY_UNRATED_SCORE;
     const dataWeighted = policyUnrated
         ? (tracking * DATA_WEIGHTS.tracking + cookies * DATA_WEIGHTS.cookies + fingerprinting * DATA_WEIGHTS.fingerprinting) / (1 - DATA_WEIGHTS.policy)
@@ -170,14 +228,29 @@ export function isWeakGrade(grade: number | null | undefined): boolean {
     return typeof grade !== 'number' || !Number.isFinite(grade) || grade < SITE_GRADE_GOOD;
 }
 
-/** Grades stored on the site, or calculated from its detector breakdown for older entries. */
-export function siteGradesFor(site: Pick<SiteRiskData, 'breakdown' | 'safetyGrade' | 'dataGrade'> | null | undefined): { safety: number | null; data: number | null } {
+/**
+ * Grades stored on the site, or calculated from its detector breakdown for
+ * older entries. When the site has domain registration facts, the safety
+ * grade is recalculated from the stored creation date so every list, the
+ * Privacy Score, and site details use the same age band.
+ */
+export function siteGradesFor(
+    site: Pick<SiteRiskData, 'breakdown' | 'safetyGrade' | 'dataGrade' | 'secure' | 'domainRegistration'> | null | undefined,
+    now: number = Date.now(),
+): { safety: number | null; data: number | null } {
     if (!site) return { safety: null, data: null };
+    if (site.breakdown && site.domainRegistration) {
+        const grades = calculateSiteGrades(site.breakdown, {
+            secure: site.secure,
+            domainAgeScore: calculateDomainAgeScore(site.domainRegistration.createdAt, now),
+        });
+        return { safety: grades.safety, data: grades.data };
+    }
     if (typeof site.safetyGrade === 'number' && typeof site.dataGrade === 'number') {
         return { safety: site.safetyGrade, data: site.dataGrade };
     }
     if (!site.breakdown) return { safety: null, data: null };
-    const grades = calculateSiteGrades(site.breakdown);
+    const grades = calculateSiteGrades(site.breakdown, { secure: site.secure });
     return { safety: grades.safety, data: grades.data };
 }
 
@@ -185,6 +258,8 @@ export function siteGradesFor(site: Pick<SiteRiskData, 'breakdown' | 'safetyGrad
 export interface WssContext {
     /** False when the page was served over plain HTTP. Omit when unknown. */
     secure?: boolean;
+    /** Domain age score (0-100) from calculateDomainAgeScore. Null or omitted when unknown. */
+    domainAgeScore?: number | null;
 }
 
 const FINGERPRINTING_WEIGHTS: Record<string, number> = {

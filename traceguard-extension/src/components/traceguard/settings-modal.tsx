@@ -207,6 +207,7 @@ export function SettingsModal() {
     const [enablePIIDetection, setEnablePIIDetection] = useState(settings?.enablePIIDetection ?? true)
     const [weeklyDigest, setWeeklyDigest] = useState(settings?.weeklyDigest ?? true)
     const [enableCloudTosdr, setEnableCloudTosdr] = useState(settings?.enableCloudTosdr ?? false)
+    const [domainAgeLookup, setDomainAgeLookup] = useState(settings?.domainAgeLookup ?? false)
     const [enableLocalSummaries, setEnableLocalSummaries] = useState(settings?.enableLocalSummaries ?? false)
     const [localSummaryModel, setLocalSummaryModel] = useState(settings?.localSummaryModel ?? 'qwen3.5:0.8b')
     const [ollamaModels, setOllamaModels] = useState<string[]>([])
@@ -302,6 +303,7 @@ export function SettingsModal() {
         setEnablePIIDetection(s.enablePIIDetection ?? true)
         setWeeklyDigest(s.weeklyDigest ?? true)
         setEnableCloudTosdr(s.enableCloudTosdr ?? false)
+        setDomainAgeLookup(s.domainAgeLookup ?? false)
         setEnableLocalSummaries(s.enableLocalSummaries ?? false)
         setLocalSummaryModel(s.localSummaryModel ?? 'qwen3.5:0.8b')
         setEnableLocalPolicyReports(s.enableLocalPolicyReports ?? false)
@@ -351,6 +353,7 @@ export function SettingsModal() {
             enablePIIDetection,
             weeklyDigest,
             enableCloudTosdr,
+            domainAgeLookup,
             enableLocalSummaries,
             localSummaryModel,
             enableLocalPolicyReports,
@@ -399,6 +402,7 @@ export function SettingsModal() {
             enablePIIDetection: true,
             weeklyDigest: true,
             enableCloudTosdr: false,
+            domainAgeLookup: false,
             enableLocalSummaries: false,
             localSummaryModel: 'qwen3.5:0.8b',
             enableLocalPolicyReports: false,
@@ -418,6 +422,7 @@ export function SettingsModal() {
         setEnablePIIDetection(defaultPreferences.enablePIIDetection)
         setWeeklyDigest(defaultPreferences.weeklyDigest)
         setEnableCloudTosdr(defaultPreferences.enableCloudTosdr)
+        setDomainAgeLookup(defaultPreferences.domainAgeLookup)
         setEnableLocalSummaries(defaultPreferences.enableLocalSummaries)
         setLocalSummaryModel(defaultPreferences.localSummaryModel)
         setEnableLocalPolicyReports(defaultPreferences.enableLocalPolicyReports)
@@ -718,6 +723,23 @@ export function SettingsModal() {
                                 checked={enableCloudTosdr}
                                 onCheckedChange={(checked) => {
                                     setEnableCloudTosdr(checked)
+                                    handleChange()
+                                }}
+                            />
+                        </SettingItem>
+
+                        <SettingItem
+                            label={t("Look up domain age when I visit a site")}
+                            description={t("Read registration date and registrar from RDAP. Sends the site domain.")}
+                            note={t("The registry sees your IP address. Owner details are usually redacted.")}
+                            controlId="domain-age-toggle"
+                            controlOnMobileTop
+                        >
+                            <Switch
+                                id="domain-age-toggle"
+                                checked={domainAgeLookup}
+                                onCheckedChange={(checked) => {
+                                    setDomainAgeLookup(checked)
                                     handleChange()
                                 }}
                             />
@@ -1247,6 +1269,7 @@ export function SettingsModal() {
                             <ul className="list-disc space-y-1 pl-5">
                                 <li>{t("Local AI summaries send site and score details to Ollama locally.")}</li>
                                 <li>{t("Live Rating Lookup sends a domain to ToS;DR for missing or stale ratings.")}</li>
+                                <li>{t("Domain Age Lookup sends a domain to its public RDAP registry while the setting is on.")}</li>
                                 <li>{t("Local Policy Reports fetches up to four policy pages.")}</li>
                                 <li>{t("Policy text and page address go only to Ollama locally.")}</li>
                                 <li>{t("Policy hosts see request metadata, including your IP address.")}</li>

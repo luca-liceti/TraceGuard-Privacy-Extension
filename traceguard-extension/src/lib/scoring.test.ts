@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateFingerprintingScore, calculateSiteGrades, calculateTrackingScore, calculateWSS, explainWSS, isWeakGrade, MAX_DATA_WITHOUT_POLICY, MAX_SAFETY_UNVERIFIED_FORM, MAX_SAFETY_WITHOUT_HTTPS, MAX_WSS_WITHOUT_HTTPS, MAX_WSS_WITHOUT_POLICY, POLICY_MISSING_SCORE, POLICY_UNRATED_SCORE, siteGradesFor } from './scoring';
+import { calculateDomainAgeScore, calculateFingerprintingScore, calculateSiteGrades, calculateTrackingScore, calculateWSS, domainAgeBand, DOMAIN_AGE_SCORES, explainWSS, isWeakGrade, MAX_DATA_WITHOUT_POLICY, MAX_SAFETY_UNVERIFIED_FORM, MAX_SAFETY_WITHOUT_HTTPS, MAX_WSS_WITHOUT_HTTPS, MAX_WSS_WITHOUT_POLICY, POLICY_MISSING_SCORE, POLICY_UNRATED_SCORE, siteGradesFor } from './scoring';
 import type { ScoreBreakdown } from './types';
 
 const perfect: ScoreBreakdown = {
@@ -158,6 +158,94 @@ describe('calculateSiteGrades', () => {
         expect(grades.safety).toBe(100);
         expect(grades.data).toBeLessThan(100);
         expect(siteGradesFor(undefined)).toEqual({ safety: null, data: null });
+    });
+});
+
+describe('domain age factor', () => {
+    const NOW = Date.UTC(2026, 11, 26);
+    const DAY = 24 * 60 * 60 * 1000;
+    const monthsAgo = (months: number) => {
+        const date = new Date(NOW);
+        date.setUTCMonth(date.getUTCMonth() - months);
+        return date.getTime();
+    };
+
+    it('maps a creation date to the four bands', () => {
+        expect(calculateDomainAgeScore(NOW - 29 * DAY, NOW)).toBe(DOMAIN_AGE_SCORES.under30Days);
+        expect(calculateDomainAgeScore(NOW - 30 * DAY, NOW)).toBe(DOMAIN_AGE_SCORES.under6Months);
+        expect(calculateDomainAgeScore(monthsAgo(5), NOW)).toBe(DOMAIN_AGE_SCORES.under6Months);
+        expect(calculateDomainAgeScore(monthsAgo(6), NOW)).toBe(DOMAIN_AGE_SCORES.under12Months);
+        expect(calculateDomainAgeScore(monthsAgo(11), NOW)).toBe(DOMAIN_AGE_SCORES.under12Months);
+        expect(calculateDomainAgeScore(monthsAgo(12), NOW)).toBe(DOMAIN_AGE_SCORES.yearOrMore);
+        expect(calculateDomainAgeScore(monthsAgo(40), NOW)).toBe(DOMAIN_AGE_SCORES.yearOrMore);
+    });
+
+    it('treats a missing, invalid, or future date as unknown', () => {
+        expect(calculateDomainAgeScore(null, NOW)).toBeNull();
+        expect(calculateDomainAgeScore(undefined, NOW)).toBeNull();
+        expect(calculateDomainAgeScore(0, NOW)).toBeNull();
+        expect(calculateDomainAgeScore(NaN, NOW)).toBeNull();
+        expect(calculateDomainAgeScore(NOW + DAY, NOW)).toBeNull();
+        expect(domainAgeBand(null)).toBe('unknown');
+        expect(domainAgeBand(DOMAIN_AGE_SCORES.under30Days)).toBe('under-30-days');
+    });
+
+    it('lowers the safety grade by at most 12 points and leaves data grade alone', () => {
+        const base = calculateSiteGrades(perfect);
+        const young = calculateSiteGrades(perfect, { domainAgeScore: DOMAIN_AGE_SCORES.under30Days });
+        expect(base.safety).toBe(100);
+        expect(young.safety).toBe(88);
+        expect(base.safety - young.safety).toBeLessThanOrEqual(12);
+        expect(young.data).toBe(base.data);
+
+        const midBase = calculateSiteGrades({ ...perfect, reputation: 60 });
+        const midAged = calculateSiteGrades({ ...perfect, reputation: 60 }, { domainAgeScore: DOMAIN_AGE_SCORES.under30Days });
+        expect(midBase.safety).toBe(76);
+        expect(midAged.safety).toBe(68);
+        expect(midAged.data).toBe(midBase.data);
+    });
+
+    it('uses the weighted factor for the middle bands and never raises the grade', () => {
+        expect(calculateSiteGrades(perfect, { domainAgeScore: DOMAIN_AGE_SCORES.under12Months }).safety).toBe(96);
+        expect(calculateSiteGrades({ ...perfect, reputation: 0 }, { domainAgeScore: DOMAIN_AGE_SCORES.yearOrMore }).safety).toBe(40);
+        expect(calculateSiteGrades({ ...perfect, reputation: 0 }, { domainAgeScore: DOMAIN_AGE_SCORES.under30Days }).safety)
+            .toBeLessThan(40);
+    });
+
+    it('keeps unknown age neutral and applies existing caps after the factor', () => {
+        expect(calculateSiteGrades({ ...perfect, tracking: 10 }, { domainAgeScore: null }).safety).toBe(100);
+        expect(calculateSiteGrades({ ...perfect, tracking: 10 }).safety).toBe(100);
+        const insecure = calculateSiteGrades(perfect, { secure: false });
+        expect(insecure.safety).toBe(MAX_SAFETY_WITHOUT_HTTPS);
+        const insecureYoung = calculateSiteGrades(perfect, { secure: false, domainAgeScore: DOMAIN_AGE_SCORES.under30Days });
+        expect(insecureYoung.safety).toBe(MAX_SAFETY_WITHOUT_HTTPS);
+        const form = calculateSiteGrades(
+            { ...perfect, input: 0, policy: POLICY_UNRATED_SCORE },
+            { domainAgeScore: DOMAIN_AGE_SCORES.under30Days },
+        );
+        expect(form.safety).toBe(MAX_SAFETY_UNVERIFIED_FORM);
+    });
+
+    it('recalculates stored safety grades from domain registration facts', () => {
+        const createdAt = NOW - 14 * DAY;
+        const registration = { status: 'found' as const, createdAt, registrar: 'Example Registrar', checkedAt: NOW };
+        const grades = siteGradesFor({
+            breakdown: perfect,
+            safetyGrade: 100,
+            dataGrade: 100,
+            secure: true,
+            domainRegistration: registration,
+        }, NOW);
+        expect(grades).toEqual({ safety: 88, data: 100 });
+
+        const unknownAge = siteGradesFor({
+            breakdown: perfect,
+            safetyGrade: 100,
+            dataGrade: 100,
+            secure: true,
+            domainRegistration: { status: 'unavailable', createdAt: null, registrar: null, checkedAt: NOW },
+        }, NOW);
+        expect(unknownAge).toEqual({ safety: 100, data: 100 });
     });
 });
 

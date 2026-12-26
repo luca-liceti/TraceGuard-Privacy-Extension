@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { storage, readBuffer, writeBuffer } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
-import { calculateWSS, calculateSiteGrades, calculateTrackingScore, explainWSS, type WssContext } from '../../lib/scoring';
+import { calculateDomainAgeScore, calculateWSS, calculateSiteGrades, calculateTrackingScore, domainAgeBand, explainWSS, type WssContext } from '../../lib/scoring';
 import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
 import { calculateEnrichedCookieScore, mergeSiteObservation } from '../../lib/site-merge';
 import { checkReputation } from '../services/reputation';
@@ -287,6 +287,7 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // and the dashboard showed different grades from the side panel.
     const mergedSiteData = mergeSiteObservation(existingSite, siteData);
     const siteWss = mergedSiteData.wss;
+    const mergedDomainAgeScore = calculateDomainAgeScore(mergedSiteData.domainRegistration?.createdAt, now);
 
     // Save the updated site data. One shard is encrypted and written; the rest
     // of the cache is not touched. The daily cleanup alarm enforces the total cap.
@@ -496,6 +497,13 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
     // attaching a debugger. Note that a 100 here can mean a clean page or a
     // detector that threw and fell back to a neutral score.
     const explanation = explainWSS(finalScores, scoreContext);
+    logEvent('scoring', 'debug', 'domain_age_scored', 'Domain age factor evaluated for the safety grade', {
+        host: domain,
+        band: domainAgeBand(mergedDomainAgeScore),
+        ageScore: mergedDomainAgeScore,
+        included: mergedDomainAgeScore !== null,
+        fallback: mergedDomainAgeScore === null ? 'unknown-age' : null,
+    });
     logEvent('scoring', 'debug', 'page_analysis_complete', `${domain} scored ${siteWss}`, {
         host: domain,
         wss: siteWss,
@@ -503,6 +511,12 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
         safetyGrade: mergedSiteData.safetyGrade ?? siteWss,
         dataGrade: mergedSiteData.dataGrade ?? siteWss,
         siteGradeCaps: { safety: siteGrades.safetyCap, data: siteGrades.dataCap },
+        domainAge: {
+            band: domainAgeBand(mergedDomainAgeScore),
+            score: mergedDomainAgeScore,
+            included: mergedDomainAgeScore !== null,
+            fallback: mergedDomainAgeScore === null ? 'unknown-age' : null,
+        },
         isNewNavigation,
         detectorScores: {
             reputation: finalScores.reputation,

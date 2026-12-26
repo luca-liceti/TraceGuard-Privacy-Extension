@@ -111,4 +111,22 @@ describe('mergeSiteObservation', () => {
         expect(merged.enrichedDetails?.trackers.items.map(t => t.domain)).toEqual(['a.example', 'b.example']);
         expect(merged.detectionDetails?.input?.types).toEqual(['email']);
     });
+
+    it('keeps the newer domain registration facts and lowers the safety grade for a young domain', () => {
+        const oldFacts = { status: 'found' as const, createdAt: NOW - 800 * 86400000, registrar: 'Old', checkedAt: NOW - 5000 };
+        const newFacts = { status: 'found' as const, createdAt: NOW - 14 * 86400000, registrar: 'New', checkedAt: NOW };
+        const stored = site({ domainRegistration: oldFacts });
+        const incoming = site({ domainRegistration: newFacts });
+
+        const merged = mergeSiteObservation(stored, incoming, NOW);
+
+        expect(merged.domainRegistration).toEqual(newFacts);
+        expect(merged.safetyGrade).toBe(88);
+        expect(merged.dataGrade).toBe(100);
+
+        // A page observation with no facts must not erase saved ones.
+        const later = mergeSiteObservation(merged, site(), NOW + 1000);
+        expect(later.domainRegistration).toEqual(newFacts);
+        expect(later.safetyGrade).toBe(88);
+    });
 });

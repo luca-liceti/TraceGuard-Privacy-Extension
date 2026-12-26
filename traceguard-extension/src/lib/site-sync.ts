@@ -20,6 +20,9 @@ export function slimSiteData(site: SiteRiskData): SiteRiskData {
         secure: site.secure,
         breakdown: site.breakdown,
         lastAnalyzed: site.lastAnalyzed,
+        // Public registry facts and the grades they shaped, so the fallback
+        // current-site view shows the same numbers as the cached record.
+        domainRegistration: site.domainRegistration,
     };
 }
 

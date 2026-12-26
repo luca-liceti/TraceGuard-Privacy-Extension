@@ -138,10 +138,13 @@ traffic entirely, and no requests, cookies, or headers are recorded while paused
 whatever site the user opens, the observational `webRequest` listener needs the same scope to see
 third-party requests, and the service worker needs host access to fetch policy candidates.The manifest's `connect-src http: https:` allows the worker to contact policy hosts whose domains are
 not known in advance; it allows network connections, not remote scripts. The same broad host access
-also supports Ollama on localhost and Live Rating Lookup; the scheduled public-feed refreshes use
-fixed publisher hosts. Site analysis does not send
+also supports Ollama on localhost, Live Rating Lookup, and the optional Domain Age Lookup, which
+contacts each registry's HTTPS RDAP endpoint; the scheduled public-feed refreshes use fixed
+publisher hosts. Site analysis does not send
 ordinary browsing-analysis data to an external server, but optional network features are separate:
-Live Rating Lookup can send a domain to ToS;DR, and policy-page requests reach the policy hosts.
+Live Rating Lookup can send a domain to ToS;DR, Domain Age Lookup can send a registrable domain to
+its public RDAP registry over HTTPS (the registry sees network metadata, including the user's IP
+address, and no cookies or page data are sent), and policy-page requests reach the policy hosts.
 When the user enables Local Policy Reports, policy-page requests are made automatically for eligible
 unrated sites viewed in the popup or side panel when no saved report exists and a capable model is loaded. The static fetch omits cookies, but
 each policy host receives an ordinary request and can observe network metadata, including the user's

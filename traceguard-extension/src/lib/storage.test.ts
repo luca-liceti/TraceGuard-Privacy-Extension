@@ -441,16 +441,18 @@ describe('storage clear/reset paths', () => {
             siteCache: await encryptData(key, { 'a.com': { domain: 'a.com' } }),
             crossSiteExposure: await encryptData(key, { email: ['a.com'] }),
             siteClosures: await encryptData(key, { 'a.com': { closedAt: 5 } }),
+            domainRegistrationCache: { 'a.com': { status: 'found', createdAt: 1, registrar: 'Example', checkedAt: 2 } },
             state: { ups: 70, upsOpenSites: 4, upsOpenHandovers: 6, sitesAnalyzed: 1, trackersDetected: 0, piiEventsCount: 1 },
         });
 
         await storage.resetScore();
 
-        const res = await chrome.storage.local.get(['scoreHistory', 'siteCache', 'crossSiteExposure', 'siteClosures', 'state']);
+        const res = await chrome.storage.local.get(['scoreHistory', 'siteCache', 'crossSiteExposure', 'siteClosures', 'domainRegistrationCache', 'state']);
         expect(res.scoreHistory).toBeUndefined();
         expect(res.siteCache).toBeUndefined();
         expect(res.crossSiteExposure).toBeUndefined();
         expect(res.siteClosures).toBeUndefined();
+        expect(res.domainRegistrationCache).toBeUndefined();
         const state = res.state as { ups: number; upsOpenSites: number; upsOpenHandovers: number };
         expect(state.ups).toBe(100);
         expect(state.upsOpenSites).toBe(0);

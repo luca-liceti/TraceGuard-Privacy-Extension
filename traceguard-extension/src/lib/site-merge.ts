@@ -1,10 +1,12 @@
 import {
+    calculateDomainAgeScore,
     calculateFingerprintingScore,
     calculateSiteGrades,
     calculateTrackingScore,
     calculateWSS,
     type WssContext,
 } from './scoring';
+import { pickDomainRegistration } from './domain-registration';
 import { isStoppedBeforeLoading } from './tracker-status';
 import type {
     CookieDetail,
@@ -91,6 +93,7 @@ function choosePolicy(existing: SiteRiskData | undefined, incoming: SiteRiskData
 export function mergeSiteObservation(
     existing: SiteRiskData | undefined,
     incoming: SiteRiskData,
+    now: number = Date.now(),
 ): SiteRiskData {
     if (!existing) return incoming;
 
@@ -167,6 +170,10 @@ export function mergeSiteObservation(
     const existingPolicy = existing.detectionDetails?.policy;
     const incomingPolicy = incoming.detectionDetails?.policy;
 
+    // Public registration facts belong to the domain, not one page: keep the
+    // newer answer across merges, including a visit buffered while locked.
+    const domainRegistration = pickDomainRegistration(existing.domainRegistration, incoming.domainRegistration);
+
     const breakdown = {
         ...incoming.breakdown,
         tracking: trackingScore,
@@ -175,7 +182,10 @@ export function mergeSiteObservation(
         input: inputScore,
         policy: policyScore,
     };
-    const context: WssContext = { secure: incoming.secure ?? existing.secure };
+    const context: WssContext = {
+        secure: incoming.secure ?? existing.secure,
+        domainAgeScore: calculateDomainAgeScore(domainRegistration?.createdAt, now),
+    };
     const grades = calculateSiteGrades(breakdown, context);
 
     const mergedEnriched: EnrichedDetectionDetails | undefined = existingEnriched || incomingEnriched
@@ -252,6 +262,7 @@ export function mergeSiteObservation(
         dataGrade: grades.data,
         breakdown,
         secure: context.secure,
+        ...(domainRegistration ? { domainRegistration } : {}),
         detectionDetails: {
             ...existing.detectionDetails,
             ...incoming.detectionDetails,

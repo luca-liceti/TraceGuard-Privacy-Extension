@@ -190,6 +190,24 @@ export interface ScoreBreakdown {
     fingerprinting?: number;
 }
 
+/**
+ * Domain registration facts from RDAP. `found` has a usable registration
+ * date. `unavailable` means the registry has no usable date or no HTTPS
+ * endpoint. `error` is a failed lookup that may be retried after 24 hours; it
+ * keeps an earlier creation date when one was already known.
+ */
+export type DomainRegistrationStatus = 'found' | 'unavailable' | 'error';
+
+export interface DomainRegistration {
+    status: DomainRegistrationStatus;
+    /** Registration date in Unix ms, or null when unavailable. */
+    createdAt: number | null;
+    /** Registrar name, or null when unavailable. */
+    registrar: string | null;
+    /** When this answer was last checked or refreshed (Unix ms). */
+    checkedAt: number;
+}
+
 // =============================================================================
 // SITE RISK DATA
 // Complete information about a website's privacy analysis
@@ -222,6 +240,8 @@ export interface SiteRiskData {
     lastVisit?: number;          // Timestamp of last visit (optional)
     /** True when the latest page was served over HTTPS; older entries omit it. */
     secure?: boolean;
+    /** Public domain registration facts, when a lookup or cache answer exists. */
+    domainRegistration?: DomainRegistration;
     detectionDetails?: {         // Detailed findings from each detector (optional, kept for backward compatibility)
         tracking?: { count: number; known: number; suspicious: number };
         cookies?: { total: number; tracking: number; thirdParty: number };
@@ -292,6 +312,7 @@ export interface UserSettings {
     autoLockTimeout?: number;            // Vault auto-lock timeout in minutes (0 = never)
     databaseRefreshDays?: 0 | 1 | 3 | 7 | 14 | 30; // Background ratings-catalog refresh in days (0 = off)
     enableCloudTosdr?: boolean;          // Live rating updates toggle (runtime tosdr.org lookups)
+    domainAgeLookup?: boolean;           // Look up domain registration facts with RDAP on visits (off by default)
     enableLocalSummaries?: boolean;      // Send summary facts to the user's own localhost Ollama server (off by default)
     localSummaryModel?: string;          // Exact model name installed in Ollama (default qwen3.5:0.8b)
     enableLocalPolicyReports?: boolean;  // Allow automatic policy reports for viewed unrated sites via local Ollama (off by default)
@@ -397,6 +418,7 @@ export interface StorageSchema {
     siteClosures?: SiteClosureMap;                 // User marks for closed accounts or deleted data
     notifications?: NotificationEvent[];           // Alert notifications
     tosdr_cache?: Record<string, unknown>;         // Opt-in ToS;DR policy-lookup cache (domain → grade), plaintext
+    domainRegistrationCache?: Record<string, DomainRegistration>; // Opt-in RDAP answers, keyed by registrable domain, plaintext
     setupPointMarks?: SetupActionId[];             // Self-reported one-time privacy setup steps, plaintext
 }
 

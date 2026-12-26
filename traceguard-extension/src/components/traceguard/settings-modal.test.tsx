@@ -119,7 +119,7 @@ describe('settings modal', () => {
         expect(rowFor('Weekly digest')).not.toHaveClass('flex-col')
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Privacy/i }))
-        for (const label of ['Live Rating Lookup', 'Local AI Summaries', 'Local Policy Reports', 'Vault Auto-Lock']) {
+        for (const label of ['Live Rating Lookup', 'Look up domain age when I visit a site', 'Local AI Summaries', 'Local Policy Reports', 'Vault Auto-Lock']) {
             expect(rowFor(label), label).toHaveClass('flex-col')
         }
         for (const label of ['Extension Enabled', 'Personal Information Detection']) {
@@ -244,5 +244,18 @@ describe('settings modal', () => {
         const messages = [...region.querySelectorAll('p.font-medium')].map(node => node.textContent)
         expect(messages).toEqual(['late failure observed', 'earlier failure'])
         expect(within(reopened).getByText('2 errors')).toBeInTheDocument()
+    })
+
+    it('leaves domain age lookup off by default and saves it when turned on', async () => {
+        await open({})
+        const dialog = await screen.findByRole('dialog')
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Privacy/i }))
+        const toggle = within(dialog).getByRole('switch', { name: /Look up domain age when I visit a site/i })
+        expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+        fireEvent.click(toggle)
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }))
+
+        await waitFor(async () => expect((await storedSettings()).domainAgeLookup).toBe(true))
     })
 })

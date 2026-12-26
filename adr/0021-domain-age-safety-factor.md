@@ -1,6 +1,6 @@
 # 0021. Domain age can lower Safe from scams, and unknown age stays neutral
 
-**Status:** Proposed (plan and prototype only)
+**Status:** Accepted (built in v1.40.0)
 **Date:** 2026-12-25
 
 ## Context
@@ -92,6 +92,16 @@ disclosure, not persuasion.
   factor. That gap is accepted in exchange for never treating missing data as risk.
 - **Grades move only after a confirmed lookup.** Existing cached grades stay unchanged until a
   lookup succeeds and the site record is updated; with the setting off, nothing changes.
+- **Built:** `DOMAIN_AGE_WEIGHT`, `DOMAIN_AGE_SCORES`, `calculateDomainAgeScore`, and
+  `domainAgeBand` live in `src/lib/scoring.ts`; `calculateSiteGrades` applies the formula before
+  the caps, and `siteGradesFor` recalculates when a site has registration facts. `mergeSiteObservation`
+  keeps the newer facts, `refreshDomainRegistration` updates the site cache entry and reprices open
+  handovers, and `DomainRegistrationDetails` shows the factor line in site details. Background and
+  page-analysis diagnostics log `domain_age_scored` with the band, score, and unknown fallback.
+  Tests in `src/lib/scoring.test.ts`, `src/lib/site-merge.test.ts`,
+  `src/background/domain-registration.test.ts`, and
+  `src/components/traceguard/domain-registration-details.test.tsx` cover the bands, the 12-point
+  maximum drop, the neutral unknown case, the caps, and the lowered-grade wording.
 - **Prototype:** `footprint-preview.html` tab D
   (`src/components/traceguard/prototypes/site-registration.tsx`) shows established, new, and
   unknown examples with example grades.

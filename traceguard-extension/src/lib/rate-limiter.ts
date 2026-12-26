@@ -187,5 +187,8 @@ export class RateLimiter {
  * Pre-configured rate limiters for different APIs
  */
 export const rateLimiters = {
-    tosdr: new RateLimiter({ maxRequestsPerMinute: 10 })
+    tosdr: new RateLimiter({ maxRequestsPerMinute: 10 }),
+    // Registry lookups for domain age start at 10 per minute, matching the
+    // ToS;DR visit lookup. A 429 or 503 adds a separate backoff per registry.
+    rdap: new RateLimiter({ maxRequestsPerMinute: 10 })
 };

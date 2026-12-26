@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.40.0
+
+**What's new**
+
+- Site details now show a Domain registration block under Reputation when domain facts are saved: registration date and age, registrar, and how age affected Safe from scams.
+- Add an opt-in "Look up domain age when I visit a site" setting, off by default. When on, TraceGuard reads the public RDAP record for a site's registrable domain over HTTPS, sends only that domain with no cookies or credentials, and caches the answer locally for 30 days (errors retry after 24 hours). Endings with no HTTPS registry, including .kg and .mg, read Not available.
+- Domain age now counts only in Safe from scams and can only lower it: 20 under 30 days, 50 under 6 months, 75 under a year, and 100 at a year or older. The drop is at most 12 points, unknown age stays neutral, and Respects your data and the combined score do not change. Saved facts are included in Export and removed by Clear data and Reset.
+
 ## v1.39.0
 
 **What's new**

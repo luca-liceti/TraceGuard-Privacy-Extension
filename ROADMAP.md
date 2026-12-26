@@ -429,7 +429,7 @@ validation, and two failure modes per provider.
 
 # Track C: Domain registration data
 
-**Status, December 25, 2026: plan and prototype only.** Records
+**Status, December 26, 2026: built in v1.40.0.** Records
 [0020](adr/0020-rdap-domain-lookup.md) and [0021](adr/0021-domain-age-safety-factor.md) hold the
 decisions. The preview is `footprint-preview.html` tab D
 (`src/components/traceguard/prototypes/site-registration.tsx`).
@@ -454,13 +454,16 @@ combined WSS, Privacy Score, or the PII gate.
   100. Age counts 15% only when it is lower than the reputation-plus-forms score, so it can lower
   Safe from scams by at most 12 points and never raise it. Unknown age leaves the grade unchanged.
   The full table and formula are in record 0021.
-- **Disclosure.** `PRIVACY.md`, `PRIVACY_AND_PERMISSIONS.md`, `README.md`, and the store listing
-  must name the new request and its default-off setting before release.
+- **Disclosure.** `PRIVACY.md`, `PRIVACY_AND_PERMISSIONS.md`, and `README.md` name the new request
+  and its default-off setting; the store listing gets the same note at release.
 - **Not included.** Port 43 WHOIS, registrar scraping, owner or contact lookup, expiry reminders,
   a grade bonus for old domains, and any change to the combined WSS.
 
-**Estimate:** one to two weeks for the lookup, cache, scoring, UI, tests, and privacy copy; the
-prototype is already on this branch.
+**Built:** `src/background/rdap.ts`, `src/background/domain-registration.ts`, the generated
+`src/assets/rdap-bootstrap.json` (built by `scripts/build-rdap-bootstrap.js` and refreshed at
+release), scoring in `src/lib/scoring.ts`, and the inline row in
+`src/components/traceguard/domain-registration-details.tsx`. Tests cover parsing, cache TTLs and
+cap, backoff, no-request cases, the age bands and caps, and the site details wording.
 
 ---
 

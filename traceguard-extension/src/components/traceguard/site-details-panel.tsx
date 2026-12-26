@@ -52,6 +52,7 @@ import i18n from "@/lib/i18n";
 import { SectionTitle, SectionDescription, SummaryStat, InsightRow } from "./site-details-helpers";
 import { formatDisplayDate } from "./site-display";
 import { SiteGradesSummary } from "./site-grades";
+import { DomainRegistrationDetails } from "./domain-registration-details";
 
 // =============================================================================
 // TYPE HELPERS
@@ -893,9 +894,19 @@ export function SiteDetailsPanel({
                                         )}
                                     </div>
                                 )
-                            })() : (
+                                                        })() : (
                                 <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
-                                    {t("No safety warnings found for this site.")}</InsightRow>
+                                    {t("No safety warnings found for this site.")}
+                                </InsightRow>
+                            )}
+
+                            {siteData?.domainRegistration && (
+                                <DomainRegistrationDetails
+                                    registration={siteData.domainRegistration}
+                                    breakdown={siteData.breakdown}
+                                    secure={siteData.secure}
+                                    safety={grades.safety}
+                                />
                             )}
                         </div>
 

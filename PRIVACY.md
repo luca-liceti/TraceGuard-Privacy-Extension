@@ -46,10 +46,11 @@ history.
 
 ## External network requests
 
-TraceGuard is local-first. Live rating lookups and Local Policy Reports are optional. The per-site
-ToS;DR lookup is **off by default**; its public ratings-catalog refresh is **on by default for new
-installs** and runs on the schedule you choose. Signed threat-feed updates also run automatically;
-these shared catalog and threat-feed requests do not include the sites you visit.
+TraceGuard is local-first. Live rating lookups, domain age lookups, and Local Policy Reports are
+optional. The per-site ToS;DR lookup and the domain age lookup are **off by default**; the ToS;DR
+public ratings-catalog refresh is **on by default for new installs** and runs on the schedule you
+choose. Signed threat-feed updates also run automatically; these shared catalog and threat-feed
+requests do not include the sites you visit.
 
 - **Look up a site's rating when I visit it.** When enabled, TraceGuard sends the domain of a site
   that is missing from its local data, or whose rating is old, to ToS;DR to look up a
@@ -60,10 +61,23 @@ these shared catalog and threat-feed requests do not include the sites you visit
   choose. TraceGuard fetches ToS;DR's public ratings catalog. This request is the same for every
   user and does **not** include or reveal the sites you visit. It only updates ratings the extension
   already knows about.
+- **Look up domain age when I visit a site.** Off by default. When enabled, TraceGuard sends the
+  registrable domain of a visited site (for example `example.com` for `shop.example.com`) that has
+  no recent cached answer to that domain's public RDAP registry over HTTPS, to read its registration
+  date and registrar. The registry receives the domain and can observe the request's network
+  metadata, including your IP address. No account or key is used, and no page content, cookies,
+  history, or other browsing data are sent. Endings with no HTTPS registry, including `.kg` and
+  `.mg`, are marked Not available without a request. Turning the setting off stops new lookups;
+  already saved facts stay on this device and keep counting.
 
-Ratings returned by either request are cached locally in `tosdr_cache`, a plaintext map of domain to
-grade that holds no page data. If both ToS;DR options are off, ratings only change when a new version
-of the extension ships.
+Ratings returned by either ToS;DR request are cached locally in `tosdr_cache`, a plaintext map of
+domain to grade that holds no page data. If both ToS;DR options are off, ratings only change when a
+new version of the extension ships.
+
+Domain registration answers are cached locally in `domainRegistrationCache`, a plaintext map keyed
+by registrable domain that holds the status, registration date, registrar, and check time. Answers
+are reused for 30 days and errors retry after 24 hours. It holds no page data, is included in
+Export, and is removed by Clear data and Reset.
 
 - **Local AI summaries.** Off by default. If you turn it on, TraceGuard uses its existing website
   access permission to contact Ollama at `http://localhost:11434`. When you request a current-site
