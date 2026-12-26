@@ -292,7 +292,6 @@ export const es = [
   "Eliminar todos los datos de TraceGuard de este navegador.",
   "Eliminar los registros de actividad antiguos después de este periodo.",
   "Elimina todos los datos de TraceGuard de este navegador. No se puede deshacer.",
-  "Elimina todos los registros de actividad. Tu puntuación de privacidad se mantiene.",
   "La eliminación es posible, pero requiere pasos adicionales.",
   "La detección depende de listas locales y señales visibles. Que falte un rastreador o una valoración no demuestra que sea seguro. Comprueba cuándo se analizó el sitio por última vez y copia los diagnósticos desde Ajustes → Acerca de.",
   "Datos del directorio de {{date}}.",
@@ -797,4 +796,8 @@ export const es = [
   "{{action}}: {{points}} puntos",
   "{{date}} ({{age}})",
   "{{points}} de {{total}} puntos",
+  "Elimina todos los registros de actividad. Tu puntuación de privacidad y los resúmenes guardados de los sitios permanecen.",
+  "Aún no hay registros de actividad",
+  "Visita algunos sitios web y TraceGuard mostrará sus visitas aquí.",
+  "La búsqueda de edad del dominio está desactivada. Actívala en Ajustes para ver los datos de registro.",
 ];

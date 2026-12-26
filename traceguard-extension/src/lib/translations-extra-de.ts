@@ -292,7 +292,6 @@ export const de: Record<string, string> = {
   "Delete all TraceGuard data from this browser.": "Alle TraceGuard-Daten aus diesem Browser löschen.",
   "Delete old activity logs after this period.": "Alte Aktivitätsprotokolle nach diesem Zeitraum löschen.",
   "Deletes all TraceGuard data in this browser. Cannot be undone.": "Löscht alle TraceGuard-Daten in diesem Browser. Kann nicht rückgängig gemacht werden.",
-  "Deletes all activity logs. Your privacy score stays.": "Löscht alle Aktivitätsprotokolle. Dein Datenschutzscore bleibt.",
   "Deletion is possible, but it takes extra steps.": "Löschen ist möglich, erfordert aber zusätzliche Schritte.",
   "Detection depends on local lists and visible signals. A missing tracker or rating does not prove safety. Check when the site was last scanned, then copy diagnostics from Settings → About.": "Die Erkennung hängt von lokalen Listen und sichtbaren Signalen ab. Ein fehlender Tracker oder eine fehlende Bewertung beweist keine Sicherheit. Prüfe, wann die Website zuletzt gescannt wurde, und kopiere dann die Diagnose unter Einstellungen → Über.",
   "Directory data from {{date}}.": "Verzeichnisdaten vom {{date}}.",
@@ -797,4 +796,8 @@ export const de: Record<string, string> = {
   "{{action}}: {{points}} points": "{{action}}: {{points}} Punkte",
   "{{date}} ({{age}})": "{{date}} ({{age}})",
   "{{points}} of {{total}} points": "{{points}} von {{total}} Punkten",
+  "Deletes all activity logs. Your privacy score and saved site summaries stay.": "Löscht alle Aktivitätsprotokolle. Dein Datenschutzscore und gespeicherte Website-Zusammenfassungen bleiben.",
+  "No activity logs yet": "Noch keine Aktivitätsprotokolle",
+  "Visit some websites and TraceGuard will show their visits here.": "Besuche einige Websites und TraceGuard zeigt ihre Besuche hier an.",
+  "Domain age lookup is off. Turn it on in Settings to see registration facts.": "Die Domainaltersuche ist aus. Aktiviere sie in den Einstellungen, um Registrierungsdaten zu sehen.",
 };

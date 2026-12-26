@@ -292,7 +292,6 @@ export const fr: Record<string, string> = {
   "Delete all TraceGuard data from this browser.": "Supprimez toutes les données TraceGuard de ce navigateur.",
   "Delete old activity logs after this period.": "Supprimez les anciens journaux d'activité après cette période.",
   "Deletes all TraceGuard data in this browser. Cannot be undone.": "Supprime toutes les données TraceGuard de ce navigateur. Action irréversible.",
-  "Deletes all activity logs. Your privacy score stays.": "Supprime tous les journaux d'activité. Votre score de confidentialité reste inchangé.",
   "Deletion is possible, but it takes extra steps.": "La suppression est possible, mais elle demande des étapes supplémentaires.",
   "Detection depends on local lists and visible signals. A missing tracker or rating does not prove safety. Check when the site was last scanned, then copy diagnostics from Settings → About.": "La détection dépend des listes locales et des signaux visibles. Un traqueur ou une évaluation manquant ne prouve pas la sécurité. Vérifiez quand le site a été analysé pour la dernière fois, puis copiez les diagnostics depuis Paramètres → À propos.",
   "Directory data from {{date}}.": "Données de l'annuaire du {{date}}.",
@@ -797,4 +796,8 @@ export const fr: Record<string, string> = {
   "{{action}}: {{points}} points": "{{action}} : {{points}} points",
   "{{date}} ({{age}})": "{{date}} ({{age}})",
   "{{points}} of {{total}} points": "{{points}} sur {{total}} points",
+  "Deletes all activity logs. Your privacy score and saved site summaries stay.": "Supprime tous les journaux d'activité. Votre score de confidentialité et les résumés de sites enregistrés restent.",
+  "No activity logs yet": "Aucun journal d'activité pour le moment",
+  "Visit some websites and TraceGuard will show their visits here.": "Visitez quelques sites et TraceGuard affichera leurs visites ici.",
+  "Domain age lookup is off. Turn it on in Settings to see registration facts.": "La recherche d'âge du domaine est désactivée. Activez-la dans les paramètres pour voir les données d'enregistrement.",
 };

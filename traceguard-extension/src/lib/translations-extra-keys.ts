@@ -292,7 +292,6 @@ export const translationKeys = [
   "Delete all TraceGuard data from this browser.",
   "Delete old activity logs after this period.",
   "Deletes all TraceGuard data in this browser. Cannot be undone.",
-  "Deletes all activity logs. Your privacy score stays.",
   "Deletion is possible, but it takes extra steps.",
   "Detection depends on local lists and visible signals. A missing tracker or rating does not prove safety. Check when the site was last scanned, then copy diagnostics from Settings → About.",
   "Directory data from {{date}}.",
@@ -797,4 +796,8 @@ export const translationKeys = [
   "{{action}}: {{points}} points",
   "{{date}} ({{age}})",
   "{{points}} of {{total}} points",
+  "Deletes all activity logs. Your privacy score and saved site summaries stay.",
+  "No activity logs yet",
+  "Visit some websites and TraceGuard will show their visits here.",
+  "Domain age lookup is off. Turn it on in Settings to see registration facts.",
 ] as const;
