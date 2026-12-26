@@ -28,6 +28,7 @@ import {
     importKey,
 } from './crypto';
 import { readSiteCacheStrict, replaceSiteCache, SITE_CACHE_PREFIX } from './site-cache';
+import { normalizeSetupPointMarks } from './setup-points';
 import type { SiteRiskData } from './types';
 
 const PBKDF2_ITERATIONS = 600000;
@@ -342,6 +343,15 @@ export async function importAllData(text: string, password: string | null): Prom
             throw new Error('This backup contains an invalid rating cache.');
         }
         plain.push(['tosdr_cache', value]);
+    }
+    if ('setupPointMarks' in data) {
+        const value = data.setupPointMarks;
+        if (!Array.isArray(value)) {
+            throw new Error('This backup contains invalid setup point marks.');
+        }
+        // Known actions only: a backup from a newer version must not put an
+        // unknown id into the card, where it could never be displayed or undone.
+        plain.push(['setupPointMarks', normalizeSetupPointMarks(value)]);
     }
 
     const session = await chrome.storage.session.get<{ cryptoKeyHex?: string }>('cryptoKeyHex');

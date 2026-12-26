@@ -26,6 +26,7 @@ import { PageHeader } from "@/components/traceguard/page-header"
 import { EmptyFilterState, EmptyStateBody, EmptyStateCard } from "@/components/traceguard/empty-state"
 import { AccountDeletionDialog } from "@/components/traceguard/account-deletion-dialog"
 import { useDeletionDirectory } from "@/components/traceguard/use-deletion-directory"
+import { PrivacySetupPointsCard } from "@/components/traceguard/privacy-setup-points"
 import { MetricGrid, MetricItem } from "@/components/traceguard/metric-tile"
 import { StatusBadge } from "@/components/traceguard/status-badge"
 import { TABLE_EDGE_CLASS, TableFooter, TableSearch, TableToolbar } from "@/components/traceguard/table-chrome"
@@ -965,6 +966,9 @@ export default function ExposurePage() {
                     </Tabs>
                 </Card>
             )}
+            {/* Fixed, self-reported setup checklist at the bottom of the page.
+                Separate from the Privacy Score and site grades (record 0019). */}
+            <PrivacySetupPointsCard />
             <AccountDeletionDialog
                 open={deletionOpen}
                 onOpenChange={setDeletionOpen}

@@ -25,6 +25,7 @@
 // 'blockedByBrowser' rather than 'blocked': the browser or another extension
 // stopped the request, never TraceGuard. See lib/tracker-status.ts.
 import type { LoadStatus, RequestStatus } from './tracker-status';
+import type { SetupActionId } from './setup-points';
 
 // =============================================================================
 // ENRICHED DETECTION DETAIL TYPES
@@ -396,6 +397,7 @@ export interface StorageSchema {
     siteClosures?: SiteClosureMap;                 // User marks for closed accounts or deleted data
     notifications?: NotificationEvent[];           // Alert notifications
     tosdr_cache?: Record<string, unknown>;         // Opt-in ToS;DR policy-lookup cache (domain → grade), plaintext
+    setupPointMarks?: SetupActionId[];             // Self-reported one-time privacy setup steps, plaintext
 }
 
 // =============================================================================

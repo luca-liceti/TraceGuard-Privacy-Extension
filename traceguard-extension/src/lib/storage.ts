@@ -47,6 +47,12 @@ import { encryptData, decryptDataStrict, generateAesKey, exportKey, importKey, D
 import { captureError, logEvent } from './diagnostics';
 import { MAX_EXPOSURE_DOMAINS_PER_TYPE, trimExposureDomains } from './exposure';
 import { removeSiteCache } from './site-cache';
+import {
+    normalizeSetupPointMarks,
+    setupPointsEarned,
+    SETUP_POINTS_STORAGE_KEY,
+    type SetupActionId,
+} from './setup-points';
 
 // =============================================================================
 // IN-MEMORY BUFFER (vault locked)
@@ -463,16 +469,36 @@ export const storage = {
         ]);
     },
 
+    // Privacy setup points: fixed, self-reported one-time marks stored as a
+    // plaintext list of known setup action ids. They never affect any score.
+    getSetupPointMarks: async (): Promise<SetupActionId[]> => {
+        const result = await chrome.storage.local.get(SETUP_POINTS_STORAGE_KEY);
+        return normalizeSetupPointMarks(result[SETUP_POINTS_STORAGE_KEY]);
+    },
+
+    // Stores the marks in display order. Only known actions are saved.
+    setSetupPointMarks: async (marks: readonly SetupActionId[]): Promise<SetupActionId[]> => {
+        const normalized = normalizeSetupPointMarks(marks);
+        await storage.set({ setupPointMarks: normalized });
+        logEvent('storage', 'debug', 'setup_point_marks_saved', 'Privacy setup marks saved', {
+            count: normalized.length,
+            points: setupPointsEarned(normalized),
+        });
+        return normalized;
+    },
+
     // Resets the privacy score and wipes browsing-history-derived data.
     resetScore: async (): Promise<void> => {
         // The derived score reads crossSiteExposure, the journal, and the PII
         // events, so all three are cleared together. Removing only some would
-        // leave the score disagreeing with the ledger.
+        // leave the score disagreeing with the ledger. Setup marks are cleared
+        // with the same reset, as record 0019 requires.
         await chrome.storage.local.remove([
             'scoreHistory',
             'crossSiteExposure',
             'piiDetections',
             'siteClosures',
+            'setupPointMarks',
         ]);
         await removeSiteCache();
         await chrome.storage.session.remove([

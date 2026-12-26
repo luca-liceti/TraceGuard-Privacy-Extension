@@ -310,14 +310,16 @@ ratings remain blocked from shipping until the calibration against known ToS;DR 
 
 ## A4. Privacy setup points
 
-**Status, December 25, 2026: plan and prototype only.** Record
-[0019](adr/0019-one-time-setup-points.md) holds the decision. The preview is
-`footprint-preview.html` tab C (`src/components/traceguard/prototypes/footprint-points.tsx`).
+**Status, December 26, 2026: built in v1.39.0.** Record
+[0019](adr/0019-one-time-setup-points.md) holds the decision. The card uses the grouped grid chosen
+from the preview (`footprint-preview.html` tab C,
+`src/components/traceguard/prototypes/footprint-points.tsx`).
 
 - **Placement and shape.** A new card at the bottom of `/exposure`, below the Sites, Tracker
-  companies, and Traffic card. It is a 3 by 3 grid of toggle tiles, not a list or table, because
-  the page already has many lists. Each tile names one setup action, an example, and its points.
-  The header shows "x of 100 points" with a slim progress bar.
+  companies, and Traffic card. It is a grouped grid of nine toggle tiles, in three labelled groups
+  of three, not a list or table, because the page already has many lists. Each tile names one setup
+  action, an example, and its points. Each group shows its own progress, and the header shows
+  "x of 100 points" with a slim progress bar.
 - **Fixed actions.** Content blocker 20, browser tracker limits 15, password manager 15, filtered
   DNS 10, third-party cookies off 10, email alias 10, masked card 10, close an old account 5, and
   private search engine 5. Total 100. The full table is in record 0019.
@@ -329,9 +331,10 @@ ratings remain blocked from shipping until the calibration against known ToS;DR 
   Clear data and Reset.
 - **Classification.** Points and progress are Persuasion on a dashboard, not a decision-point
   change. Marks, undo, and local storage are Entitlement. The score-separation line is Context.
-- **Next step.** When accepted, add the card to `src/components/traceguard/pages/exposure.tsx`,
-  storage and export/clear wiring, release translation strings, and tests for the fixed total and
-  toggling.
+- **Built.** `PrivacySetupPointsCard` in `src/components/traceguard/privacy-setup-points.tsx`
+  renders at the bottom of `src/components/traceguard/pages/exposure.tsx`. Marks live in
+  `chrome.storage.local` under `setupPointMarks`, are included in Export, and clear with Clear data
+  and Reset Privacy Score. Locale translations wait for release preparation.
 
 ---
 

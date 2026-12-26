@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.39.0
+
+**What's new**
+
+- Your Footprint now has a Privacy setup points card at the bottom. Mark nine one-time setup steps you have done to earn up to 100 points, grouped into trackers, accounts, and exposure, with progress for each group. Select a marked tile again to undo it. Marks stay on this device, are included in Export, and do not change your Privacy Score or site grades.
+
 ## v1.38.1
 
 **What's new**

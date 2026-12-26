@@ -1,6 +1,6 @@
 # 0019. Setup points are one-time, self-reported, and separate from scores
 
-**Status:** Proposed (plan and prototype only)
+**Status:** Accepted (built in v1.39.0 with the grouped grid)
 **Date:** 2026-12-25
 
 ## Context
@@ -19,9 +19,12 @@ self-reported. The dashboard already has many lists, so the user asked for no ne
 
 **Privacy setup points are a fixed, one-time checklist of nine setup actions, marked by the user.**
 The card sits at the bottom of Your Footprint, below the Sites, Tracker companies, and Traffic
-card, and is a 3 by 3 grid of toggle tiles, not a list or table. Each tile shows an icon, the
-action, an example, and its point value. A marked tile shows a check and "Marked by you". The card
-header shows the total, "x of 100 points", with a slim progress bar.
+card, and is a grouped grid of nine toggle tiles, not a list or table. The tiles form three
+labelled groups of three ("Block trackers", "Protect your accounts", "Reduce your exposure"), and
+each group shows its own progress. Each tile shows an icon, the action, an example, and its point
+value. A marked tile shows a check and "Marked by you" in place of the example. The card header
+shows the total, "x of 100 points", with a slim progress bar. This grouped layout is the design
+chosen from the three preview options on December 26, 2026.
 
 | Action | Example | Points |
 |---|---|---|
@@ -62,10 +65,14 @@ scores is Context. Nothing in the card is Decoration.
 - **This is not the reward loop record 0013 removed.** No record is deleted, no score rises, and
   nothing can be farmed: the total is capped at 100 and each action counts once. The rule on
   streaks and repeatable loops in `ROADMAP.md` stays in force.
-- **Future work:** when the prototype is accepted, add the card to
-  `src/components/traceguard/pages/exposure.tsx`, a storage key with export, clear, and reset
-  wiring, literal `t()` strings for release translation, and tests that the actions sum to 100 and
-  that a second click removes the points. The preview lives in `footprint-preview.html` tab C
+- **Built:** the card is `PrivacySetupPointsCard` in
+  `src/components/traceguard/privacy-setup-points.tsx`, rendered at the bottom of
+  `src/components/traceguard/pages/exposure.tsx`. Marks live under `setupPointMarks`, are saved by
+  `storage.setSetupPointMarks`, are included in Export, and are removed by Clear data and Reset
+  Privacy Score. Tests in `src/lib/setup-points.test.ts` and
+  `src/components/traceguard/privacy-setup-points.test.tsx` check the fixed 100-point total, group
+  progress, and that a second click removes the points. The grouped layout is the shipped design;
+  the three-option preview is in `footprint-preview.html` tab C
   (`src/components/traceguard/prototypes/footprint-points.tsx`).
 - **The action list and total are fixed in the first version.** Changing them is a product change,
   not a user setting.
