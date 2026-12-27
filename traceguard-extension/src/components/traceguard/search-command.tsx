@@ -24,6 +24,8 @@ import {
   HelpCircle,
   Power,
   Settings,
+  FileText,
+  Sparkles,
 } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { toast } from "@/components/ui/toast"
@@ -352,6 +354,18 @@ export function SearchCommand() {
               <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Look up domain age when I visit a site")}</span>
             </CommandItem>
+            <CommandItem value="live rating lookup tosdr community ratings cloud" onSelect={() => openSettings("privacy")}>
+              <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Live Rating Lookup")}</span>
+            </CommandItem>
+            <CommandItem value="local ai summaries ollama overview summary" onSelect={() => openSettings("privacy")}>
+              <Sparkles className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Local AI Summaries")}</span>
+            </CommandItem>
+            <CommandItem value="local policy reports ollama policy report" onSelect={() => openSettings("privacy")}>
+              <FileText className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span>{t("Local Policy Reports")}</span>
+            </CommandItem>
             <CommandItem value="vault auto-lock auto lock timeout" onSelect={() => openSettings("privacy")}>
               <Lock className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Vault Auto-Lock")}</span>
@@ -402,7 +416,7 @@ export function SearchCommand() {
               <HardDrive className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Storage Used")}</span>
             </CommandItem>
-            <CommandItem value="about version info traceguard extension" onSelect={() => openSettings("about")}>
+            <CommandItem value="about version info traceguard extension diagnostics errors developer mode" onSelect={() => openSettings("about")}>
               <Info className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("About TraceGuard")}</span>
             </CommandItem>
