@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.2
+
+**What was fixed**
+
+- The website address in the personal-info warning card now stays together on one line instead of breaking after two letters.
+
 ## v1.41.1
 
 **What was fixed**

@@ -156,7 +156,8 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
         .tg-domain {
             font-weight: 600;
             color: ${p.cardForeground};
-            word-break: break-all;
+            overflow-wrap: anywhere;
+            word-break: normal;
         }
         .tg-actions {
             display: flex;
