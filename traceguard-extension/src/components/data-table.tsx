@@ -711,14 +711,15 @@ export function DataTable({
       </CardHeader>
       <CardContent className="p-0">
       {/* ── Toolbar ──────────────────────────────────────────────────────── */}
-      <TableToolbar>
+      <TableToolbar className="flex-row flex-nowrap items-center sm:flex-nowrap">
         <TableSearch
           value={domainFilter}
           onChange={setDomainFilter}
           placeholder={t("Search sites...")}
           ariaLabel={t("Search sites")}
+          className="w-auto min-w-0 flex-1 sm:w-auto"
         />
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Button
             variant="outline"
             size="sm"
