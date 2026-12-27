@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.3
+
+**What was fixed**
+
+- The website address in the personal-info warning card never splits across lines. The card widens up to 480px to fit a long address, then shrinks the text, and only cuts the address with an ellipsis when it still does not fit. The full address stays in a tooltip.
+
 ## v1.41.2
 
 **What was fixed**

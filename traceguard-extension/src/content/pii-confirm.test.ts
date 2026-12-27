@@ -50,6 +50,14 @@ describe('PII confirmation card', () => {
             const secondary = shadow?.querySelector('.tg-btn-secondary') as HTMLButtonElement | null;
             expect(primary?.textContent).toBe('Keep warning me');
             expect(secondary?.textContent).toBe('Trust this site');
+
+            const domain = shadow?.querySelector('.tg-domain') as HTMLElement | null;
+            expect(domain?.textContent).toBe('alpha-site.com');
+            expect(domain?.title).toBe('alpha-site.com');
+            const css = shadow?.querySelector('style')?.textContent ?? '';
+            expect(css).toContain('white-space: nowrap');
+            expect(css).not.toContain('word-break: break-all');
+            expect(css).not.toContain('overflow-wrap: anywhere');
         } finally {
             capture.restore();
         }

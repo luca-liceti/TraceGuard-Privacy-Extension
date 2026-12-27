@@ -72,7 +72,7 @@ const CARD_SHADOWS: Record<ContentThemeName, string> = {
 // CARD
 // ---------------------------------------------------------------------------
 
-function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
+function buildCard(data: PIIConfirmData, theme: ContentThemeName): { host: HTMLElement; fitDomain: () => void } {
     const p = CONTENT_THEME_PALETTES[theme];
     const cardShadow = CARD_SHADOWS[theme];
     const host = document.createElement('div');
@@ -92,6 +92,7 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
             right: 16px;
             z-index: 2147483647;
             width: min(340px, calc(100vw - 32px));
+            max-width: calc(100vw - 32px);
             box-sizing: border-box;
             overflow-wrap: break-word;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -156,8 +157,18 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
         .tg-domain {
             font-weight: 600;
             color: ${p.cardForeground};
-            overflow-wrap: anywhere;
-            word-break: normal;
+            white-space: nowrap;
+        }
+        .tg-domain-note {
+            white-space: nowrap;
+        }
+        .tg-domain-clip {
+            display: inline-block;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: bottom;
         }
         .tg-actions {
             display: flex;
@@ -253,15 +264,14 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
 
     header.append(titleRow, closeBtn);
 
+    const domainSpan = document.createElement('span');
+    domainSpan.className = 'tg-domain';
+    domainSpan.textContent = data.domain;
+    domainSpan.title = data.domain;
+
     const body = document.createElement('p');
     body.className = 'tg-body';
-    body.append(
-        text.bodyPrefix,
-        ' ',
-        (() => { const s = document.createElement('span'); s.className = 'tg-domain'; s.textContent = data.domain; return s; })(),
-        ' ',
-        text.bodySuffix
-    );
+    body.append(text.bodyPrefix, ' ', domainSpan, ' ', text.bodySuffix);
 
     const actions = document.createElement('div');
     actions.className = 'tg-actions';
@@ -301,6 +311,30 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
     }
 
     shadow.append(style, card);
+
+    // The address never wraps. Widen the card to fit a long address, shrink the
+    // address text next, and only clip with an ellipsis when it is wider than
+    // the screen even at the smallest size.
+    const fitDomain = () => {
+        const naturalWidth = domainSpan.getBoundingClientRect().width;
+        if (naturalWidth <= body.clientWidth) return;
+        const viewportMax = Math.max(window.innerWidth - 32, 0);
+        const maxCardWidth = Math.min(viewportMax, 480);
+        const padding = card.offsetWidth - body.clientWidth;
+        if (maxCardWidth > card.offsetWidth) {
+            const target = Math.min(maxCardWidth, Math.ceil(naturalWidth + padding) + 1);
+            card.style.width = `${Math.max(target, card.offsetWidth)}px`;
+        }
+        let fontSize = 13;
+        while (domainSpan.getBoundingClientRect().width > body.clientWidth && fontSize > 9) {
+            fontSize -= 0.5;
+            domainSpan.style.fontSize = `${fontSize}px`;
+        }
+        if (domainSpan.getBoundingClientRect().width > body.clientWidth) {
+            domainSpan.style.fontSize = '';
+            domainSpan.classList.add('tg-domain-clip');
+        }
+    };
 
     // --- Wire up the actions -------------------------------------------------
 
@@ -347,19 +381,34 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): HTMLElement {
         confirmBtn.disabled = true;
         notifyBackground(true);
         confirmBtn.textContent = text.added;
-        note.textContent = text.addedNote.replace('{{domain}}', data.domain);
+        note.textContent = '';
+        const parts = text.addedNote.split('{{domain}}');
+        if (parts.length === 2) {
+            const noteDomain = document.createElement('span');
+            noteDomain.className = 'tg-domain-note';
+            noteDomain.textContent = data.domain;
+            noteDomain.title = data.domain;
+            note.append(parts[0], noteDomain, parts[1]);
+            if (noteDomain.getBoundingClientRect().width > note.clientWidth) {
+                noteDomain.classList.add('tg-domain-clip');
+            }
+        } else {
+            note.textContent = text.addedNote.replace('{{domain}}', data.domain);
+        }
         // Keep the confirmation visible briefly, then dismiss.
         setTimeout(remove, 2000);
     });
 
-    return host;
+    return { host, fitDomain };
 }
 
 /** Shows the confirmation card, replacing any existing one. */
 export async function showPIIConfirmCard(data: PIIConfirmData): Promise<void> {
     hidePIIConfirmCard();
     const theme = await resolveContentTheme();
-    document.body.appendChild(buildCard(data, theme));
+    const { host, fitDomain } = buildCard(data, theme);
+    document.body.appendChild(host);
+    fitDomain();
 }
 
 /** Removes the confirmation card if it's visible. */
