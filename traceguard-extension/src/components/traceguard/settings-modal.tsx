@@ -123,6 +123,7 @@ function SettingItem({
     note,
     controlId,
     controlOnMobileTop = false,
+    controlBeside = false,
     stacked = false,
     tone = "default",
     children
@@ -138,6 +139,8 @@ function SettingItem({
     controlId?: string
     /** Keep compact controls such as switches beside their label on phones. */
     controlOnMobileTop?: boolean
+    /** Keep a single select beside the text on wider screens, even with a long description. */
+    controlBeside?: boolean
     /** Force wide or action controls below the description at every viewport width. */
     stacked?: boolean
     /** Destructive rows keep the shared row layout with the danger border. */
@@ -145,7 +148,7 @@ function SettingItem({
     children: React.ReactNode
 }) {
     const destructive = tone === "destructive"
-    const shouldStack = stacked || (description?.length ?? 0) > 60 || (note?.length ?? 0) > 60
+    const shouldStack = !controlBeside && (stacked || (description?.length ?? 0) > 60 || (note?.length ?? 0) > 60)
     const labelNode = (
         <Label id={labelId} htmlFor={controlId} className={`text-base font-medium${destructive ? " text-destructive" : ""}`}>{label}</Label>
     )
@@ -159,6 +162,15 @@ function SettingItem({
             )}
         </>
     )
+
+    if (controlBeside) {
+        return (
+            <div className={`grid grid-cols-1 gap-3 rounded-lg border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-x-6${destructive ? " border-destructive/50" : ""}`}>
+                <div className="min-w-0 space-y-0.5">{labelNode}{detailsNode}</div>
+                <div className="flex min-w-0 max-w-full [&>*]:max-w-full sm:justify-end">{children}</div>
+            </div>
+        )
+    }
 
     if (controlOnMobileTop && !shouldStack) {
         return (
@@ -644,7 +656,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Theme")}
                             description={t("Choose between light, dark, or system theme")}
-                            stacked
+                            controlBeside
                         >
                             <Select
                                 value={themeLocal}
@@ -667,7 +679,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Display Mode")}
                             description={t("How TraceGuard opens when you click the extension icon")}
-                            stacked
+                            controlBeside
                         >
                             <Select
                                 value={displayMode}
@@ -848,7 +860,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Vault Auto-Lock")}
                             description={t("Lock the vault after the selected period without activity")}
-                            stacked
+                            controlBeside
                         >
                             <Select
                                 value={autoLockTimeout.toString()}
@@ -889,7 +901,7 @@ export function SettingsModal() {
                                         ? t("Critical and warning alerts. Up to five system alerts per session.")
                                         : t("All alert levels. Up to five system alerts per session.")
                             }
-                            stacked
+                            controlBeside
                         >
                             <Select
                                 value={notificationLevel}
@@ -912,7 +924,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Safety Threshold")}
                             description={t("Warn below this safety score. Scores of 20 or lower stay critical.")}
-                            stacked
+                            controlBeside
                         >
                             <Select
                                 value={String(wssThreshold)}
@@ -1083,7 +1095,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Data Retention")}
                             description={t("Delete old activity logs after this period.")}
-                            stacked
+                            controlBeside
                         >
                             <Select
                                 value={String(logRetentionDays)}
@@ -1109,7 +1121,7 @@ export function SettingsModal() {
                         <SettingItem
                             label={t("Ratings Refresh")}
                             description={t("Refresh the ratings catalog on this schedule. Sends no visited sites.")}
-                            stacked
+                            controlBeside
                             note={databaseRefreshDays === 0 ? t("Off: ratings update only when the extension updates.") : undefined}
                         >
                             <Select value={String(databaseRefreshDays)} onValueChange={(value) => {

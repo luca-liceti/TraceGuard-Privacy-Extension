@@ -98,7 +98,7 @@ describe('settings modal', () => {
         expect(within(clearCard).getByRole('button', { name: 'Reset Privacy Score' })).not.toHaveClass('w-full')
     })
 
-    it('stacks long-description and wide-control setting rows at desktop widths', async () => {
+    it('puts select controls beside their text and stacks long switch rows at desktop widths', async () => {
         await open({})
         const dialog = await screen.findByRole('dialog')
         const rowFor = (label: string) => {
@@ -106,20 +106,27 @@ describe('settings modal', () => {
             expect(card, label).not.toBeNull()
             return card as HTMLElement
         }
+        const expectBeside = (label: string) => {
+            const card = rowFor(label)
+            expect(card, label).toHaveClass('sm:grid-cols-[minmax(0,1fr)_auto]')
+            expect(card, label).not.toHaveClass('flex-col')
+        }
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Appearance/i }))
         for (const label of ['Theme', 'Display Mode']) {
-            expect(rowFor(label), label).toHaveClass('flex-col')
+            expectBeside(label)
+            expect(within(rowFor(label)).getByRole('combobox')).toBeInTheDocument()
         }
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Notifications/i }))
         for (const label of ['Alert Level', 'Safety Threshold']) {
-            expect(rowFor(label), label).toHaveClass('flex-col')
+            expectBeside(label)
         }
         expect(rowFor('Weekly digest')).not.toHaveClass('flex-col')
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Privacy/i }))
-        for (const label of ['Live Rating Lookup', 'Look up domain age when I visit a site', 'Local AI Summaries', 'Local Policy Reports', 'Vault Auto-Lock']) {
+        expectBeside('Vault Auto-Lock')
+        for (const label of ['Live Rating Lookup', 'Look up domain age when I visit a site', 'Local AI Summaries', 'Local Policy Reports']) {
             expect(rowFor(label), label).toHaveClass('flex-col')
         }
         for (const label of ['Extension Enabled', 'Personal Information Detection']) {
@@ -129,7 +136,7 @@ describe('settings modal', () => {
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Data/i }))
         for (const label of ['Data Retention', 'Ratings Refresh']) {
-            expect(rowFor(label), label).toHaveClass('flex-col')
+            expectBeside(label)
         }
     })
 

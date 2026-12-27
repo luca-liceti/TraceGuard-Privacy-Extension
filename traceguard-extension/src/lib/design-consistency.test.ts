@@ -142,10 +142,10 @@ describe("design consistency guards", () => {
     it("keeps settings rows on the shared SettingItem shell", () => {
         const settings = read("src/components/traceguard/settings-modal.tsx")
         expect(settings).toContain("function SettingItem")
-        // Two layout branches in SettingItem, the About version info box, and
+        // Three layout branches in SettingItem, the About version info box, and
         // the Diagnostics error panel. Any other inline row shell means a
         // settings row bypassed SettingItem.
-        expect(settings.match(/rounded-lg border bg-card p-4/g) ?? []).toHaveLength(4)
+        expect(settings.match(/rounded-lg border bg-card p-4/g) ?? []).toHaveLength(5)
         expect(settings.match(/<Label\b/g) ?? []).toHaveLength(1)
     })
 

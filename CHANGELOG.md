@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.5
+
+**What was fixed**
+
+- Settings dropdowns now sit to the right of their label and description on wider windows instead of under the description. On phones they still stack below the text.
+
 ## v1.41.4
 
 **What was fixed**
