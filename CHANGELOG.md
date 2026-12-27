@@ -4,9 +4,35 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 
 ## v1.41.5
 
+**What's new**
+
+- Your Footprint now has a Privacy setup points card at the bottom. Mark nine one-time setup steps you have done to earn up to 100 points, grouped into trackers, accounts, and exposure, with progress for each group. Select a marked tile again to undo it. Marks stay on this device, are included in Export, and do not change your Privacy Score or site grades.
+- Site details and the side panel now show a Domain registration row under Reputation when domain facts are saved: registration date and age, registrar, and how age affected Safe from scams. When domain age lookup is off, site details show a line that says so.
+- Add an opt-in "Look up domain age when I visit a site" setting, off by default. When on, TraceGuard reads the public RDAP record for a site's registrable domain over HTTPS, sends only that domain with no cookies or credentials, and caches the answer locally for 30 days (errors retry after 24 hours). Endings with no HTTPS registry, including .kg and .mg, read Not available.
+- Domain age now counts only in Safe from scams and can only lower it: 20 under 30 days, 50 under 6 months, 75 under a year, and 100 at a year or older. The drop is at most 12 points, unknown age stays neutral, and Respects your data and the combined score do not change. Saved facts are included in Export and removed by Clear data and Reset.
+- After a new user creates their vault, TraceGuard adds a notification that opens the Settings Privacy tab. It names optional features like Live Rating Lookup, domain age lookup, and Local AI Summaries so the user can turn on the ones they want.
+- Optional features are suggested once when they can help: Live Rating Lookup when a site's local rating is missing or stale, and Local Policy Reports when a site has an unrated privacy policy. Each suggestion appears in the notification list and opens the Privacy tab.
+
 **What was fixed**
 
+- ToS;DR privacy policy ratings now load on Orion for iOS and other WebKit browsers. The bundled ratings file is read even when the browser reports the file's status oddly, and it is read as text when the normal JSON reader fails. If it cannot be read, TraceGuard tries again on the next site visit instead of keeping ratings off until the extension restarts. The first failure of a run is listed in Recorded errors when Diagnostics is on.
+- The website address in the personal-info warning card stays on one line and never splits across lines. The card widens up to 480px to fit a long address, then shrinks the text, and only cuts the address with an ellipsis when it still does not fit. The full address stays in a tooltip.
+- The Activity Log search bar now takes the remaining width beside the Export button, so the Export button stays to its right in every window size.
 - Settings dropdowns now sit to the right of their label and description on wider windows instead of under the description. On phones they still stack below the text.
+- The in-app Privacy Policy now names the domain age lookup and saved setup point marks, and its effective date matches the policy.
+- Reset Privacy Score now says that it also clears site data, handovers, setup marks, and saved domain facts.
+- Import rejects a JSON file with no TraceGuard data instead of reporting success.
+- Help explains Privacy setup points, and the command palette finds Privacy setup points and the domain age setting.
+- First-party requests are no longer counted as trackers.
+- The setup point value stays right-aligned on every tile, and the command palette shows Ctrl K outside macOS.
+- Delete All Data now clears the ToS;DR cache in memory, so deleted rating cache entries cannot come back.
+- Clear Activity Logs now says that saved site summaries stay, and an empty Activity Log no longer says no sites were analyzed.
+- Reputation with no database checks names the local blacklist check instead of claiming no warnings were found in any database.
+- An unavailable Domain registration row shows Not available once instead of three times.
+- The score trend number now matches the rounded score shown in the ring.
+- Closing site details or Settings now returns keyboard focus to the button that opened it.
+- Activity Log rows now add fewer Tab stops: the per-cell view details buttons stay clickable but leave the Tab order.
+- Privacy setup step examples now explain what a filtered DNS service, email alias, and masked card do.
 
 ## v1.41.4
 

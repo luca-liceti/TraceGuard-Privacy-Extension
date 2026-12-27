@@ -800,4 +800,8 @@ export const es = [
   "Aún no hay registros de actividad",
   "Visita algunos sitios web y TraceGuard mostrará sus visitas aquí.",
   "La búsqueda de edad del dominio está desactivada. Actívala en Ajustes para ver los datos de registro.",
+  "Elige los ajustes que quieras",
+  "Los informes locales de políticas están desactivados",
+  "Este sitio tiene una política de privacidad sin valoración. Activa los informes locales de políticas para revisarla con un modelo Ollama 9B+ en este dispositivo. Obtiene páginas de políticas; una pestaña alternativa puede usar tu sesión.",
+  "TraceGuard funciona con los ajustes predeterminados. Abre Ajustes para activar las funciones opcionales que quieras, como la búsqueda de valoraciones en vivo, la búsqueda de edad del dominio o los resúmenes de IA locales.",
 ];

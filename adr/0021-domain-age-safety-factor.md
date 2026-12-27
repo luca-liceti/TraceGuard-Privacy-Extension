@@ -1,6 +1,6 @@
 # 0021. Domain age can lower Safe from scams, and unknown age stays neutral
 
-**Status:** Accepted (built for v1.40.1)
+**Status:** Accepted (built for v1.41.5)
 **Date:** 2026-12-25
 
 ## Context

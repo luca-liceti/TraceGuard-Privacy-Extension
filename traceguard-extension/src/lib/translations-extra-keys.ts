@@ -800,4 +800,8 @@ export const translationKeys = [
   "No activity logs yet",
   "Visit some websites and TraceGuard will show their visits here.",
   "Domain age lookup is off. Turn it on in Settings to see registration facts.",
+  "Choose the settings you want",
+  "Local Policy Reports is off",
+  "This site has an unrated privacy policy. Turn on Local Policy Reports to check it with a 9B+ Ollama model on this device. Fetches policy pages; a fallback tab may use your session.",
+  "TraceGuard works with the defaults. Open Settings to turn on optional features you want, like Live Rating Lookup, domain age lookup, or Local AI Summaries.",
 ] as const;

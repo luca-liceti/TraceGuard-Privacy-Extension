@@ -7,8 +7,9 @@ How TraceGuard is put together, and why. Decisions and their reasoning live in
 
 A Manifest V3 Chrome extension that scores the privacy practices of every site a user visits and
 tracks the user's own footprint over time. Core analysis and storage run on the device, with no
-backend, account, or telemetry. Optional network features can contact ToS;DR, Ollama on the same
-device, threat-feed hosts, and policy-page hosts, as described in `PRIVACY.md`. Two scores are produced:
+backend, account, or telemetry. Optional network features can contact ToS;DR, public RDAP
+registries, Ollama on the same device, threat-feed hosts, and policy-page hosts, as described in
+`PRIVACY.md`. Two scores are produced:
 
 - **Website Safety Score (WSS)**, 0 to 100, per site, per analysis. Site cards show split safety and data grades; the combined score stays in detector details.
 - **User Privacy Score (UPS)**, 0 to 100, derived from the user's handovers rather than browsing. Time alone does not change it; new handovers or closure marks do.
@@ -79,6 +80,8 @@ Everything is in `chrome.storage.local` except the two vault keys, which live in
 | `notifications` | Alerts shown to the user | Yes |
 | `logs` | General log entries | Varies |
 | `tosdr_cache` | Optional ToS;DR lookup results, domain to grade. Plaintext by design, it holds no page data | No |
+| `domainRegistrationCache` | Optional RDAP lookup answers keyed by registrable domain: status, registration date, registrar, check time. Answers are reused for 30 days and errors retry after 24 hours. Plaintext by design, it holds no page data | No |
+| `setupPointMarks` | Self-reported Privacy setup steps marked done on Your Footprint. Plaintext, included in Export, cleared by Clear data and Reset | No |
 | `weeklyDigestAt` | When the in-app weekly digest was last shown. A timestamp only; the digest itself is built on demand from the stores above | No |
 
 Session keys: `cryptoKeyHex` (the vault key) and `bufferKeyHex` (the buffer key below). Session
@@ -101,6 +104,18 @@ deletes records today, and record [0013](adr/0013-no-forget-action.md) says why,
 if a delete action is ever reconsidered.
 
 ## Scoring
+
+### Site grades
+
+Each site gets two separate grades from 0 to 100, shown on site cards and in the side panel; they
+are never averaged. **Safe from scams** uses reputation (60%) and sensitive form fields (40%).
+When domain age is known, a domain younger than a year can lower it by at most 12 points through
+`calculateDomainAgeScore`: 20 under 30 days, 50 under 6 months, 75 under a year, and 100 at a year
+or older. Unknown age stays neutral and a domain a year or older adds no points. A site with a
+password, card, or SSN form and no rated privacy policy cannot score above 49, and a page served
+over plain HTTP also caps at 49. **Respects your data** uses tracking (35%), cookies (20%),
+fingerprinting (20%), and privacy policy (25%). A site with no privacy policy cannot score above
+49, and an unrated policy is left out while the other weights are rescaled.
 
 ### Website Safety Score
 

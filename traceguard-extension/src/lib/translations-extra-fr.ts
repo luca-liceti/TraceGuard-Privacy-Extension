@@ -800,4 +800,8 @@ export const fr: Record<string, string> = {
   "No activity logs yet": "Aucun journal d'activité pour le moment",
   "Visit some websites and TraceGuard will show their visits here.": "Visitez quelques sites et TraceGuard affichera leurs visites ici.",
   "Domain age lookup is off. Turn it on in Settings to see registration facts.": "La recherche d'âge du domaine est désactivée. Activez-la dans les paramètres pour voir les données d'enregistrement.",
+  "Choose the settings you want": "Choisissez les paramètres que vous souhaitez",
+  "Local Policy Reports is off": "Les rapports de politique locaux sont désactivés",
+  "This site has an unrated privacy policy. Turn on Local Policy Reports to check it with a 9B+ Ollama model on this device. Fetches policy pages; a fallback tab may use your session.": "Ce site a une politique de confidentialité sans évaluation. Activez les rapports de politique locaux pour la vérifier avec un modèle Ollama 9B+ sur cet appareil. Récupère les pages de politique ; un onglet de secours peut utiliser votre session.",
+  "TraceGuard works with the defaults. Open Settings to turn on optional features you want, like Live Rating Lookup, domain age lookup, or Local AI Summaries.": "TraceGuard fonctionne avec les paramètres par défaut. Ouvrez Paramètres pour activer les fonctionnalités facultatives souhaitées, comme la recherche d'évaluation en direct, la recherche d'âge du domaine ou les résumés IA locaux.",
 };
