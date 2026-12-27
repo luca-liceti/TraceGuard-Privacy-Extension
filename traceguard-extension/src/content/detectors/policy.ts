@@ -154,6 +154,10 @@ export async function detectPrivacyPolicyDetailed(): Promise<PolicyDetectionResu
             url: window.location.href
         });
 
+        if (!response) {
+            logEvent('detector', 'warn', 'policy_tosdr_no_response', 'No ToS;DR lookup response arrived from the background worker');
+        }
+
         if (response && response.found) {
             return {
                 score: response.score,

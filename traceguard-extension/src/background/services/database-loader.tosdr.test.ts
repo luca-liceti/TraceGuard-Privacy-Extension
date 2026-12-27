@@ -130,4 +130,61 @@ describe('getTosDRRecord', () => {
         expect(meta?.updatedAt).toBe(111);
         expect(meta?.versions.get('2392')).toBe('2026-07-22T03:00:02.559212');
     });
+
+    it('retries the index after a failed read instead of disabling ratings for good', async () => {
+        let indexAttempts = 0;
+        global.fetch = vi.fn(async (url: unknown) => {
+            const key = String(url).split('/assets/')[1];
+            if (key === 'tosdr-index.json') {
+                indexAttempts++;
+                if (indexAttempts === 1) throw new TypeError('Load failed');
+                return { ok: true, json: async () => INDEX } as unknown as Response;
+            }
+            if (key === 'tosdr/details/7.json') {
+                return { ok: true, json: async () => SHARD } as unknown as Response;
+            }
+            return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
+        }) as unknown as typeof fetch;
+        const { getTosDRRecord } = await import('./database-loader');
+
+        // The first lookup fails while the file cannot be read.
+        expect(await getTosDRRecord('instructure.com')).toBeUndefined();
+
+        // The next lookup tries again and gets the rating.
+        const record = await getTosDRRecord('instructure.com');
+        expect(record?.grade).toBe('D');
+        expect(indexAttempts).toBe(2);
+    });
+
+    it('reads bundled files with an unusual status flag and falls back to text', async () => {
+        // Orion on iOS has answered extension-file fetches with ok:false and
+        // status 0, and with json() rejecting while text() still has the file.
+        global.fetch = vi.fn(async (url: unknown) => {
+            const key = String(url).split('/assets/')[1];
+            if (key === 'tosdr-index.json') {
+                return {
+                    ok: false,
+                    status: 0,
+                    json: async () => { throw new SyntaxError('Unexpected token'); },
+                    // Some builds hand back the JSON file already parsed.
+                    text: async () => INDEX,
+                } as unknown as Response;
+            }
+            if (key === 'tosdr/details/7.json') {
+                return {
+                    ok: false,
+                    status: 0,
+                    json: async () => { throw new SyntaxError('Unexpected token'); },
+                    text: async () => JSON.stringify(SHARD),
+                } as unknown as Response;
+            }
+            return { ok: false, status: 404, json: async () => ({}) } as unknown as Response;
+        }) as unknown as typeof fetch;
+        const { getTosDRRecord } = await import('./database-loader');
+
+        const record = await getTosDRRecord('instructure.com');
+        expect(record.grade).toBe('D');
+        expect(record.serviceName).toBe('Instructure');
+        expect(record.points).toHaveLength(1);
+    });
 });

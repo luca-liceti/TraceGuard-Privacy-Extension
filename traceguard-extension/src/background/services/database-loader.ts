@@ -45,6 +45,32 @@ function recordDatabaseFailed(name: string, error: unknown): void {
     captureError('enrich', error, 'database_load_failed', { database: name });
 }
 
+/**
+ * Read a JSON file bundled with the extension.
+ *
+ * A plain fetch(...).json() is not enough on every WebKit build: Orion on iOS
+ * has answered extension-file fetches with ok false and with json() rejecting
+ * while the same file read as text without errors (orionfeedback.org issue
+ * 7051). Parse the body regardless of the status flag, and when json() fails,
+ * fetch again and read the text. A text result that is already a parsed object
+ * is accepted too.
+ */
+async function readBundledJson(url: string): Promise<any> {
+    const response = await fetch(url);
+    try {
+        return await response.json();
+    } catch (jsonError) {
+        // The failed json() read has consumed the body, so a second request is
+        // simpler than cloning the response, which may be unreliable on the
+        // same browsers.
+        const retry = await fetch(url);
+        const text = (await retry.text()) as unknown;
+        if (typeof text === 'string') return JSON.parse(text);
+        if (text && typeof text === 'object') return text;
+        throw jsonError;
+    }
+}
+
 interface TrackerRadarEntry {
     owner: string | null;
     displayName: string | null;
@@ -109,7 +135,11 @@ interface TosdrIndex {
 }
 
 let _tosdrIndex: TosdrIndex | null = null;
-let _tosdrIndexMissing = false;
+// Concurrent lookups share one in-flight read. A failed read clears the flag so
+// the next lookup tries again instead of disabling ratings until the worker
+// restarts.
+let _tosdrIndexLoading: Promise<TosdrIndex | null> | null = null;
+let _tosdrIndexFailureReported = false;
 const _tosdrShards = new Map<number, Record<string, TosdrDetailEntry>>();
 const TOSDR_SHARD_CACHE_LIMIT = 4;
 // Service id -> the ToS;DR `updated_at` the bundled index was built from. Built
@@ -126,10 +156,7 @@ let _compiledWildcards: Array<{ regex: RegExp; entry: CookieDBEntry }> | null = 
 export async function getTrackerRadar(): Promise<Record<string, TrackerRadarEntry>> {
     if (_trackerRadar) return _trackerRadar;
     try {
-
-        const url = chrome.runtime.getURL('assets/tracker-radar.json');
-        const response = await fetch(url);
-        const data = await response.json();
+        const data = await readBundledJson(chrome.runtime.getURL('assets/tracker-radar.json'));
         _trackerRadar = (data.default || data) as Record<string, TrackerRadarEntry>;
         recordDatabaseLoaded('tracker-radar', Object.keys(_trackerRadar).length);
     } catch (e) {
@@ -145,10 +172,7 @@ export async function getTrackerRadar(): Promise<Record<string, TrackerRadarEntr
 export async function getCookieDB(): Promise<CookieDatabase> {
     if (_cookieDB) return _cookieDB;
     try {
-
-        const url = chrome.runtime.getURL('assets/cookie-database.json');
-        const response = await fetch(url);
-        const data = await response.json();
+        const data = await readBundledJson(chrome.runtime.getURL('assets/cookie-database.json'));
         _cookieDB = (data.default || data) as CookieDatabase;
         // Pre-compile wildcard regexes
         _compiledWildcards = (_cookieDB.wildcards || []).map(w => ({
@@ -170,10 +194,7 @@ export async function getCookieDB(): Promise<CookieDatabase> {
 export async function getEasyPrivacySet(): Promise<Set<string>> {
     if (_easyPrivacySet) return _easyPrivacySet;
     try {
-
-        const url = chrome.runtime.getURL('assets/easyprivacy-domains.json');
-        const response = await fetch(url);
-        const data = await response.json();
+        const data = await readBundledJson(chrome.runtime.getURL('assets/easyprivacy-domains.json'));
         const arr = (data.default || data) as string[];
         _easyPrivacySet = new Set(arr);
         recordDatabaseLoaded('easyprivacy', _easyPrivacySet.size);
@@ -190,10 +211,7 @@ export async function getEasyPrivacySet(): Promise<Set<string>> {
 export async function getDisconnectMap(): Promise<Record<string, DisconnectEntry>> {
     if (_disconnectMap) return _disconnectMap;
     try {
-
-        const url = chrome.runtime.getURL('assets/disconnect-services.json');
-        const response = await fetch(url);
-        const data = await response.json();
+        const data = await readBundledJson(chrome.runtime.getURL('assets/disconnect-services.json'));
         _disconnectMap = (data.default || data) as Record<string, DisconnectEntry>;
         recordDatabaseLoaded('disconnect', Object.keys(_disconnectMap).length);
     } catch (e) {
@@ -206,31 +224,42 @@ export async function getDisconnectMap(): Promise<Record<string, DisconnectEntry
 /**
  * Load the ToS;DR index, the small always-resident map of domain to grade,
  * score, and the detail shard holding its point list. Returns null when the
- * build has not produced an index yet, so ToS;DR lookups degrade to "no
- * information" without breaking the rest of the package.
+ * bundled index cannot be read, so ToS;DR lookups degrade to "no information"
+ * without breaking the rest of the package. A failed read is not cached: the
+ * next lookup retries it.
  */
 async function loadTosdrIndex(): Promise<TosdrIndex | null> {
     if (_tosdrIndex) return _tosdrIndex;
-    if (_tosdrIndexMissing) return null;
-    try {
-        const url = chrome.runtime.getURL('assets/tosdr-index.json');
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`tosdr-index.json responded ${response.status}`);
-        const data = await response.json();
-        const index = (data.default || data) as TosdrIndex;
-        if (!index || typeof index !== 'object' || !index.entries) {
-            throw new Error('tosdr-index.json has no entries');
+    if (_tosdrIndexLoading) return _tosdrIndexLoading;
+    const attempt = (async (): Promise<TosdrIndex | null> => {
+        try {
+            const data = await readBundledJson(chrome.runtime.getURL('assets/tosdr-index.json'));
+            const index = (data?.default || data) as TosdrIndex;
+            if (!index || typeof index !== 'object' || !index.entries) {
+                throw new Error('tosdr-index.json has no entries');
+            }
+            _tosdrIndex = index;
+            _tosdrIndexFailureReported = false;
+            recordDatabaseLoaded('tosdr', Object.keys(index.entries).length);
+            return _tosdrIndex;
+        } catch (e) {
+            // One bad read at worker startup must not disable ratings for the
+            // rest of the session. The error log gets one entry per failing
+            // streak rather than one per visited site.
+            if (!_tosdrIndexFailureReported) {
+                _tosdrIndexFailureReported = true;
+                recordDatabaseFailed('tosdr-index', e);
+            }
+            logEvent('enrich', 'warn', 'tosdr_index_load_failed', 'ToS;DR index could not be read; the next lookup retries', {
+                error: String(e),
+            });
+            return null;
+        } finally {
+            _tosdrIndexLoading = null;
         }
-        _tosdrIndex = index;
-        recordDatabaseLoaded('tosdr', Object.keys(index.entries).length);
-        return _tosdrIndex;
-    } catch {
-        // A missing index is expected until the first full build, so treat it
-        // as "no ToS;DR data" rather than a broken package.
-        _tosdrIndexMissing = true;
-        logEvent('enrich', 'debug', 'tosdr_index_absent', 'ToS;DR index not found; privacy ratings unavailable');
-        return null;
-    }
+    })();
+    _tosdrIndexLoading = attempt;
+    return attempt;
 }
 
 /**
@@ -247,10 +276,7 @@ async function loadTosdrShard(shard: number): Promise<Record<string, TosdrDetail
         return cached;
     }
     try {
-        const url = chrome.runtime.getURL(`assets/tosdr/details/${shard}.json`);
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`shard ${shard} responded ${response.status}`);
-        const data = await response.json();
+        const data = await readBundledJson(chrome.runtime.getURL(`assets/tosdr/details/${shard}.json`));
         const entries = (data.default || data) as Record<string, TosdrDetailEntry>;
         _tosdrShards.set(shard, entries);
         if (_tosdrShards.size > TOSDR_SHARD_CACHE_LIMIT) {

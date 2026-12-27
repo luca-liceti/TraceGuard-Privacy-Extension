@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.1
+
+**What was fixed**
+
+- ToS;DR privacy policy ratings now load on Orion for iOS and other WebKit browsers. The bundled ratings file is read even when the browser reports the file's status oddly, and it is read as text when the normal JSON reader fails.
+- If the ratings file cannot be read, TraceGuard tries again on the next site visit instead of keeping ratings off until the extension restarts. The first failure of a run is listed in Recorded errors when Diagnostics is on.
+
 ## v1.41.0
 
 **What's new**
