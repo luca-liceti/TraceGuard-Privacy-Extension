@@ -79,7 +79,7 @@ describe('SearchCommand', () => {
         expect(screen.queryByText('No results found.')).not.toBeInTheDocument()
     })
 
-    it('finds Privacy setup points and the optional feature settings', async () => {
+    it('finds Privacy setup points and the domain age setting', async () => {
         render(
             <MemoryRouter>
                 <SettingsProvider>
@@ -95,14 +95,5 @@ describe('SearchCommand', () => {
 
         fireEvent.change(input, { target: { value: 'domain age' } })
         expect(await screen.findByRole('option', { name: /Look up domain age when I visit a site/i })).toBeInTheDocument()
-
-        fireEvent.change(input, { target: { value: 'live rating' } })
-        expect(await screen.findByRole('option', { name: /Live Rating Lookup/i })).toBeInTheDocument()
-
-        fireEvent.change(input, { target: { value: 'local ai' } })
-        expect(await screen.findByRole('option', { name: /Local AI Summaries/i })).toBeInTheDocument()
-
-        fireEvent.change(input, { target: { value: 'policy reports' } })
-        expect(await screen.findByRole('option', { name: /Local Policy Reports/i })).toBeInTheDocument()
     })
 })

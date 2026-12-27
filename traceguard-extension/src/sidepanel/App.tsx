@@ -1,4 +1,4 @@
-import { ShieldUser, Lock, Settings } from "lucide-react"
+import { ShieldUser, Lock } from "lucide-react"
 import { useAppState, useCurrentSite } from "@/lib/useStorage"
 import { useAuth } from "@/components/traceguard/auth-provider"
 import { Button } from "@/components/ui/button"
@@ -12,30 +12,6 @@ import { SiteDetails } from "@/components/sidepanel/site-details"
 import { Actions } from "@/components/sidepanel/actions"
 import { SummaryCard } from "@/components/sidepanel/summary-card"
 import { buildSiteSummaryRequest } from "@/lib/ai/facts"
-
-/**
- * Opens the dashboard with the Privacy tab of Settings already active. Used
- * from the side panel and popup so the default display mode is not a dead end
- * for finding optional features.
- */
-function HeaderSettingsButton() {
-    const { t } = useTranslation();
-
-    return (
-        <Button
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground hover:text-foreground"
-            onClick={() => chrome.tabs.create({
-                url: chrome.runtime.getURL('src/dashboard/index.html#/overview?openSettings=privacy'),
-            })}
-            aria-label={t("Settings")}
-            title={t("Settings")}
-        >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-        </Button>
-    );
-}
 
 /**
  * Small helper component for the header lock status. Children only render
@@ -95,10 +71,7 @@ function App({ variant = 'sidepanel' }: AppProps) {
                         </span>
                     </div>
                     
-                    <div className="flex items-center gap-1">
-                        <HeaderSettingsButton />
-                        <HeaderAuthStatus t={t} />
-                    </div>
+                    <HeaderAuthStatus t={t} />
                 </div>
 
                 <div className="space-y-3 flex-1 min-h-0 overflow-y-auto">

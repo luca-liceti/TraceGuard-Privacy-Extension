@@ -39,10 +39,6 @@ function getWSSIcon(wss: number) {
 
 const percentLabel = (weight: number) => `${Math.round(weight * 100)}%`;
 
-function openPrivacySettings() {
-    chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/overview?openSettings=privacy') })
-}
-
 const getDetectorInfo = (t: any): Record<string, { icon: React.ComponentType<any>; label: string; description: string; weight: string }> => ({
     reputation: {
         icon: BadgeCheck,
@@ -383,14 +379,9 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                             />
                                                         )}
                                                         {!currentSite.domainRegistration && settings && settings.domainAgeLookup !== true && (
-                                                            <div className="flex flex-wrap items-center gap-2">
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {t("Domain age lookup is off. Turn it on in Settings to see registration facts.")}
-                                                                </p>
-                                                                <Button variant="outline" size="sm" onClick={openPrivacySettings}>
-                                                                    {t("Open Privacy settings")}
-                                                                </Button>
-                                                            </div>
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {t("Domain age lookup is off. Turn it on in Settings to see registration facts.")}
+                                                            </p>
                                                         )}
                                                     </>
                                                 )}
@@ -513,7 +504,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                                 variant="outline"
                                                                                 size="sm"
                                                                                 className="h-6 px-2 text-xs"
-                                                                                onClick={openPrivacySettings}
+                                                                                onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('src/dashboard/index.html#/overview?openSettings=privacy') })}
                                                                             >
                                                                                 {t('Open model settings')}
                                                                             </Button>

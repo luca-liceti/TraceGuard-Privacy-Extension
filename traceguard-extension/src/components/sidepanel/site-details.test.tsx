@@ -7,7 +7,6 @@ import type { SiteRiskData } from '@/lib/types'
 const mocks = vi.hoisted(() => ({
     settings: {
         enableLocalPolicyReports: false,
-        domainAgeLookup: false,
         localSummaryModel: 'qwen3.5:0.8b' as string | undefined,
     },
     detectHardware: vi.fn(async () => ({
@@ -78,7 +77,6 @@ function renderWithPolicy(variant: 'popup' | 'sidepanel', site: SiteRiskData = s
 beforeEach(() => {
     cache.report = null
     mocks.settings.enableLocalPolicyReports = false
-    mocks.settings.domainAgeLookup = false
     mocks.settings.localSummaryModel = 'qwen3.5:9b'
     mocks.detectHardware.mockClear()
     mocks.listRunningOllamaModels.mockReset().mockResolvedValue(['qwen3.5:9b'])
@@ -97,21 +95,6 @@ test('clicking the site URL opens its activity log in the dashboard', () => {
         expect(chrome.tabs.create).toHaveBeenLastCalledWith({ url: dashboardUrl })
         view.unmount()
     }
-})
-
-test('offers Privacy settings when domain age lookup is off', () => {
-    mocks.settings.domainAgeLookup = false
-    const site = {
-        ...siteWithPolicy,
-        breakdown: { ...siteWithPolicy.breakdown, reputation: 100 },
-    } as unknown as SiteRiskData
-    render(<SiteDetails currentSite={site} variant="sidepanel" />)
-    fireEvent.click(screen.getByText('Reputation'))
-    fireEvent.click(screen.getByRole('button', { name: 'Open Privacy settings' }))
-
-    expect(chrome.tabs.create).toHaveBeenLastCalledWith({
-        url: 'chrome-extension://test-id/src/dashboard/index.html#/overview?openSettings=privacy',
-    })
 })
 
 test('shows domain registration facts and the age factor inside Reputation', () => {

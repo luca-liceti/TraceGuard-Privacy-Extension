@@ -2,13 +2,6 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
-## v1.41.0
-
-**What's new**
-
-- Overview now has a Settings guide. It names the core checks that are on by default and the optional features that are off by default, explains what each one sends, shows whether each is currently on or off, and opens the Privacy tab. Diagnostics sits beside a link to the About tab.
-- A Settings button in the dashboard header opens Settings from any page, the side panel and popup have a Settings button, and the side panel's domain age hint now opens Privacy settings. The command palette now finds Live Rating Lookup, Local AI Summaries, and Local Policy Reports.
-
 ## v1.40.1
 
 **What's new**
