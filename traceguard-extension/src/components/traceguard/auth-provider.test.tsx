@@ -1,5 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import '@/lib/i18n';
+import { storage } from '@/lib/storage';
 import { AuthProvider } from './auth-provider';
 
 describe('AuthProvider auto-lock', () => {
@@ -27,5 +29,44 @@ describe('AuthProvider auto-lock', () => {
         await chrome.storage.session.remove('cryptoKeyHex');
 
         await waitFor(() => expect(screen.getByText('Vault Locked')).toBeTruthy());
+    });
+});
+
+describe('AuthProvider setup', () => {
+    beforeEach(async () => {
+        await chrome.storage.local.clear();
+        await chrome.storage.session.clear();
+    });
+
+    it('adds the settings welcome notification after the vault is created', async () => {
+        render(
+            <AuthProvider>
+                <div>dashboard-content</div>
+            </AuthProvider>
+        );
+
+        await screen.findByText('Secure Your Vault');
+        fireEvent.change(screen.getByLabelText('What should we call you?'), { target: { value: 'Morgan' } });
+        fireEvent.change(screen.getByLabelText('Master Password'), { target: { value: 'MorganPass123!' } });
+        fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'MorganPass123!' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create Vault' }));
+
+        let key: CryptoKey | null = null;
+        let notifications: Awaited<ReturnType<typeof storage.getNotifications>> = [];
+        await waitFor(async () => {
+            key = await storage.getVaultKey();
+            expect(key).not.toBeNull();
+            notifications = await storage.getNotifications(undefined, key);
+            expect(notifications).toHaveLength(1);
+        }, { timeout: 10000 });
+        expect(notifications[0]).toMatchObject({
+            title: 'Choose the settings you want',
+            actionUrl: '/overview?openSettings=privacy',
+            severity: 'info',
+        });
+        await waitFor(async () => {
+            const stored = await chrome.storage.local.get('settingSuggestionsShown');
+            expect(stored.settingSuggestionsShown).toEqual(['welcome']);
+        });
     });
 });

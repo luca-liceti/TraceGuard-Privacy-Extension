@@ -114,3 +114,53 @@ describe('handlePageAnalysis site cache writes', () => {
         expect(await readSiteCache(key)).toEqual({});
     });
 });
+
+describe('handlePageAnalysis settings suggestions', () => {
+    function unratedPolicyPayload(url: string) {
+        return {
+            ...payload(url),
+            scores: { ...SCORES, policy: 50 },
+            detectionDetails: { policy: { source: 'local', hasLocalPolicy: true } },
+        };
+    }
+
+    it('suggests Local Policy Reports once on a site with an unrated policy', async () => {
+        await handlePageAnalysis(unratedPolicyPayload('https://unrated-one.example.com/'), sender);
+        await handlePageAnalysis(unratedPolicyPayload('https://unrated-two.example.com/'), sender);
+
+        const notifications = await storage.getNotifications(undefined, key);
+        const suggestions = notifications.filter(n => n.titleKey === 'Local Policy Reports is off');
+        expect(suggestions).toHaveLength(1);
+        expect(suggestions[0]).toMatchObject({
+            severity: 'info',
+            actionUrl: '/overview?openSettings=privacy',
+        });
+    });
+
+    it('does not suggest Local Policy Reports when the setting is already on', async () => {
+        await chrome.storage.local.set({
+            settings: {
+                enabled: true,
+                wssThreshold: 60,
+                whitelist: [],
+                blacklist: [],
+                theme: 'system',
+                enableLocalPolicyReports: true,
+            },
+        });
+
+        await handlePageAnalysis(unratedPolicyPayload('https://unrated.example.com/'), sender);
+
+        expect(await storage.getNotifications(undefined, key)).toHaveLength(0);
+    });
+
+    it('does not suggest Local Policy Reports when the site has no policy at all', async () => {
+        await handlePageAnalysis({
+            ...payload('https://no-policy.example.com/'),
+            scores: { ...SCORES, policy: 25 },
+            detectionDetails: { policy: { source: 'fallback', hasLocalPolicy: false } },
+        }, sender);
+
+        expect(await storage.getNotifications(undefined, key)).toHaveLength(0);
+    });
+});

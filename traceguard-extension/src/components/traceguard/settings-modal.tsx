@@ -48,7 +48,8 @@ import { useAppState, useSettings } from "@/lib/useStorage"
 import { ExportDataDialog } from "./export-data-dialog"
 import { ImportDataDialog } from "./import-data-dialog"
 import { storage } from "@/lib/storage"
-import { logEvent } from "@/lib/diagnostics"
+import { captureError, logEvent } from "@/lib/diagnostics"
+import { markSettingSuggestionSeen, type SettingSuggestionId } from "@/lib/setting-suggestions"
 import { clearCachedPolicyReports } from "@/lib/ai/policy-report-cache"
 import { LoadingSpinner } from "@/components/ui/pending"
 import { getErrorLog, clearErrorLog, type ErrorLogEntry } from "@/lib/error-log"
@@ -365,6 +366,15 @@ export function SettingsModal() {
         }
 
         await chrome.storage.local.set({ settings: updatedSettings })
+        // Once a user turns an optional feature on, they know it exists. Never
+        // suggest it later if they turn it off again.
+        const markSeen = (id: SettingSuggestionId) => {
+            void markSettingSuggestionSeen(id).catch(error => {
+                captureError('storage', error, 'setting_suggestion_mark_failed')
+            })
+        }
+        if (enableCloudTosdr) markSeen('liveRatingLookup')
+        if (enableLocalPolicyReports) markSeen('localPolicyReports')
         // Turning the feature off, or choosing a different model, should not
         // leave reports generated under the previous configuration behind.
         const previousModel = latest.localSummaryModel ?? 'qwen3.5:0.8b'

@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.0
+
+**What's new**
+
+- After a new user creates their vault, TraceGuard adds a notification that opens the Settings Privacy tab. It names optional features like Live Rating Lookup, domain age lookup, and Local AI Summaries so the user can turn on the ones they want.
+- Optional features are suggested once when they can help: Live Rating Lookup when a site's local rating is missing or stale, and Local Policy Reports when a site has an unrated privacy policy. Each suggestion appears in the notification list and opens the Privacy tab.
+
 ## v1.40.1
 
 **What's new**

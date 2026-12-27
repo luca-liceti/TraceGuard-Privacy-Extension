@@ -142,6 +142,7 @@ function gradeToScore(grade: unknown): number {
 
 import { getTosDRRecord, getTosdrCatalogMeta } from './services/database-loader';
 import { captureError, logEvent } from '../lib/diagnostics';
+import { SETTING_SUGGESTIONS, showSettingSuggestionOnce } from '../lib/setting-suggestions';
 import { storage } from '../lib/storage';
 import { rateLimiters } from '../lib/rate-limiter';
 import { fetchWithTimeout } from '../lib/utils';
@@ -153,28 +154,13 @@ interface CacheEntry {
 
 let inMemoryCache: Record<string, CacheEntry> | null = null;
 
-// One-time opt-in prompt for the (default-off) cloud lookup.
-let cloudPromptScheduled = false;
+// One-time opt-in prompt for the (default-off) cloud lookup. Called only when
+// the local rating is missing or stale, where a live lookup can help.
 async function maybePromptCloudOptIn() {
-    if (cloudPromptScheduled) return;
-    const { cloudTosdrPrompted } = await chrome.storage.local.get('cloudTosdrPrompted');
-    if (cloudTosdrPrompted) {
-        cloudPromptScheduled = true;
-        return;
-    }
-    const key = await storage.getVaultKey();
-    const id = await storage.addNotification({
-        type: 'info',
-        title: 'Live Rating Lookup is off',
-        message: 'Turn it on to fetch a current rating from tosdr.org when our local data is missing or old. Sends the domain of the site you visit.',
-        titleKey: 'Live Rating Lookup is off',
-        messageKey: 'Turn it on to fetch a current rating from tosdr.org when our local data is missing or old. Sends the domain of the site you visit.',
-        severity: 'info',
-        actionUrl: '/overview?openSettings=privacy'
-    }, key);
-    if (id) {
-        cloudPromptScheduled = true;
-        await chrome.storage.local.set({ cloudTosdrPrompted: true });
+    try {
+        await showSettingSuggestionOnce(SETTING_SUGGESTIONS.liveRatingLookup);
+    } catch (error) {
+        captureError('enrich', error, 'live_rating_suggestion_failed');
     }
 }
 
@@ -249,8 +235,13 @@ export async function checkTosDR(url: string): Promise<TosDRResult> {
     const domain = extractMainDomain(url);
     const settings = await storage.getSettings();
     const enableCloud = settings.enableCloudTosdr ?? false;
-    if (!enableCloud) await maybePromptCloudOptIn();
     const refreshMs = RATING_RECHECK_MS;
+
+    // Prefer the rating's own ToS;DR updated_at over the bundle build time.
+    const seedTimestampFor = (seed: { serviceUpdatedAt?: string; lastUpdated?: number }) => {
+        const serviceTimestamp = Date.parse(seed.serviceUpdatedAt || '');
+        return Number.isFinite(serviceTimestamp) ? serviceTimestamp : (seed.lastUpdated || 0);
+    };
     
     // Helper to trigger background update
     const triggerLazyUpdate = async () => {
@@ -294,11 +285,16 @@ export async function checkTosDR(url: string): Promise<TosDRResult> {
                 const seedVersion = Date.parse(seedResult.serviceUpdatedAt || '');
                 if (isNegative || (Number.isFinite(seedVersion) && seedVersion > cachedVersion)) {
                     logEvent('enrich', 'debug', 'tosdr_seed_overrode_cache', 'Bundled seed rating was newer than the cached result', { host: domain, negative: isNegative });
+                    const seedTimestamp = seedTimestampFor(seedResult);
+                    if (!enableCloud && (seedTimestamp === 0 || (Date.now() - seedTimestamp) > refreshMs)) {
+                        await maybePromptCloudOptIn();
+                    }
                     return { ...(seedResult as TosDRResult), capturedAt: seedResult.lastUpdated || undefined };
                 }
             }
         }
 
+        if (!enableCloud && (isNegative || isStale)) await maybePromptCloudOptIn();
         return { ...cachedEntry.data, capturedAt: cachedEntry.timestamp };
     }
     
@@ -309,12 +305,12 @@ export async function checkTosDR(url: string): Promise<TosDRResult> {
         // Prefer the rating's own ToS;DR updated_at over the bundle build time.
         // The bundle is rebuilt wholesale, so build time makes every rating look
         // equally stale and re-checks sites whose rating never changed.
-        const serviceTimestamp = Date.parse(seedResult.serviceUpdatedAt || '');
-        const seedTimestamp = Number.isFinite(serviceTimestamp) ? serviceTimestamp : (seedResult.lastUpdated || 0);
+        const seedTimestamp = seedTimestampFor(seedResult);
         const isStale = seedTimestamp > 0 && (Date.now() - seedTimestamp) > refreshMs;
 
         if (isStale || seedTimestamp === 0) {
             logEvent('enrich', 'debug', 'tosdr_seed_stale', 'Bundled seed rating is stale, refreshing', { host: domain, ratingAgeBasis: seedResult.serviceUpdatedAt ? 'serviceUpdatedAt' : 'lastUpdated', timestamp: seedTimestamp });
+            if (!enableCloud) await maybePromptCloudOptIn();
             triggerLazyUpdate();
         } else {
             logEvent('enrich', 'debug', 'tosdr_seed_used', 'Bundled seed rating used', { host: domain, score: seedResult.score, grade: seedResult.grade });
@@ -338,6 +334,7 @@ export async function checkTosDR(url: string): Promise<TosDRResult> {
         return fallback;
     }
     
+    await maybePromptCloudOptIn();
     logEvent('enrich', 'debug', 'tosdr_no_rating_cloud_disabled', 'No local rating and cloud lookup is disabled', { host: domain });
     return { found: false, score: 0, source: 'fallback' };
 }

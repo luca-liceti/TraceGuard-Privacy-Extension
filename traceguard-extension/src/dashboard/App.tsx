@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react'
-import { HashRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { HashRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ThemeProvider, useTheme } from "@/components/theme-provider"
 import { THEME_STORAGE_KEY } from "@/lib/theme-init"
 import { Toaster } from "@/components/ui/toast"
@@ -41,17 +41,23 @@ import { useTranslation } from "react-i18next"
 
 // Deep-link: open the settings modal (e.g. from a notification) via ?openSettings=privacy.
 // Must live inside <Router> because it uses useLocation().
-function DeepLinkHandler() {
+export function DeepLinkHandler() {
     const location = useLocation()
+    const navigate = useNavigate()
     const { setSettingsOpen, setActiveTab } = useSettingsModal()
 
     useEffect(() => {
         const params = new URLSearchParams(location.search)
-        if (params.get('openSettings')) {
-            setSettingsOpen(true)
-            setActiveTab(params.get('openSettings') || 'privacy')
-        }
-    }, [location.search, setActiveTab, setSettingsOpen])
+        const tab = params.get('openSettings')
+        if (!tab) return
+        setSettingsOpen(true)
+        setActiveTab(tab || 'privacy')
+        // Drop the one-shot parameter after opening. Otherwise a later
+        // notification click navigates to the same URL and does nothing.
+        params.delete('openSettings')
+        const search = params.toString()
+        navigate({ pathname: location.pathname, search }, { replace: true })
+    }, [location.pathname, location.search, navigate, setActiveTab, setSettingsOpen])
 
     return null
 }

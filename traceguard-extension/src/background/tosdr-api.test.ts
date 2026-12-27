@@ -266,4 +266,51 @@ describe('checkTosDR', () => {
         expect(result.found).toBe(false);
         expect(result.source).toBe('fallback');
     });
+
+    it('suggests Live Rating Lookup once when the local rating is missing', async () => {
+        await checkTosDR('https://one-unknown.example');
+        await checkTosDR('https://two-unknown.example');
+
+        const { notifications } = await chrome.storage.local.get('notifications') as { notifications?: any[] };
+        const suggestions = (notifications || []).filter(n => n.titleKey === 'Live Rating Lookup is off');
+        expect(suggestions).toHaveLength(1);
+        expect(suggestions[0]).toMatchObject({
+            severity: 'info',
+            actionUrl: '/overview?openSettings=privacy',
+        });
+    });
+
+    it('does not suggest Live Rating Lookup when a fresh local rating exists', async () => {
+        vi.mocked(getTosDRRecord).mockResolvedValue({
+            found: true,
+            grade: 'B',
+            score: 80,
+            source: 'tosdr-local',
+            serviceName: 'Fresh Site',
+            serviceId: 1,
+            lastUpdated: Date.now(),
+        });
+
+        await checkTosDR('https://fresh.example');
+
+        const { notifications } = await chrome.storage.local.get('notifications');
+        expect(notifications).toBeUndefined();
+    });
+
+    it('suggests Live Rating Lookup when the local rating is stale', async () => {
+        vi.mocked(getTosDRRecord).mockResolvedValue({
+            found: true,
+            grade: 'B',
+            score: 80,
+            source: 'tosdr-local',
+            serviceName: 'Old Site',
+            serviceId: 2,
+            lastUpdated: Date.now() - 8 * 24 * 60 * 60 * 1000,
+        });
+
+        await checkTosDR('https://old.example');
+
+        const { notifications } = await chrome.storage.local.get('notifications') as { notifications?: any[] };
+        expect((notifications || []).filter(n => n.titleKey === 'Live Rating Lookup is off')).toHaveLength(1);
+    });
 });

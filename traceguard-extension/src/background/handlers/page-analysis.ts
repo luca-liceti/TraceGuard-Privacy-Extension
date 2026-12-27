@@ -9,7 +9,8 @@
 import { z } from 'zod';
 import { storage, readBuffer, writeBuffer } from '../../lib/storage';
 import { captureError, logEvent } from '../../lib/diagnostics';
-import { calculateDomainAgeScore, calculateWSS, calculateSiteGrades, calculateTrackingScore, domainAgeBand, explainWSS, type WssContext } from '../../lib/scoring';
+import { calculateDomainAgeScore, calculateWSS, calculateSiteGrades, calculateTrackingScore, domainAgeBand, explainWSS, POLICY_UNRATED_SCORE, type WssContext } from '../../lib/scoring';
+import { SETTING_SUGGESTIONS, showSettingSuggestionOnce } from '../../lib/setting-suggestions';
 import { SiteRiskData, EnrichedDetectionDetails, FingerprintingDetail, DetectorLogEntry } from '../../lib/types';
 import { calculateEnrichedCookieScore, mergeSiteObservation } from '../../lib/site-merge';
 import { checkReputation } from '../services/reputation';
@@ -489,6 +490,17 @@ export async function handlePageAnalysis(message: any, sender: chrome.runtime.Me
             severity: 'warning',
             actionUrl: `/overview?viewSite=${encodeURIComponent(domain)}`
         });
+    }
+
+    // An unrated policy is the exact case Local Policy Reports exists for.
+    // Name the feature once, when it can help, rather than waiting for the
+    // user to find it in Settings.
+    if (isNewNavigation && !settings.enableLocalPolicyReports && finalScores.policy === POLICY_UNRATED_SCORE) {
+        try {
+            await showSettingSuggestionOnce(SETTING_SUGGESTIONS.localPolicyReports, key);
+        } catch (error) {
+            captureError('storage', error, 'local_policy_suggestion_failed');
+        }
     }
 
     // Verbose scoring summary. The 1.4.3 cleanup deleted the console.log that

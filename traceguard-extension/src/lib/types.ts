@@ -420,6 +420,7 @@ export interface StorageSchema {
     tosdr_cache?: Record<string, unknown>;         // Opt-in ToS;DR policy-lookup cache (domain → grade), plaintext
     domainRegistrationCache?: Record<string, DomainRegistration>; // Opt-in RDAP answers, keyed by registrable domain, plaintext
     setupPointMarks?: SetupActionId[];             // Self-reported one-time privacy setup steps, plaintext
+    settingSuggestionsShown?: string[];            // One-time settings suggestions already shown, plaintext
 }
 
 // =============================================================================

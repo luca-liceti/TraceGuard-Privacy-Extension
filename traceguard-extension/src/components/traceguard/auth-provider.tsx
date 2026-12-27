@@ -22,6 +22,7 @@ import { deriveKeyFromPassword, generateSalt, exportKey, verifySaltUniqueness } 
 import { verifyVaultPassword } from "@/lib/vault-password"
 import { storage } from "@/lib/storage"
 import { captureError, logEvent } from "@/lib/diagnostics"
+import { SETTING_SUGGESTIONS, showSettingSuggestionOnce } from "@/lib/setting-suggestions"
 import { LoadingScreen } from "@/components/traceguard/loading-screen"
 import { PendingLabel } from "@/components/ui/pending"
 
@@ -154,6 +155,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await storage.seedScoreHistoryBaseline(key)
       } catch (error) {
         captureError('storage', error, 'score_history_seed_failed')
+      }
+
+      // First run only: point the new user at Settings so they can choose the
+      // optional features they want instead of finding them by chance.
+      try {
+        await showSettingSuggestionOnce(SETTING_SUGGESTIONS.welcome, key)
+      } catch (error) {
+        captureError('storage', error, 'settings_welcome_suggestion_failed')
       }
 
       setPassword("")
