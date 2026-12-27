@@ -62,4 +62,40 @@ describe('PII confirmation card', () => {
             capture.restore();
         }
     });
+
+    it('keeps the domain in the allow-list note on one line', async () => {
+        const capture = captureClosedShadow();
+        try {
+            await showPIIConfirmCard({
+                domain: 'alpha-site.com',
+                fieldType: 'email',
+                reason: 'risky',
+                message: '',
+                siteWSS: 45,
+                texts: {
+                    title: 'Is this website safe?',
+                    dismissLabel: 'Dismiss',
+                    bodyPrefix: 'TraceGuard detected personal info (email) on',
+                    bodySuffix: 'and this site does not meet our security checks.',
+                    confirm: 'Trust this site',
+                    notSure: 'Keep warning me',
+                    note: 'Trusting this site adds it to your allow list for safety only.',
+                    added: 'Added',
+                    addedNote: 'alpha-site.com was added to your allow list. It is trusted for safety only.',
+                },
+            });
+
+            const shadow = capture.root();
+            const confirm = shadow?.querySelector('.tg-btn-secondary') as HTMLButtonElement | null;
+            confirm?.click();
+
+            const noteDomain = shadow?.querySelector('.tg-domain-note') as HTMLElement | null;
+            expect(noteDomain?.textContent).toBe('alpha-site.com');
+            expect(noteDomain?.title).toBe('alpha-site.com');
+            expect(noteDomain?.parentElement?.textContent)
+                .toBe('alpha-site.com was added to your allow list. It is trusted for safety only.');
+        } finally {
+            capture.restore();
+        }
+    });
 });

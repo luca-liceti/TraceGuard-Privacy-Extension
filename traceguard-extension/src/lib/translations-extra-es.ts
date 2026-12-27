@@ -804,4 +804,5 @@ export const es = [
   "Los informes locales de políticas están desactivados",
   "Este sitio tiene una política de privacidad sin valoración. Activa los informes locales de políticas para revisarla con un modelo Ollama 9B+ en este dispositivo. Obtiene páginas de políticas; una pestaña alternativa puede usar tu sesión.",
   "TraceGuard funciona con los ajustes predeterminados. Abre Ajustes para activar las funciones opcionales que quieras, como la búsqueda de valoraciones en vivo, la búsqueda de edad del dominio o los resúmenes de IA locales.",
+  "La mayoría de las comprobaciones son locales. La consulta de calificaciones en vivo envía un dominio a ToS;DR; la búsqueda de edad del dominio envía uno a RDAP. La IA local y los informes de políticas usan Ollama; los hosts ven tu IP; las pestañas alternativas pueden usar tu sesión.",
 ];

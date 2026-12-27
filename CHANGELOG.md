@@ -2,7 +2,7 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
-## v1.41.5
+## v1.41.6
 
 **What's new**
 
@@ -15,6 +15,9 @@ Each release ships with **What's new** and/or **What was fixed** describing user
 
 **What was fixed**
 
+- The warning card site address re-fits when the window shrinks, and the site address in the allow-list confirmation note stays on one line.
+- The popup fits a 320px window without clipping content.
+- The Help answer about network requests now names the opt-in domain age lookup.
 - ToS;DR privacy policy ratings now load on Orion for iOS and other WebKit browsers. The bundled ratings file is read even when the browser reports the file's status oddly, and it is read as text when the normal JSON reader fails. If it cannot be read, TraceGuard tries again on the next site visit instead of keeping ratings off until the extension restarts. The first failure of a run is listed in Recorded errors when Diagnostics is on.
 - The website address in the personal-info warning card stays on one line and never splits across lines. The card widens up to 480px to fit a long address, then shrinks the text, and only cuts the address with an ellipsis when it still does not fit. The full address stays in a tooltip.
 - The Activity Log search bar now takes the remaining width beside the Export button, so the Export button stays to its right in every window size.

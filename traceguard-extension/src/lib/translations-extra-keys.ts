@@ -804,4 +804,5 @@ export const translationKeys = [
   "Local Policy Reports is off",
   "This site has an unrated privacy policy. Turn on Local Policy Reports to check it with a 9B+ Ollama model on this device. Fetches policy pages; a fallback tab may use your session.",
   "TraceGuard works with the defaults. Open Settings to turn on optional features you want, like Live Rating Lookup, domain age lookup, or Local AI Summaries.",
+  "Most checks stay local. Live Rating Lookup sends a domain to ToS;DR; domain age lookup sends one to RDAP. Local AI and policy reports use Ollama; hosts see your IP; fallback tabs may use your session.",
 ] as const;

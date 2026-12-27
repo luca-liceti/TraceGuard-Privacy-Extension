@@ -50,6 +50,13 @@ describe('HelpPage search', () => {
         expect(screen.getByText('What are Privacy setup points?')).toBeInTheDocument();
     });
 
+    it('names the domain age lookup in the network data answer', () => {
+        renderHelp();
+        fireEvent.click(screen.getByText('Does TraceGuard send my browsing data to a server?'));
+
+        expect(screen.getByText(/domain age lookup sends one to RDAP/)).toBeInTheDocument();
+    });
+
     it('finds the report-company guide by its content', () => {
         renderHelp();
         search('deletion request');

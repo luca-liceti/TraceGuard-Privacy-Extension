@@ -310,7 +310,7 @@ ratings remain blocked from shipping until the calibration against known ToS;DR 
 
 ## A4. Privacy setup points
 
-**Status, December 26, 2026: built for v1.41.5.** Record
+**Status, December 26, 2026: built for v1.41.6.** Record
 [0019](adr/0019-one-time-setup-points.md) holds the decision. The card uses the grouped grid chosen
 from the preview (`footprint-preview.html` tab C,
 `src/components/traceguard/prototypes/footprint-points.tsx`).
@@ -429,7 +429,7 @@ validation, and two failure modes per provider.
 
 # Track C: Domain registration data
 
-**Status, December 26, 2026: built for v1.41.5.** Records
+**Status, December 26, 2026: built for v1.41.6.** Records
 [0020](adr/0020-rdap-domain-lookup.md) and [0021](adr/0021-domain-age-safety-factor.md) hold the
 decisions. The preview is `footprint-preview.html` tab D
 (`src/components/traceguard/prototypes/site-registration.tsx`).

@@ -63,6 +63,14 @@ export interface PIIConfirmData {
 
 const HOST_ID = 'traceguard-pii-confirm-host';
 
+let removeActiveResizeListener: (() => void) | null = null;
+
+function detachActiveCard(): void {
+    removeActiveResizeListener?.();
+    removeActiveResizeListener = null;
+    document.getElementById(HOST_ID)?.remove();
+}
+
 const CARD_SHADOWS: Record<ContentThemeName, string> = {
     light: '0 4px 16px rgba(0, 0, 0, 0.1)',
     dark: '0 4px 20px rgba(0, 0, 0, 0.5)',
@@ -312,27 +320,40 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): { host: HTMLE
 
     shadow.append(style, card);
 
+    let noteDomainSpan: HTMLElement | null = null;
+
     // The address never wraps. Widen the card to fit a long address, shrink the
     // address text next, and only clip with an ellipsis when it is wider than
-    // the screen even at the smallest size.
+    // the screen even at the smallest size. Reset first so a window resize can
+    // re-fit the card narrower or wider.
     const fitDomain = () => {
+        card.style.width = '';
+        domainSpan.style.fontSize = '';
+        domainSpan.classList.remove('tg-domain-clip');
         const naturalWidth = domainSpan.getBoundingClientRect().width;
-        if (naturalWidth <= body.clientWidth) return;
-        const viewportMax = Math.max(window.innerWidth - 32, 0);
-        const maxCardWidth = Math.min(viewportMax, 480);
-        const padding = card.offsetWidth - body.clientWidth;
-        if (maxCardWidth > card.offsetWidth) {
-            const target = Math.min(maxCardWidth, Math.ceil(naturalWidth + padding) + 1);
-            card.style.width = `${Math.max(target, card.offsetWidth)}px`;
+        if (naturalWidth > body.clientWidth) {
+            const viewportMax = Math.max(window.innerWidth - 32, 0);
+            const maxCardWidth = Math.min(viewportMax, 480);
+            const padding = card.offsetWidth - body.clientWidth;
+            if (maxCardWidth > card.offsetWidth) {
+                const target = Math.min(maxCardWidth, Math.ceil(naturalWidth + padding) + 1);
+                card.style.width = `${Math.max(target, card.offsetWidth)}px`;
+            }
+            let fontSize = 13;
+            while (domainSpan.getBoundingClientRect().width > body.clientWidth && fontSize > 9) {
+                fontSize -= 0.5;
+                domainSpan.style.fontSize = `${fontSize}px`;
+            }
+            if (domainSpan.getBoundingClientRect().width > body.clientWidth) {
+                domainSpan.style.fontSize = '';
+                domainSpan.classList.add('tg-domain-clip');
+            }
         }
-        let fontSize = 13;
-        while (domainSpan.getBoundingClientRect().width > body.clientWidth && fontSize > 9) {
-            fontSize -= 0.5;
-            domainSpan.style.fontSize = `${fontSize}px`;
-        }
-        if (domainSpan.getBoundingClientRect().width > body.clientWidth) {
-            domainSpan.style.fontSize = '';
-            domainSpan.classList.add('tg-domain-clip');
+        if (noteDomainSpan) {
+            noteDomainSpan.classList.remove('tg-domain-clip');
+            if (noteDomainSpan.getBoundingClientRect().width > note.clientWidth) {
+                noteDomainSpan.classList.add('tg-domain-clip');
+            }
         }
     };
 
@@ -364,7 +385,7 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): { host: HTMLE
     };
 
     const remove = () => {
-        host.remove();
+        detachActiveCard();
     };
 
     // Dismissing or closing the card counts as "not sure": the site is NOT
@@ -382,18 +403,30 @@ function buildCard(data: PIIConfirmData, theme: ContentThemeName): { host: HTMLE
         notifyBackground(true);
         confirmBtn.textContent = text.added;
         note.textContent = '';
+        const noteDomain = document.createElement('span');
+        noteDomain.className = 'tg-domain-note';
+        noteDomain.textContent = data.domain;
+        noteDomain.title = data.domain;
         const parts = text.addedNote.split('{{domain}}');
         if (parts.length === 2) {
-            const noteDomain = document.createElement('span');
-            noteDomain.className = 'tg-domain-note';
-            noteDomain.textContent = data.domain;
-            noteDomain.title = data.domain;
             note.append(parts[0], noteDomain, parts[1]);
+        } else {
+            const at = text.addedNote.indexOf(data.domain);
+            if (at !== -1) {
+                note.append(
+                    text.addedNote.slice(0, at),
+                    noteDomain,
+                    text.addedNote.slice(at + data.domain.length),
+                );
+            } else {
+                note.textContent = text.addedNote;
+            }
+        }
+        if (noteDomain.isConnected) {
+            noteDomainSpan = noteDomain;
             if (noteDomain.getBoundingClientRect().width > note.clientWidth) {
                 noteDomain.classList.add('tg-domain-clip');
             }
-        } else {
-            note.textContent = text.addedNote.replace('{{domain}}', data.domain);
         }
         // Keep the confirmation visible briefly, then dismiss.
         setTimeout(remove, 2000);
@@ -409,9 +442,12 @@ export async function showPIIConfirmCard(data: PIIConfirmData): Promise<void> {
     const { host, fitDomain } = buildCard(data, theme);
     document.body.appendChild(host);
     fitDomain();
+    const onResize = () => fitDomain();
+    window.addEventListener('resize', onResize);
+    removeActiveResizeListener = () => window.removeEventListener('resize', onResize);
 }
 
 /** Removes the confirmation card if it's visible. */
 export function hidePIIConfirmCard(): void {
-    document.getElementById(HOST_ID)?.remove();
+    detachActiveCard();
 }

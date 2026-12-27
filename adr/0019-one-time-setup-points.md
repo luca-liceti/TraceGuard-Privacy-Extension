@@ -1,6 +1,6 @@
 # 0019. Setup points are one-time, self-reported, and separate from scores
 
-**Status:** Accepted (built for v1.41.5 with the grouped grid)
+**Status:** Accepted (built for v1.41.6 with the grouped grid)
 **Date:** 2026-12-25
 
 ## Context

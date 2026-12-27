@@ -110,7 +110,7 @@ export default function HelpPage() {
       pii: "PII means personally identifiable information, like email, password, phone, or card fields. TraceGuard checks recognized form fields and can warn on weak sites. It never saves what you type.",
       vault: "Your Master Password encrypts private logs and vault data. The key stays in temporary browser session storage while unlocked. If you forget it, it cannot be recovered.",
       stored: "TraceGuard stores settings, site analysis, detector logs, score history, and activity records in browser storage. Vault data is encrypted. Review, export, or delete it in Settings.",
-      network: "Most checks use bundled data. Live Rating Lookup sends a domain to ToS;DR. Local AI and policy reports use Ollama on this device; policy hosts see your IP, and a fallback tab may use your session.",
+      network: "Most checks stay local. Live Rating Lookup sends a domain to ToS;DR; domain age lookup sends one to RDAP. Local AI and policy reports use Ollama; hosts see your IP; fallback tabs may use your session.",
       ai: "When enabled, summaries send selected analysis facts to Ollama on this device. Overviews use counts and up to five site domains. No page text or field names are sent.",
       report: "Local Policy Reports estimates unrated sites with a local Ollama model. It may fetch policy pages or use one fallback tab, cites text, never changes scores, and is not a ToS;DR rating.",
       blank: "Reload the extension from the Extensions page and reopen the panel. If it stays blank, copy diagnostics from Settings → About.",
