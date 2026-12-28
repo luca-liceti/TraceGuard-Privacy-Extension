@@ -32,7 +32,7 @@ What you handed over, which sites hold it, and a removal request you can copy an
 Sites ranked by score, findings, trackers, or last analysis, with data stored on this device.
 
 ### Warning on a low-trust site
-![A warning before you share: TraceGuard confirmation card on a Whitepages search page after typing a city and state](screenshots/warning.jpg)
+![A warning before you share: TraceGuard confirmation card on the ResetEra login page after typing an email address](screenshots/warning.jpg)
 
 When you type personal info on a low-trust site, TraceGuard asks whether you trust it before the entry is settled.
 
