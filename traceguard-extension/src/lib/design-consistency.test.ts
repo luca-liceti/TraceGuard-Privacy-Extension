@@ -217,4 +217,16 @@ describe("design consistency guards", () => {
             expect(code, `${path} local detector icons`).not.toMatch(/const\s+DETECTOR_ICONS\b/)
         }
     })
+
+    it("keeps the animated sidebar content clipped at its expanded width", () => {
+        const sidebar = read("src/components/ui/sidebar.tsx")
+        // A positioned clip wrapper would become the containing block for the
+        // absolute SidebarRail and cut off its hover line and resize strip.
+        expect(sidebar).toContain('<div className="h-full w-full overflow-hidden">')
+        expect(sidebar).toContain("w-[calc(var(--sidebar-width)-1px)]")
+        expect(sidebar).toContain("w-[calc(var(--sidebar-width)-theme(spacing.4))]")
+        expect(sidebar, "sidebar menu button width transition").not.toContain(
+            "transition-[width,height,padding]"
+        )
+    })
 })

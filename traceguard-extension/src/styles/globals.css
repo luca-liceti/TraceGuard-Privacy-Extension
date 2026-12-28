@@ -202,8 +202,10 @@ svg.lucide:not([class*="w-"]):not([class*="h-"]):not([class*="size-"]) {
 
 /*
  * Respect the operating system's "reduce motion" setting. Users who ask for less
- * motion get no slide, pulse, or chart animation; colors and layout are
- * unchanged. WCAG 2.1 AA, 2.3.3 Animation from Interactions.
+ * motion get no transition, slide, pulse, or chart animation; colors and layout
+ * are unchanged. `transition-property: none` matters: the initial property is
+ * `all`, so a 0.01ms duration still runs one frame of layout transitions.
+ * WCAG 2.1 AA, 2.3.3 Animation from Interactions.
  */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -211,6 +213,7 @@ svg.lucide:not([class*="w-"]):not([class*="h-"]):not([class*="size-"]) {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-property: none !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

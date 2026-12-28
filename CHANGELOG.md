@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.9
+
+**What was fixed**
+
+- Opening or closing the dashboard sidebar no longer stacks its labels into a column of single letters for a moment. The labels keep their full layout and are clipped while the sidebar slides, and the sidebar no longer jumps for a frame with Reduce Motion on.
+
 ## v1.41.8
 
 **What was fixed**
