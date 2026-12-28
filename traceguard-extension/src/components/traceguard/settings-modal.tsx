@@ -55,7 +55,7 @@ import { LoadingSpinner } from "@/components/ui/pending"
 import { getErrorLog, clearErrorLog, type ErrorLogEntry } from "@/lib/error-log"
 import { setDevMode } from "@/lib/diagnostics"
 import { toast } from '@/components/ui/toast'
-import { Bell, Database, Info, OctagonAlert, Palette, ShieldUser, Trash2 } from "lucide-react"
+import { Bell, Database, Info, ListChecks, LockKeyhole, Palette, Trash2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -598,7 +598,7 @@ export function SettingsModal() {
                                     <span>{t("Appearance")}</span>
                                 </TabsTrigger>
                                 <TabsTrigger value="privacy" aria-label={t("Privacy")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
-                                    <ShieldUser aria-hidden="true" className="h-4 w-4" />
+                                    <LockKeyhole aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Privacy")}</span>
                                 </TabsTrigger>
                                 <TabsTrigger value="notifications" aria-label={t("Notifications")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
@@ -606,7 +606,7 @@ export function SettingsModal() {
                                     <span>{t("Notifications")}</span>
                                 </TabsTrigger>
                                 <TabsTrigger value="domain-lists" aria-label={t("Allowed and flagged")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">
-                                    <OctagonAlert aria-hidden="true" className="h-4 w-4" />
+                                    <ListChecks aria-hidden="true" className="h-4 w-4" />
                                     <span>{t("Allowed and flagged")}</span>
                                 </TabsTrigger>
                                 <TabsTrigger value="data" aria-label={t("Data")} className="w-full justify-start gap-2 px-3 py-2 text-left data-[state=active]:bg-muted">

@@ -1,12 +1,12 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
-import { ChartNoAxesColumn, LaptopMinimal, ClipboardX, SlidersHorizontal } from "lucide-react"
+import { CloudOff, LaptopMinimal, ClipboardX, SlidersHorizontal } from "lucide-react"
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card"
 import { PageHeader } from "@/components/traceguard/page-header"
 
 const HIGHLIGHTS = [
   {
-    icon: ChartNoAxesColumn,
+    icon: CloudOff,
     title: "Zero Telemetry",
     description: "No usage statistics, analytics, or behavioral data.",
   },

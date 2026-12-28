@@ -8,8 +8,8 @@
  * it shows a dropdown with all your recent privacy alerts and warnings.
  * 
  * NOTIFICATION TYPES (shown with different icons):
- * - Critical (Red triangle): Severe security issues
- * - Warning (Orange circle): Moderate concerns
+ * - Critical (Red octagon): Severe security issues
+ * - Warning (Orange triangle): Moderate concerns
  * - Info (Blue circle): General updates
  * 
  * FEATURES:
@@ -31,7 +31,7 @@
 "use client"
 
 import { useNavigate } from "react-router-dom"
-import { Bell, Check, AlertTriangle, AlertCircle, Info, X } from "lucide-react"
+import { Bell, Check, AlertTriangle, OctagonAlert, Info, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -67,9 +67,9 @@ function formatTimeAgo(timestamp: number): string {
 function getSeverityIcon(severity: NotificationEvent['severity']) {
     switch (severity) {
         case 'critical':
-            return <AlertTriangle className={`h-4 w-4 ${getIndicatorTextColor('error')}`} />
+            return <OctagonAlert className={`h-4 w-4 ${getIndicatorTextColor('error')}`} />
         case 'warning':
-            return <AlertCircle className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
+            return <AlertTriangle className={`h-4 w-4 ${getIndicatorTextColor('warning')}`} />
         case 'info':
         default:
             return <Info className="h-4 w-4 text-primary" />

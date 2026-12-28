@@ -35,10 +35,10 @@ import {
 import { sanitizeURL } from "@/lib/sanitize"
 import { isStoppedBeforeLoading, stoppedCount } from "@/lib/tracker-status"
 import {
-    CircleCheck, XCircle, AlertTriangle, ThumbsDown, Info, Globe, Server,
-    ShieldUser, OctagonAlert, Network, Activity, Cookie, Key,
-    FileText, Fingerprint, ChevronDown, ChevronRight, Megaphone, BarChart, Share2, Wrench
+    CircleCheck, XCircle, AlertTriangle, ThumbsDown, ThumbsUp, Info, Server,
+    Network, ChevronDown, ChevronRight, Megaphone, BarChart, Share2, Settings, ExternalLink
 } from "lucide-react"
+import { DETECTOR_ICONS } from "./detector-icons"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { StatusBadge, categoryTone, headerRatingTone, riskTone } from "./status-badge"
@@ -168,7 +168,7 @@ const getCookieCategoryDescriptions = (t: any): Record<string, { label: string; 
     advertising: { label: t("advertising"), description: t("help advertisers target you with personalized ads"), iconClass: getIndicatorTextColor('error'), icon: Megaphone },
     analytics: { label: t("analytics"), description: t("track how you interact with this page"), iconClass: getIndicatorTextColor('warning'), icon: BarChart },
     social: { label: t("social"), description: t("enable social sharing and login features"), iconClass: getIndicatorTextColor('warning'), icon: Share2 },
-    functional: { label: t("functional"), description: t("remember your preferences and settings"), iconClass: getIndicatorTextColor('success'), icon: Wrench },
+    functional: { label: t("functional"), description: t("remember your preferences and settings"), iconClass: getIndicatorTextColor('success'), icon: Settings },
     necessary: { label: t("necessary"), description: t("keep the site working properly (safe)"), iconClass: getIndicatorTextColor('success'), icon: CircleCheck },
     unclassified: { label: t("unclassified"), description: t("have an unknown purpose"), iconClass: "text-muted-foreground", icon: Info },
 })
@@ -335,7 +335,7 @@ export function SiteDetailsPanel({
                             TRACKERS
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-trackers" className={sectionClass('trackers')}>
-                            <SectionTitle icon={Activity}>{t("Trackers")}</SectionTitle>
+                            <SectionTitle icon={DETECTOR_ICONS.tracking}>{t("Trackers")}</SectionTitle>
                             <SectionDescription>{t("Companies that follow you across sites to build a profile.")}</SectionDescription>
 
                             {enriched?.trackers ? (() => {
@@ -452,7 +452,7 @@ export function SiteDetailsPanel({
                             COOKIES
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-cookies" className={sectionClass('cookies')}>
-                            <SectionTitle icon={Cookie}>{t("Cookies")}</SectionTitle>
+                            <SectionTitle icon={DETECTOR_ICONS.cookies}>{t("Cookies")}</SectionTitle>
                             <SectionDescription>{t("Files sites store on your device. Some are needed; others track you for ads.")}</SectionDescription>
 
                             {enriched?.cookies ? (() => {
@@ -708,7 +708,7 @@ export function SiteDetailsPanel({
                             PERSONAL DATA FIELDS
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-inputs" className={sectionClass('inputs')}>
-                            <SectionTitle icon={Key}>{t("Personal Data Fields")}</SectionTitle>
+                            <SectionTitle icon={DETECTOR_ICONS.inputs}>{t("Personal Data Fields")}</SectionTitle>
                             <SectionDescription>{t("Forms that ask for sensitive info like passwords, emails, or card numbers.")}</SectionDescription>
 
                             {inputsLegacy ? (() => {
@@ -764,7 +764,7 @@ export function SiteDetailsPanel({
                             FINGERPRINTING
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-fingerprinting" className={sectionClass('fingerprinting')}>
-                            <SectionTitle icon={Fingerprint}>{t("Fingerprinting")}</SectionTitle>
+                            <SectionTitle icon={DETECTOR_ICONS.fingerprinting}>{t("Fingerprinting")}</SectionTitle>
                             <SectionDescription>{t("Techniques that identify your device without cookies, often invisibly.")}</SectionDescription>
 
                             {hasFingerprinting ? (() => {
@@ -839,7 +839,7 @@ export function SiteDetailsPanel({
                                     </div>
                                 )
                             })() : (
-                                <InsightRow icon={ShieldUser} iconClass={getIndicatorTextColor('success')}>
+                                <InsightRow icon={CircleCheck} iconClass={getIndicatorTextColor('success')}>
                                     {t("No fingerprinting scripts were detected on this page.")}</InsightRow>
                             )}
                         </div>
@@ -850,7 +850,7 @@ export function SiteDetailsPanel({
                             REPUTATION
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-reputation" className={sectionClass('reputation')}>
-                            <SectionTitle icon={OctagonAlert}>{t("Reputation")}</SectionTitle>
+                            <SectionTitle icon={DETECTOR_ICONS.reputation}>{t("Reputation")}</SectionTitle>
                             <SectionDescription>{t("Whether security databases flag this site as unsafe or deceptive.")}</SectionDescription>
 
                             {reputationLegacy ? (() => {
@@ -942,7 +942,7 @@ export function SiteDetailsPanel({
                             PRIVACY POLICY (unchanged, already works well)
                         ══════════════════════════════════════════════════════ */}
                         <div id="details-section-policy" className={sectionClass('policy')}>
-                            <SectionTitle icon={FileText}>{t("Privacy Policy")}</SectionTitle>
+                            <SectionTitle icon={DETECTOR_ICONS.policy}>{t("Privacy Policy")}</SectionTitle>
                             <SectionDescription>
                                 {policyLegacy?.source === 'local-model'
                                     ? t("How this site says it handles your data, read on this device.")
@@ -977,7 +977,7 @@ export function SiteDetailsPanel({
                                                         }
                                                     }}
                                                 >
-                                                    <Globe className="h-3 w-3 mr-1" />
+                                                    <ExternalLink className="h-3 w-3 mr-1" />
                                                     {t("ToS;DR")}
                                                 </Button>
                                             ) : null}
@@ -1032,7 +1032,7 @@ export function SiteDetailsPanel({
                                                                 const classification = normalizePolicyPointClassification(p.classification)
                                                                 if (classification === 'blocker') { Icon = XCircle; iconClass = getIndicatorTextColor('error') }
                                                                 else if (classification === 'bad') { Icon = ThumbsDown; iconClass = getIndicatorTextColor('warning') }
-                                                                else if (classification === 'good') { Icon = CircleCheck; iconClass = getIndicatorTextColor('success') }
+                                                                else if (classification === 'good') { Icon = ThumbsUp; iconClass = getIndicatorTextColor('success') }
                                                                 return (
                                                                     <TableRow key={p.title ?? idx}>
                                                                         <TableCell className="w-10">

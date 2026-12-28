@@ -11,7 +11,7 @@ import {
   KeyRound,
   Network,
   Search,
-  Shield,
+  SlidersHorizontal,
   UserX,
 } from "lucide-react"
 
@@ -38,7 +38,7 @@ import { cn } from "@/lib/utils"
 
 const ACTION_ICONS: Record<SetupActionId, LucideIcon> = {
   contentBlocker: Ban,
-  browserLimits: Shield,
+  browserLimits: SlidersHorizontal,
   passwordManager: KeyRound,
   filteredDns: Network,
   thirdPartyCookies: Cookie,

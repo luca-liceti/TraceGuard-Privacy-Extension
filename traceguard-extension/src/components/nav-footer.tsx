@@ -12,8 +12,8 @@ import {
   Globe,
   HelpCircle,
   Lock,
+  ScrollText,
   Settings,
-  Shield,
 } from "lucide-react"
 
 import { openIssues } from "@/lib/support"
@@ -132,7 +132,7 @@ export function NavFooter({ user }: { user: { name: string, email: string } }) {
                 {t("Help & Documentation")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate('/privacy-policy')}>
-                <Shield className="mr-2 size-4" />
+                <ScrollText className="mr-2 size-4" />
                 {t("Privacy policy")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => openIssues()}>

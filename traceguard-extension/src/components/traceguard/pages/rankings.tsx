@@ -1,14 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
-  Activity,
-  BadgeCheck,
+  BarChart2,
   ChevronRight,
-  Cookie,
-  FileText,
-  Fingerprint,
-  Key,
-  ShieldCheck,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -20,6 +14,7 @@ import { useSiteDetails } from "@/components/traceguard/site-details-context"
 import { ScoreBadge, SiteLink, SortHeader, ariaSort, formatDisplayDate } from "@/components/traceguard/site-display"
 import { PageHeader } from "@/components/traceguard/page-header"
 import { EmptyFilterState, EmptyStateCard } from "@/components/traceguard/empty-state"
+import { DETECTOR_ICONS } from "@/components/traceguard/detector-icons"
 import { MetricGrid, MetricItem } from "@/components/traceguard/metric-tile"
 import { TABLE_EDGE_CLASS, TableFooter, TableSearch, TableToolbar } from "@/components/traceguard/table-chrome"
 import { UI } from "@/lib/design-tokens"
@@ -70,15 +65,6 @@ import { cn } from "@/lib/utils"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const INITIAL_VISIBLE_SITES = 50
-
-const DETECTOR_ICONS: Record<RankingDetectorKey, React.ComponentType<{ className?: string }>> = {
-  tracking: Activity,
-  cookies: Cookie,
-  inputs: Key,
-  fingerprinting: Fingerprint,
-  reputation: BadgeCheck,
-  policy: FileText,
-}
 
 const DETECTOR_LABELS: Record<RankingDetectorKey, string> = {
   tracking: "Tracking",
@@ -444,7 +430,7 @@ export default function RankingsPage() {
         </div>
       ) : rankedSites.length === 0 ? (
         <EmptyStateCard
-          icon={ShieldCheck}
+          icon={BarChart2}
           title={t("No sites analyzed yet")}
           description={t("Visit some websites and TraceGuard will score them here.")}
         />

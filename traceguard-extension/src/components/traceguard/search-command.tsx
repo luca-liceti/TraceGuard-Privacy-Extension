@@ -6,17 +6,20 @@ import {
   Award,
   Globe,
   Palette,
-  ShieldUser,
   Bell,
+  CalendarClock,
+  CalendarDays,
   HardDrive,
   Info,
   LayoutGrid,
   Footprints,
+  ListChecks,
   MonitorSmartphone,
   Lock,
   AlertTriangle,
   Database,
   Download,
+  TextCursorInput,
   Trash2,
   RotateCcw,
   RefreshCw,
@@ -345,11 +348,11 @@ export function SearchCommand() {
               <span>{t("Extension Enabled")}</span>
             </CommandItem>
             <CommandItem value="pii detection privacy monitor personal data" onSelect={() => openSettings("privacy")}>
-              <ShieldUser className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <TextCursorInput className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("PII Detection")}</span>
             </CommandItem>
             <CommandItem value="domain age lookup registration rdap look up domain age when i visit a site" onSelect={() => openSettings("privacy")}>
-              <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <CalendarClock className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Look up domain age when I visit a site")}</span>
             </CommandItem>
             <CommandItem value="vault auto-lock auto lock timeout" onSelect={() => openSettings("privacy")}>
@@ -371,7 +374,7 @@ export function SearchCommand() {
               <span>{t("Alert Level")}</span>
             </CommandItem>
             <CommandItem value="weekly digest email summary notifications" onSelect={() => openSettings("notifications")}>
-              <Bell className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <CalendarDays className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Weekly digest")}</span>
             </CommandItem>
           </CommandGroup>
@@ -381,7 +384,7 @@ export function SearchCommand() {
           {/* ── Domain Lists ──────────────────────────────────────────────── */}
           <CommandGroup heading={t("Domain Lists")}>
             <CommandItem value="allow block whitelist blacklist allowed blocked sites exceptions trusted" onSelect={() => openSettings("domain-lists")}>
-              <Globe className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <ListChecks className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <span>{t("Allowed and flagged")}</span>
             </CommandItem>
           </CommandGroup>

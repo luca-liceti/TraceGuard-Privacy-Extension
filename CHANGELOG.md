@@ -2,6 +2,14 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.8
+
+**What was fixed**
+
+- App icons now match the page or control they label. The shield mark is used only for TraceGuard itself, not for empty states, FAQ categories, settings tabs, permission cards, or notices.
+- Help, Privacy Policy, Settings, notifications, the side panel, and site details now use distinct icons for scores, trackers, personal data, permissions, domain age, legal escalation, external links, and severity.
+- Rankings, site details, and the side panel now share one icon per detector, so each detector looks the same everywhere.
+
 ## v1.41.7
 
 **What was fixed**

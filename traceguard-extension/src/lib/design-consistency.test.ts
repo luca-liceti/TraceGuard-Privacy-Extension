@@ -186,4 +186,35 @@ describe("design consistency guards", () => {
         }
         expect(read("src/components/traceguard/pages/overview.tsx")).toContain("<DataTable")
     })
+
+    it("keeps shield icons on the brand and shares one detector icon map", () => {
+        const brandMarkFiles = new Set([
+            "src/components/app-sidebar.tsx",
+            "src/components/traceguard/auth-provider.tsx",
+            "src/sidepanel/App.tsx",
+        ])
+        const iconFiles = allUiFiles.map(rel).filter((path) =>
+            !path.startsWith("src/components/traceguard/prototypes/") && !path.endsWith("-preview.tsx")
+        )
+
+        for (const path of iconFiles) {
+            const imports = (read(path).match(/import\s*\{[^}]*\}\s*from\s*["']lucide-react["']/g) ?? []).join(" ")
+            const shieldIcons = [...imports.matchAll(/\bShield\w*\b/g)].map((match) => match[0])
+            if (brandMarkFiles.has(path)) {
+                expect(shieldIcons.every((name) => name === "ShieldUser"), `${path} shield import`).toBe(true)
+            } else {
+                expect(shieldIcons, `${path} shield import`).toEqual([])
+            }
+        }
+
+        for (const path of [
+            "src/components/traceguard/pages/rankings.tsx",
+            "src/components/traceguard/site-details-panel.tsx",
+            "src/components/sidepanel/site-details.tsx",
+        ]) {
+            const code = read(path)
+            expect(code, path).toContain("DETECTOR_ICONS")
+            expect(code, `${path} local detector icons`).not.toMatch(/const\s+DETECTOR_ICONS\b/)
+        }
+    })
 })

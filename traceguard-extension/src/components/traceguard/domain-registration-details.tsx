@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Landmark } from "lucide-react"
+import { CalendarClock } from "lucide-react"
 
 import { StatusBadge } from "@/components/traceguard/status-badge"
 import { formatDomainAge, formatRegistrationDate } from "@/lib/domain-registration"
@@ -99,7 +99,7 @@ export function DomainRegistrationDetails({
       aria-label={t("Domain registration")}
       className="flex items-start gap-3 rounded-md border bg-muted/30 p-3"
     >
-      <Landmark className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t("Domain registration")}</h3>

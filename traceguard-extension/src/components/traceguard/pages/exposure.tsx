@@ -5,7 +5,7 @@ import {
     Building2,
     CalendarDays,
     ChevronDown,
-    ShieldCheck,
+    Footprints,
     TriangleAlert,
     UserX,
 } from "lucide-react"
@@ -493,7 +493,7 @@ export default function ExposurePage() {
                 <div className="text-sm text-muted-foreground"><LoadingSpinner label={t("Loading...")} /></div>
             ) : !report.hasData && !traffic.hasData ? (
                 <EmptyStateCard
-                    icon={ShieldCheck}
+                    icon={Footprints}
                     title={t("Nothing to show yet")}
                     description={t("As you browse, this page lists the personal data you enter, the sites that received it, and tracker companies.")}
                 />
@@ -592,7 +592,7 @@ export default function ExposurePage() {
                                 {siteLedger.length === 0 ? (
                                     <EmptyStateBody
                                         className="px-4 py-10 sm:px-6"
-                                        icon={ShieldCheck}
+                                        icon={Footprints}
                                         title={t("No personal data recorded yet.")}
                                         description={t("Sites where you enter personal data will appear here.")}
                                     />

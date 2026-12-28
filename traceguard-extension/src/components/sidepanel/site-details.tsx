@@ -1,6 +1,6 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
-import { BadgeCheck, Server, AlertTriangle, CircleCheck, Globe, Activity, Cookie, FileText, Key, XCircle, ThumbsDown, Info, Network, Fingerprint } from "lucide-react"
+import { Server, AlertTriangle, CircleCheck, Globe, XCircle, ThumbsDown, ThumbsUp, Info, Network, Fingerprint, ExternalLink } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { SafetyLevelBadge, StatusBadge } from "@/components/traceguard/status-badge"
 import { Button } from "@/components/ui/button"
@@ -11,12 +11,14 @@ import {
     AccordionTrigger,
 } from "@/components/ui/accordion"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { DETECTOR_ICONS } from "@/components/traceguard/detector-icons"
 
 import { Loader2 } from "lucide-react"
 import { PendingLabel } from "@/components/ui/pending"
 import { getSafetyConfig, scoreToGrade, SAFETY_CONFIGS } from "@/lib/risk-utils"
 import { DATA_WEIGHTS, POLICY_UNRATED_SCORE, SAFETY_WEIGHTS, siteGradesFor } from "@/lib/scoring"
 import { getGradeTextColor, getIndicatorTextColor } from "@/lib/theme-utils"
+import type { RankingDetectorKey } from "@/lib/rankings"
 import { SiteRiskData } from "@/lib/types"
 import { stoppedCount } from "@/lib/tracker-status"
 import { useSettings } from "@/lib/useStorage"
@@ -39,39 +41,48 @@ function getWSSIcon(wss: number) {
 
 const percentLabel = (weight: number) => `${Math.round(weight * 100)}%`;
 
-const getDetectorInfo = (t: any): Record<string, { icon: React.ComponentType<any>; label: string; description: string; weight: string }> => ({
+const DETECTOR_KEY_BY_BREAKDOWN: Record<string, RankingDetectorKey> = {
+    reputation: 'reputation',
+    tracking: 'tracking',
+    cookies: 'cookies',
+    input: 'inputs',
+    fingerprinting: 'fingerprinting',
+    policy: 'policy',
+};
+
+const getDetectorInfo = (t: any): Record<RankingDetectorKey, { icon: React.ComponentType<any>; label: string; description: string; weight: string }> => ({
     reputation: {
-        icon: BadgeCheck,
+        icon: DETECTOR_ICONS.reputation,
         label: t("Reputation"),
         description: t("Domain trustworthiness"),
         weight: `${t("Safety")} ${percentLabel(SAFETY_WEIGHTS.reputation)}`
     },
     tracking: {
-        icon: Activity,
+        icon: DETECTOR_ICONS.tracking,
         label: t("Tracking"),
         description: t("Third-party trackers"),
         weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.tracking)}`
     },
     cookies: {
-        icon: Cookie,
+        icon: DETECTOR_ICONS.cookies,
         label: t("Cookies"),
         description: t("Tracking cookies"),
         weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.cookies)}`
     },
     fingerprinting: {
-        icon: Fingerprint,
+        icon: DETECTOR_ICONS.fingerprinting,
         label: t("Fingerprinting"),
         description: t("Device identification attempts"),
         weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.fingerprinting)}`
     },
-    input: {
-        icon: Key,
+    inputs: {
+        icon: DETECTOR_ICONS.inputs,
         label: t("Input Fields"),
         description: t("Sensitive form fields"),
         weight: `${t("Safety")} ${percentLabel(SAFETY_WEIGHTS.input)}`
     },
     policy: {
-        icon: FileText,
+        icon: DETECTOR_ICONS.policy,
         label: t("Privacy Policy"),
         description: t("ToS;DR rating"),
         weight: `${t("Data")} ${percentLabel(DATA_WEIGHTS.policy)}`
@@ -270,7 +281,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                 Icon = ThumbsDown;
                 iconClass = SAFETY_CONFIGS.poor.color;
             } else if (p.classification === 'good') {
-                Icon = CircleCheck;
+                Icon = ThumbsUp;
                 iconClass = SAFETY_CONFIGS.excellent.color;
             }
             return (
@@ -324,7 +335,8 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                             return order.indexOf(a[0]) - order.indexOf(b[0]);
                         })
                         .map(([key, score]) => {
-                            const info = getDetectorInfo(t)[key];
+                            const detectorKey = DETECTOR_KEY_BY_BREAKDOWN[key];
+                            const info = detectorKey ? getDetectorInfo(t)[detectorKey] : undefined;
                             if (!info) return null;
                             const Icon = info.icon;
                             return (
@@ -482,7 +494,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                         chrome.tabs.create({ url: `https://tosdr.org/en/service/${currentSite!.detectionDetails!.policy!.serviceId}` });
                                                                     }}
                                                                 >
-                                                                    <Globe className="h-3 w-3 mr-1" />
+                                                                    <ExternalLink className="h-3 w-3 mr-1" />
                                                                     {t("ToS;DR")}
                                                                 </Button>
                                                             </div>
@@ -543,7 +555,7 @@ export function SiteDetails({ currentSite, variant = 'sidepanel' }: SiteDetailsP
                                                                                 : point.classification === 'bad'
                                                                                     ? ThumbsDown
                                                                                     : point.classification === 'good'
-                                                                                        ? CircleCheck
+                                                                                        ? ThumbsUp
                                                                                         : Info;
                                                                             const tone = point.classification === 'blocker'
                                                                                 ? SAFETY_CONFIGS.critical.color

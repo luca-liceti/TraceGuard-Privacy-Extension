@@ -3,20 +3,22 @@ import { useTranslation } from "react-i18next"
 import { useLocation } from "react-router-dom"
 import {
   BookOpen,
+  Bug,
   Database,
-  Eye,
-  ScanEye,
-  ClipboardX,
-  FileText,
-  Lock,
-  MessageSquare,
-  Search,
-  Shield,
-  ShieldCheck,
-  Wrench,
   ExternalLink,
+  FileText,
+  Gauge,
+  KeyRound,
+  LifeBuoy,
+  Lock,
+  Network,
   PanelRight,
+  Scale,
+  ScanEye,
+  ScanSearch,
+  Search,
   Sparkles,
+  Wrench,
 } from "lucide-react"
 
 import {
@@ -162,7 +164,7 @@ export default function HelpPage() {
     },
     {
       category: t("Privacy Scores"),
-      icon: ShieldCheck,
+      icon: Gauge,
       items: [
         {
           question: t(helpText.questions.ups),
@@ -218,7 +220,7 @@ export default function HelpPage() {
     },
     {
       category: t(helpText.categories.trackers),
-      icon: ClipboardX,
+      icon: ScanSearch,
       items: [
         {
           question: t(helpText.questions.trackers),
@@ -319,7 +321,7 @@ export default function HelpPage() {
     { icon: ScanEye, title: t(helpText.websiteAccess), description: t(helpText.websiteAccessDescription) },
     { icon: PanelRight, title: t(helpText.tabs), description: t(helpText.tabsDescription) },
     { icon: Database, title: t(helpText.localStorage), description: t(helpText.localStorageDescription) },
-    { icon: ShieldCheck, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
+    { icon: Network, title: t(helpText.optionalRequests), description: t(helpText.optionalRequestsDescription) },
   ], [t])
   const permissionsHeadingMatches = !query || `${t("Permission Transparency")} ${t(helpText.permissionsDescription)}`.toLocaleLowerCase().includes(query)
   const showPermissions = permissionsHeadingMatches
@@ -376,7 +378,7 @@ export default function HelpPage() {
           <a href={ISSUE_URL} target="_blank" rel="noopener noreferrer" className="group rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Card className="h-full transition-colors group-hover:bg-muted/40">
               <CardContent className="flex gap-4 p-6">
-                <MessageSquare className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                <Bug className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 <div className="min-w-0 space-y-1">
                   <CardTitle>{t("Report an Issue")}</CardTitle>
                   <CardDescription>{t(helpText.issueDescription)}</CardDescription>
@@ -436,7 +438,7 @@ export default function HelpPage() {
       {reportGuideMatches && (
         <section id="report-company" className="scroll-mt-6 space-y-4">
           <PageSectionHeading
-            icon={Shield}
+            icon={Scale}
             title={reportGuide.title}
             description={reportGuide.description}
           />
@@ -452,7 +454,7 @@ export default function HelpPage() {
 
       {showPermissions && (
         <section className="space-y-4">
-          <PageSectionHeading icon={Shield} title={t("Permission Transparency")} description={t(helpText.permissionsDescription)} />
+          <PageSectionHeading icon={KeyRound} title={t("Permission Transparency")} description={t(helpText.permissionsDescription)} />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {filteredPermissionCards.map(({ icon: Icon, title, description }) => (
               <Card key={title}>
@@ -473,7 +475,7 @@ export default function HelpPage() {
         <Card>
           <CardHeader className="flex flex-col gap-4 space-y-0 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1.5">
-              <CardTitle className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-muted-foreground" aria-hidden="true" />{t(helpText.moreHelp)}</CardTitle>
+              <CardTitle className="flex items-center gap-2"><LifeBuoy className="h-5 w-5 text-muted-foreground" aria-hidden="true" />{t(helpText.moreHelp)}</CardTitle>
               <CardDescription>{t(helpText.reportDescription)}</CardDescription>
             </div>
             <Button asChild variant="outline">
