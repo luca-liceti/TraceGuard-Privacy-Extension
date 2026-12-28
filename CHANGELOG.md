@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.7
+
+**What was fixed**
+
+- Settings switches now sit on the right beside their label, description, and note at every window size. Long descriptions and notes no longer move a switch below the text.
+
 ## v1.41.6
 
 **What's new**

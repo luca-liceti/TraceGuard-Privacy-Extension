@@ -137,7 +137,7 @@ function SettingItem({
     note?: string
     /** Optional id linking this label to its control via htmlFor */
     controlId?: string
-    /** Keep compact controls such as switches beside their label on phones. */
+    /** Keep a compact control such as a switch beside its text at every width. */
     controlOnMobileTop?: boolean
     /** Keep a single select beside the text on wider screens, even with a long description. */
     controlBeside?: boolean
@@ -148,7 +148,7 @@ function SettingItem({
     children: React.ReactNode
 }) {
     const destructive = tone === "destructive"
-    const shouldStack = !controlBeside && (stacked || (description?.length ?? 0) > 60 || (note?.length ?? 0) > 60)
+    const shouldStack = stacked
     const labelNode = (
         <Label id={labelId} htmlFor={controlId} className={`text-base font-medium${destructive ? " text-destructive" : ""}`}>{label}</Label>
     )
@@ -172,7 +172,7 @@ function SettingItem({
         )
     }
 
-    if (controlOnMobileTop && !shouldStack) {
+    if (controlOnMobileTop) {
         return (
             <div className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-lg border bg-card p-4 sm:items-center sm:gap-x-6${destructive ? " border-destructive/50" : ""}`}>
                 <div className="col-start-1 row-start-1 min-w-0">{labelNode}</div>
@@ -182,8 +182,8 @@ function SettingItem({
         )
     }
 
-    // Long descriptions and wide controls stack below their text at every width.
-    // Only short rows with compact controls stay side by side.
+    // Action buttons, compound controls, and other wide controls stack below
+    // their text at every width.
     return (
         <div className={`rounded-lg border bg-card p-4${destructive ? " border-destructive/50" : ""} ${shouldStack ? "flex flex-col gap-3" : "flex flex-wrap items-center justify-between gap-x-6 gap-y-3"}`}>
             <div className={`min-w-0 space-y-0.5${shouldStack ? "" : " flex-1 basis-[280px]"}`}>

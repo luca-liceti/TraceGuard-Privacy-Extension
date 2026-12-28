@@ -98,7 +98,7 @@ describe('settings modal', () => {
         expect(within(clearCard).getByRole('button', { name: 'Reset Privacy Score' })).not.toHaveClass('w-full')
     })
 
-    it('puts select controls beside their text and stacks long switch rows at desktop widths', async () => {
+    it('puts select and switch controls beside their text at desktop widths', async () => {
         await open({})
         const dialog = await screen.findByRole('dialog')
         const rowFor = (label: string) => {
@@ -106,38 +106,50 @@ describe('settings modal', () => {
             expect(card, label).not.toBeNull()
             return card as HTMLElement
         }
-        const expectBeside = (label: string) => {
+        const expectBesideOnWide = (label: string) => {
             const card = rowFor(label)
             expect(card, label).toHaveClass('sm:grid-cols-[minmax(0,1fr)_auto]')
             expect(card, label).not.toHaveClass('flex-col')
         }
+        const expectBesideAlways = (label: string) => {
+            const card = rowFor(label)
+            expect(card, label).toHaveClass('grid-cols-[minmax(0,1fr)_auto]')
+            expect(card, label).not.toHaveClass('flex-col')
+            expect(within(card).getByRole('switch')).toBeInTheDocument()
+        }
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Appearance/i }))
         for (const label of ['Theme', 'Display Mode']) {
-            expectBeside(label)
+            expectBesideOnWide(label)
             expect(within(rowFor(label)).getByRole('combobox')).toBeInTheDocument()
         }
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Notifications/i }))
         for (const label of ['Alert Level', 'Safety Threshold']) {
-            expectBeside(label)
+            expectBesideOnWide(label)
         }
-        expect(rowFor('Weekly digest')).not.toHaveClass('flex-col')
+        expectBesideAlways('Weekly digest')
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Privacy/i }))
-        expectBeside('Vault Auto-Lock')
-        for (const label of ['Live Rating Lookup', 'Look up domain age when I visit a site', 'Local AI Summaries', 'Local Policy Reports']) {
-            expect(rowFor(label), label).toHaveClass('flex-col')
+        expectBesideOnWide('Vault Auto-Lock')
+        for (const label of [
+            'Extension Enabled',
+            'Personal Information Detection',
+            'Live Rating Lookup',
+            'Look up domain age when I visit a site',
+            'Local AI Summaries',
+            'Local Policy Reports',
+        ]) {
+            expectBesideAlways(label)
         }
-        for (const label of ['Extension Enabled', 'Personal Information Detection']) {
-            expect(rowFor(label), label).not.toHaveClass('flex-col')
-        }
-        expect(within(rowFor('Live Rating Lookup')).getByRole('switch')).toBeInTheDocument()
 
         fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /Data/i }))
         for (const label of ['Data Retention', 'Ratings Refresh']) {
-            expectBeside(label)
+            expectBesideOnWide(label)
         }
+
+        fireEvent.mouseDown(within(dialog).getByRole('tab', { name: /About/i }))
+        expectBesideAlways('Diagnostics')
     })
 
     it('keeps every settings section inside the dialog when it is resized narrow or short', async () => {
