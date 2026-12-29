@@ -9,10 +9,19 @@
  * - Last 7 / 30 days: one point per day at that day's last recorded score,
  *   with days without visits carrying the most recent known score, and no
  *   fabricated history before the first recorded entry.
+ * - The live score ends today's series and replaces today's daily point, so
+ *   the chart agrees with the score ring.
  * =============================================================================
  */
 import { describe, it, expect } from 'vitest';
-import { buildTodaySeries, buildDailySeries, buildRangeSeries, localDateKey, startOfToday } from './score-history';
+import {
+    appendScoreHistoryPoint,
+    buildTodaySeries,
+    buildDailySeries,
+    buildRangeSeries,
+    localDateKey,
+    startOfToday,
+} from './score-history';
 
 // Deterministic "now": 2026-08-22 14:30 local.
 const NOW = new Date(2026, 7, 22, 14, 30).getTime();
@@ -20,6 +29,38 @@ const NOW = new Date(2026, 7, 22, 14, 30).getTime();
 const at = (day: number, hour: number, minute = 0, ups: number) => ({
     timestamp: new Date(2026, 7, day, hour, minute).getTime(),
     ups,
+});
+
+describe('appendScoreHistoryPoint', () => {
+    it('appends a point when the score changes', () => {
+        const history = [at(22, 9, 0, 100)];
+        const entry = { ...at(22, 10, 0, 90), reason: 'PII entered on example.com' };
+        const result = appendScoreHistoryPoint(history, entry);
+        expect(result.appended).toBe(true);
+        expect(result.entries).toHaveLength(2);
+        expect(result.entries[1]).toEqual(entry);
+    });
+
+    it('skips a point when only the timestamp differs', () => {
+        const history = [at(22, 9, 0, 90)];
+        const result = appendScoreHistoryPoint(history, at(22, 10, 0, 90));
+        expect(result.appended).toBe(false);
+        expect(result.entries).toBe(history);
+    });
+
+    it('always appends when forced, even with the same score', () => {
+        const history = [at(21, 9, 0, 90)];
+        const result = appendScoreHistoryPoint(history, at(22, 9, 0, 90), { force: true });
+        expect(result.appended).toBe(true);
+        expect(result.entries).toHaveLength(2);
+    });
+
+    it('keeps the newest entries up to the limit', () => {
+        const history = [at(20, 9, 0, 95), at(21, 9, 0, 90)];
+        const result = appendScoreHistoryPoint(history, at(22, 9, 0, 85), { limit: 2 });
+        expect(result.appended).toBe(true);
+        expect(result.entries.map(entry => entry.ups)).toEqual([90, 85]);
+    });
 });
 
 describe('buildTodaySeries', () => {
@@ -50,6 +91,25 @@ describe('buildTodaySeries', () => {
         expect(series[0].score).toBe(95);
         expect(series[1].score).toBe(95);
         expect(series.length).toBe(2);
+    });
+
+    it('ends at the live score when the last recorded point is stale', () => {
+        const history = [
+            at(21, 22, 0, 100),
+            at(22, 9, 0, 95),
+        ];
+        const series = buildTodaySeries(history, NOW, 69);
+        expect(series[series.length - 1]).toEqual({ date: new Date(NOW).toISOString(), score: 69 });
+        expect(series[1].score).toBe(95);
+    });
+
+    it('anchors at midnight and ends at the live score when nothing was recorded today', () => {
+        const history = [at(21, 22, 0, 100)];
+        const series = buildTodaySeries(history, NOW, 69);
+        expect(series).toEqual([
+            { date: new Date(startOfToday(NOW)).toISOString(), score: 100 },
+            { date: new Date(NOW).toISOString(), score: 69 },
+        ]);
     });
 });
 
@@ -92,6 +152,22 @@ describe('buildRangeSeries', () => {
         const range = buildRangeSeries(daily, 30, NOW);
         expect(range[0].date).toBe('2026-08-21');
         expect(range.length).toBe(2); // 21st + 22nd only
+    });
+
+    it('replaces today\'s backfilled point with the live score', () => {
+        const daily = [{ date: '2026-08-20', score: 90 }];
+        const range = buildRangeSeries(daily, 7, NOW, 69);
+        expect(range[range.length - 1]).toEqual({ date: '2026-08-22', score: 69 });
+        expect(range).toContainEqual({ date: '2026-08-21', score: 90 });
+    });
+
+    it('replaces a recorded score for today with the live score', () => {
+        const daily = [
+            { date: '2026-08-20', score: 90 },
+            { date: '2026-08-22', score: 95 },
+        ];
+        const range = buildRangeSeries(daily, 7, NOW, 69);
+        expect(range[range.length - 1]).toEqual({ date: '2026-08-22', score: 69 });
     });
 
     it('uses 100 when nothing was recorded before an empty-gap day', () => {

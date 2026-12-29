@@ -2,6 +2,13 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.10
+
+**What was fixed**
+
+- The Privacy Score History chart now records every score change, including changes from account closure marks, updated site grades, allow list changes, and handovers settled after the confirmation card closed or after unlocking the vault. If the last history point differs from the current score, it is repaired when the vault unlocks or the extension starts.
+- The Privacy Score History chart now ends at the current score in the Today, Last 7 days, and Last 30 days views, so the line matches the Privacy Score ring even before a new history point is saved. Today plots each point at its recorded time, and the 7-day and 30-day trend windows match the chart.
+
 ## v1.41.9
 
 **What was fixed**

@@ -44,6 +44,7 @@ import { policyCandidates } from '../lib/policy-links';
 import { evaluateNotificationBudget, readShownNotifications } from '../lib/notification-budget';
 import { buildPIILedgerContext, calculatePIIPenalty, evaluatePIIEntry, PIIEntryDecision, type PIILedgerContext } from '../lib/pii';
 import { scoreUps, buildHandovers, handoverBaseWeight, type SiteGradeSnapshot } from '../lib/ups';
+import { appendScoreHistoryPoint, SCORE_HISTORY_LIMIT } from '../lib/score-history';
 import { siteGradesFor } from '../lib/scoring';
 import { applyVerdict, findRecordIndex, isActiveDuplicate, isPending, settleAbandonedRecords, stageHandover, type PIIJournalRecord } from '../lib/pii-journal';
 import { trimExposureDomains } from '../lib/exposure';
@@ -56,12 +57,6 @@ import { isLocalUrl } from '../lib/utils';
 import { runDataMigrations } from './services/migrations';
 import i18n from '../lib/i18n';
 import { clearTabBadge, reapplyTabBadge, evictTabBadge } from './badge-icon';
-
-// The User Privacy Score chart offers Today / 7-day / 30-day views, so the
-// rolling score history must cover at least a month of visits (one entry is
-// written per page load + per PII event). A 100-entry cap silently truncated
-// the 7/30-day views to a few days of real data.
-const SCORE_HISTORY_LIMIT = 5000;
 
 // Serializes read-modify-write workflows. MV3 can handle messages concurrently;
 // without this queue, two visits can overwrite each other's encrypted cache/history.
@@ -426,8 +421,60 @@ async function flushBufferedTelemetry() {
     });
 
     // Merging the handovers changes the derived score, so recompute it now.
-    const derived = await deriveUps(key);
-    if (derived !== null) await storage.updateState({ ups: derived });
+    // Unlock is also a reconcile point: if the last history point differs from
+    // the derived score, repair it even when state.ups already agrees.
+    await deriveUps(key, { reason: 'Score recalculated after unlock', reconcile: true });
+}
+
+interface ScoreHistoryOptions {
+    reason?: string;
+    avgSiteRisk?: number;
+    /** Append even when the score equals the last recorded point (daily snapshot). */
+    force?: boolean;
+    /** Check and repair history even when this derive did not change the score. */
+    reconcile?: boolean;
+}
+
+const DEFAULT_SCORE_HISTORY_REASON = 'Score recalculated from open weak-site handovers';
+
+/**
+ * Appends one score history point when the derived score differs from the last
+ * recorded point, or always when forced. Unreadable history is left untouched
+ * so a transient decrypt failure never erases the chart. Returns true when a
+ * point was written.
+ */
+async function recordScoreHistoryPoint(
+    key: CryptoKey,
+    score: number,
+    options: ScoreHistoryOptions = {},
+): Promise<boolean> {
+    try {
+        const stored = await chrome.storage.local.get<Record<string, any>>('scoreHistory');
+        const decrypted = await readEncryptedArray<ScoreHistoryEntry>(key, stored.scoreHistory);
+        if (decrypted === READ_FAILED) {
+            captureError('storage', new Error('scoreHistory could not be decrypted'), 'score_history_unreadable');
+            return false;
+        }
+        const state = await storage.getState();
+        const entry: ScoreHistoryEntry = {
+            timestamp: Date.now(),
+            ups: score,
+            avgSiteRisk: options.avgSiteRisk ?? state.currentSite?.wss ?? 0,
+            reason: options.reason ?? DEFAULT_SCORE_HISTORY_REASON,
+        };
+        const { entries, appended } = appendScoreHistoryPoint(decrypted ?? [], entry, { force: options.force });
+        if (!appended) return false;
+        await chrome.storage.local.set({ scoreHistory: await encryptData(key, entries) });
+        logEvent('pii', 'debug', 'score_history_recorded', 'Recorded a privacy score history point', {
+            ups: score,
+            reason: entry.reason,
+            entries: entries.length,
+        });
+        return true;
+    } catch (error) {
+        captureError('storage', error, 'score_history_record_failed');
+        return false;
+    }
 }
 
 /**
@@ -435,11 +482,16 @@ async function flushBufferedTelemetry() {
  *
  * UPS is not a running total; it is a function of what the user handed over
  * (see lib/ups.ts). Every path that changes the record derives it again, so the
- * score and the Footprint ledger cannot disagree. Returns null while the vault
- * is locked: the encrypted history is unreadable then, so a score built from
- * the session buffer alone would be wrong, and the unlock path recomputes it.
+ * score and the Footprint ledger cannot disagree, and a history point is
+ * recorded whenever the derived score differs from the last recorded one.
+ * Returns null while the vault is locked: the encrypted history is unreadable
+ * then, so a score built from the session buffer alone would be wrong, and the
+ * unlock path recomputes it and records the point.
  */
-async function deriveUps(key: CryptoKey | null): Promise<number | null> {
+async function deriveUps(
+    key: CryptoKey | null,
+    historyOptions?: ScoreHistoryOptions,
+): Promise<number | null> {
     if (!key) return null;
     try {
         const exposure = await storage.getAllExposure(key);
@@ -451,7 +503,14 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
             storage.getSiteClosures(key),
             storage.getSettings(),
         ]);
-        const events = decrypted === READ_FAILED ? [] : (decrypted ?? []);
+        // An unreadable journal must not read as "nothing was handed over": that
+        // would raise the score and record a guessed history point. Leave the
+        // stored score untouched until the journal is readable again.
+        if (decrypted === READ_FAILED) {
+            captureError('storage', new Error('PII journal could not be decrypted'), 'pii_journal_unreadable');
+            return null;
+        }
+        const events = decrypted ?? [];
         // Unreadable closure marks must not read as "nothing was closed": that
         // would silently raise the score. getSiteClosures already recorded the
         // failure; leave the stored score untouched until the data is readable.
@@ -472,6 +531,7 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
         }
 
         const breakdown = scoreUps(buildHandovers(exposure, events, snapshots, closures));
+        const previousScore = (await storage.getState()).ups;
         await storage.updateState({
             ups: breakdown.score,
             upsOpenSites: breakdown.openSites,
@@ -487,6 +547,12 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
             // answered. Showing the count makes a wrong score traceable.
             pending: events.filter(event => (event as { penaltyPending?: boolean }).penaltyPending === true).length,
         });
+        // Recording needs a history decrypt, so skip it when this derive did not
+        // move the score (page loads derive on every visit). Unlock and startup
+        // pass reconcile to catch a stale history even when the score matches.
+        if (historyOptions?.force || historyOptions?.reconcile || previousScore !== breakdown.score) {
+            await recordScoreHistoryPoint(key, breakdown.score, historyOptions);
+        }
         return breakdown.score;
     } catch (error) {
         captureError('pii', error, 'ups_derive_failed');
@@ -495,27 +561,13 @@ async function deriveUps(key: CryptoKey | null): Promise<number | null> {
 }
 
 /**
- * Applies the derived score and records a history point, so the chart shows the
+ * Applies the derived score and forces a history point, so the chart shows the
  * current open cost even when nothing changed that day. Runs on the daily
  * cleanup alarm.
  */
 async function recordUpsSnapshot(key: CryptoKey | null): Promise<void> {
     if (!key) return;
-    const derived = await deriveUps(key);
-    if (derived === null) return;
-    const stored = await chrome.storage.local.get<Record<string, any>>('scoreHistory');
-    const decrypted = await readEncryptedArray<ScoreHistoryEntry>(key, stored.scoreHistory);
-    if (decrypted === READ_FAILED) return;
-    const history = decrypted ?? [];
-    history.push({
-        timestamp: Date.now(),
-        ups: derived,
-        avgSiteRisk: 0,
-        reason: 'Score recalculated from open weak-site handovers',
-    });
-    if (history.length > SCORE_HISTORY_LIMIT) history.splice(0, history.length - SCORE_HISTORY_LIMIT);
-    await chrome.storage.local.set({ scoreHistory: await encryptData(key, history) });
-    await storage.updateState({ ups: derived });
+    await deriveUps(key, { reason: 'Daily score snapshot', force: true });
 }
 
 // Capture uncaught errors and unhandled rejections from the moment the worker
@@ -540,10 +592,19 @@ storage.getSettings().then((settings) => {
         devMode: settings.devMode === true,
     });
     // Reconcile handovers left waiting on a confirmation card that a terminated
-    // worker never resolved. No-ops when the vault is locked; the unlock path
-    // runs it again once the key exists.
-    queueTelemetryWrite(() => settleAbandonedPIIConfirmations()).catch(error => {
-        captureError('pii', error, 'abandoned_settle_failed');
+    // worker never resolved, then derive the score so a history point missed by
+    // an older worker is repaired. No-ops when the vault is locked; the unlock
+    // path runs both once the key exists.
+    queueTelemetryWrite(async () => {
+        try {
+            await settleAbandonedPIIConfirmations();
+        } catch (error) {
+            captureError('pii', error, 'abandoned_settle_failed');
+        }
+        const key = await getCryptoKey();
+        if (key) await deriveUps(key, { reconcile: true });
+    }).catch(error => {
+        captureError('pii', error, 'score_history_reconcile_failed');
     });
 }).catch(error => {
     captureError('startup', error, 'settings_load_failed');
@@ -568,7 +629,10 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
     // The allow list vouches for a site's safety, so a change there can reprice
     // open handovers at sites that were weak on safety only.
     if (JSON.stringify(previous?.whitelist ?? []) !== JSON.stringify(next?.whitelist ?? [])) {
-        getCryptoKey().then((key) => deriveUps(key)).catch((error) => {
+        queueTelemetryWrite(async () => {
+            const key = await getCryptoKey();
+            if (key) await deriveUps(key, { reason: 'Allow list changed' });
+        }).catch((error) => {
             captureError('pii', error, 'ups_derive_after_allowlist_failed');
         });
     }
@@ -1151,7 +1215,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             await handlePageAnalysis(message, _sender);
             // New grades can reprice the handovers already held at this site.
             const key = await getCryptoKey();
-            if (key) await deriveUps(key);
+            if (key) {
+                const host = siteDomainFromUrl(message.url);
+                await deriveUps(key, { reason: host ? `Site grades updated for ${host}` : undefined });
+            }
         }).then(() => {
             sendResponse({ success: true });
             // Look up domain age after the analysis is saved, so a registry
@@ -1243,12 +1310,16 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         // Queue behind any page analysis or PII write still in flight, so a
         // buffered visit cannot be flushed twice or missed while the vault
         // unlocks. The UI waits for this response before showing the dashboard.
-        queueTelemetryWrite(() => flushBufferedTelemetry())
+        queueTelemetryWrite(async () => {
+            await flushBufferedTelemetry();
             // The vault key is only available now, so a handover left waiting on
             // a card the previous worker took with it is settled from here.
-            .then(() => settleAbandonedPIIConfirmations().catch(error => {
+            try {
+                await settleAbandonedPIIConfirmations();
+            } catch (error) {
                 captureError('pii', error, 'abandoned_settle_failed');
-            }))
+            }
+        })
             .then(() => sendResponse({ success: true }))
             .catch(error => {
                 // A failed flush must not leave the unlock request unanswered.
@@ -1274,8 +1345,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         queueTelemetryWrite(async () => {
             const key = await getCryptoKey();
             await storage.setSiteClosure(domain, action, key);
-            const derived = await deriveUps(key);
-            if (derived !== null) await storage.updateState({ ups: derived });
+            const reason = action === 'done'
+                ? `Account marked done on ${domain}`
+                : action === 'clear'
+                    ? `Closure mark cleared on ${domain}`
+                    : undefined;
+            await deriveUps(key, reason ? { reason } : undefined);
         }).then(() => {
             sendResponse({ success: true, domain, action });
         }).catch((error) => {
@@ -1369,7 +1444,7 @@ function scheduleDomainRegistrationRefresh(url: unknown) {
         getCryptoKey,
         queueWrite: queueTelemetryWrite,
         afterGradeChange: async (key) => {
-            if (key) await deriveUps(key);
+            if (key) await deriveUps(key, { reason: `Domain registration updated for ${hostname}` });
         },
     }).catch(error => captureError('enrich', error, 'domain_registration_update_failed'));
 }
@@ -1687,8 +1762,7 @@ async function recordPIIDetection(
 
     // The handover is durable now, so derive the score from it. The card that
     // follows can only raise it back, by vouching for the site.
-    const derived = await deriveUps(key);
-    if (derived !== null) await storage.updateState({ ups: derived });
+    await deriveUps(key);
     return 'recorded';
 }
 
@@ -1717,10 +1791,11 @@ async function settleAbandonedPIIConfirmations(): Promise<void> {
     if (settlement.count === 0) return;
 
     await chrome.storage.local.set({ piiDetections: await encryptData(key, settlement.records) });
-    const derived = await deriveUps(key);
+    // Settling prices the previously pending handovers, so this updates the
+    // score and records the change on the history chart.
+    await deriveUps(key, { reason: 'Unanswered handover settled after the confirmation card closed' });
     await storage.updateState((current) => ({
         piiEventsCount: current.piiEventsCount + settlement.count,
-        ...(derived !== null ? { ups: derived } : {}),
     }));
     logEvent('pii', 'debug', 'pii_abandoned_settled', 'Settled handovers whose confirmation was never answered', {
         settled: settlement.count,
@@ -1765,8 +1840,7 @@ async function answerAbandonedPIIConfirmation(domain: string, safe: boolean): Pr
         }, safe);
     }
     if (safe) {
-        const derived = await deriveUps(key);
-        if (derived !== null) await storage.updateState({ ups: derived });
+        await deriveUps(key, { reason: 'Allow list changed' });
     }
 }
 
@@ -1917,31 +1991,23 @@ async function handlePIIDetection(message: any, tabId?: number, topSite?: string
  * treated as expected use (no penalty).
  */
 async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: number) {
-    // Read existing PII detections and score history first so we can dedupe
-    // repeated events for the same field type on the same site.
+    // Read existing PII detections first so we can dedupe repeated events for
+    // the same field type on the same site.
     const key = await getCryptoKey();
     let piiDetections: any[] = [];
-    let scoreHistory: any[] = [];
 
     if (key) {
-        const storageData = await chrome.storage.local.get<Record<string, any>>(['piiDetections', 'scoreHistory']);
+        const storageData = await chrome.storage.local.get<Record<string, any>>('piiDetections');
         const storedPii = await readEncryptedArray<any>(key, storageData.piiDetections);
-        const storedHistory = await readEncryptedArray<any>(key, storageData.scoreHistory);
-        if (storedPii === READ_FAILED || storedHistory === READ_FAILED) {
+        if (storedPii === READ_FAILED) {
             // Rewriting an unreadable journal as empty would discard every
             // recorded exposure, so leave storage untouched and report it.
             captureError('storage', new Error('PII journal could not be decrypted'), 'pii_journal_unreadable');
             return;
         }
         piiDetections = storedPii ?? [];
-        scoreHistory = storedHistory ?? [];
     } else {
-        const [piiBuffer, historyBuffer] = await Promise.all([
-            readBuffer<any[]>('bufferedPii'),
-            readBuffer<any[]>('bufferedScoreHistory'),
-        ]);
-        piiDetections = piiBuffer || [];
-        scoreHistory = historyBuffer || [];
+        piiDetections = (await readBuffer<any[]>('bufferedPii')) || [];
     }
 
     const closures = await storage.getSiteClosures(key);
@@ -2015,13 +2081,12 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
     // Only count/penalize avoidable exposures; expected use is logged but free.
     const newPiiCount = isExempt ? state.piiEventsCount : state.piiEventsCount + 1;
 
-    // Calculate the penalty based on:
-    // - What type of info you entered (password = bigger penalty than name)
-    // - How safe the current website is (risky site = bigger penalty)
+    // Journal the legacy per-entry cost for the ledger and notification copy.
+    // The privacy score itself is derived from all open handovers below.
     // `??` (not `||`): a genuine UPS of 0 must stay 0, never flip back to 100.
-    const { newUPS, penalty } = isExempt
-        ? { newUPS: state.ups ?? 100, penalty: 0 }
-        : calculatePIIPenalty(state.ups ?? 100, event.fieldType, siteWSS);
+    const penalty = isExempt
+        ? 0
+        : calculatePIIPenalty(state.ups ?? 100, event.fieldType, siteWSS).penalty;
     const scoreImpact = -penalty;  // Negative because it's a penalty
 
     // Record this PII detection event
@@ -2052,38 +2117,25 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
     await storage.addExposure(event.fieldType, event.site, key);
 
     // The score is a function of the open handovers, so derive it now that the
-    // record is written. While the vault is locked the encrypted history cannot
-    // be read, so fall back to the running estimate; the unlock path recomputes
-    // it exactly. The cost now depends on the site's current grades, not on the
-    // expected-use flag, which only controls warnings.
-    const derived = await deriveUps(key);
-    const finalUps = derived ?? newUPS;
-
-    // Add this event to your score history (for the dashboard graph)
-    scoreHistory.push({
-        timestamp: Date.now(),
-        ups: finalUps,
-        avgSiteRisk: state.currentSite?.wss || 0,
+    // record is written. This records the history point through the same path
+    // as every other score change. While the vault is locked the encrypted
+    // history cannot be read, so no guessed value is written; unlock derives it
+    // exactly and records the point then. The cost now depends on the site's
+    // current grades, not on the expected-use flag, which only controls warnings.
+    const derived = await deriveUps(key, {
         reason: isExempt
-            ? `${event.fieldType} entered on ${event.site} (expected use, no penalty)`
-            : `PII entered on ${event.site} (${event.sensitivity} sensitivity)`
+            ? `${event.fieldType} entered on ${event.site} (expected use)`
+            : `PII entered on ${event.site} (${event.sensitivity} sensitivity)`,
+        avgSiteRisk: state.currentSite?.wss || 0,
     });
 
-    // Keep a score-history window large enough for the 30-day chart view. The
-    // journal cap is applied by applyVerdict and stageHandover.
-    if (scoreHistory.length > SCORE_HISTORY_LIMIT) scoreHistory.splice(0, scoreHistory.length - SCORE_HISTORY_LIMIT);
-
-    if (key) {
-        await chrome.storage.local.set({ scoreHistory: await encryptData(key, scoreHistory) });
-    } else {
-        await writeBuffer('bufferedScoreHistory', scoreHistory);
-    }
-
     // Update your privacy state. The reducer form increments piiEventsCount
-    // against the freshest state so concurrent events never lose a count.
+    // against the freshest state so concurrent events never lose a count. The
+    // score is only written when derivation succeeded; a locked vault keeps the
+    // last derived value until unlock.
     await storage.updateState((current) => ({
         piiEventsCount: current.piiEventsCount + (isExempt ? 0 : 1),  // Total times you've shared PII
-        ups: finalUps,                                                // Your derived privacy score
+        ...(derived !== null ? { ups: derived } : {}),
     }));
 
     // The outcome of the whole PII path, including the penalty arithmetic, so an
@@ -2098,7 +2150,7 @@ async function finalizePIIDetection(event: any, confirmedSafe: boolean, tabId?: 
         siteWSS,
         scoreImpact,
         previousUPS: state.ups,
-        newUPS,
+        newUPS: derived ?? state.ups ?? 100,
         piiEventsCount: newPiiCount,
     });
 
@@ -2170,10 +2222,14 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     } else if (alarm.name === THREAT_FEED_REFRESH_ALARM) {
         await refreshThreatFeedScheduled();
     } else if (alarm.name === CLEANUP_ALARM) {
-        const key = await getCryptoKey();
-        await storage.cleanupOldLogs(key);
-        if (key) await enforceSiteCacheCap(key);
-        await recordUpsSnapshot(key);
+        await queueTelemetryWrite(async () => {
+            const key = await getCryptoKey();
+            await storage.cleanupOldLogs(key);
+            if (key) await enforceSiteCacheCap(key);
+            await recordUpsSnapshot(key);
+        }).catch(error => {
+            captureError('storage', error, 'cleanup_alarm_failed');
+        });
     }
 });
 

@@ -9,11 +9,14 @@ import { RadialChartScore } from './radial-chart-score';
 import { getScoreColor } from '@/lib/risk-utils';
 import '@/lib/i18n';
 
-const mockState = vi.hoisted(() => ({ ups: 100 }));
+const mockData = vi.hoisted(() => ({
+    ups: 100,
+    history: [{ timestamp: Date.now(), ups: 100 }] as Array<{ timestamp: number; ups: number }>,
+}));
 
 vi.mock('@/lib/useStorage', () => ({
-    useAppState: () => ({ ups: mockState.ups }),
-    useScoreHistory: () => [{ timestamp: Date.now(), ups: 100 }],
+    useAppState: () => ({ ups: mockData.ups }),
+    useScoreHistory: () => mockData.history,
     useActivityLogs: () => [],
     useSettings: () => ({ whitelist: [] }),
     useExposureReport: () => ({ piiEvents: [], exposure: {}, siteCache: {}, closures: {} }),
@@ -36,7 +39,8 @@ vi.mock('recharts', async (importOriginal) => {
 
 describe('privacy score ring', () => {
     beforeEach(() => {
-        mockState.ups = 100;
+        mockData.ups = 100;
+        mockData.history = [{ timestamp: Date.now(), ups: 100 }];
     });
 
     it('exposes the score as a labelled image', () => {
@@ -53,10 +57,31 @@ describe('privacy score ring', () => {
     });
 
     it('reports the trend from the rounded scores shown in the ring', async () => {
-        mockState.ups = 60.5;
+        mockData.ups = 60.5;
         render(<RadialChartScore timeRange="1d" />);
 
         expect(await screen.findByText('61')).toBeInTheDocument();
         expect(await screen.findByText(/Trending down by 39 pts today/)).toBeInTheDocument();
+    });
+
+    it('anchors the weekly trend at the start of the 7-day chart window', async () => {
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const sevenDaysAgoNoon = new Date(todayStart);
+        sevenDaysAgoNoon.setDate(sevenDaysAgoNoon.getDate() - 7);
+        sevenDaysAgoNoon.setHours(12, 0, 0, 0);
+        const older = new Date(todayStart);
+        older.setDate(older.getDate() - 12);
+
+        // The chart window starts 6 days ago silently at 69, so a change from
+        // 100 seven days ago is outside the window and must not be reported.
+        mockData.ups = 69;
+        mockData.history = [
+            { timestamp: older.getTime(), ups: 100 },
+            { timestamp: sevenDaysAgoNoon.getTime(), ups: 69 },
+        ];
+        render(<RadialChartScore timeRange="7d" />);
+
+        expect(await screen.findByText(/Score is stable this week/)).toBeInTheDocument();
     });
 });

@@ -26,7 +26,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/components/ui/toggle-group"
-import { useScoreHistory } from "@/lib/useStorage"
+import { useAppState, useScoreHistory } from "@/lib/useStorage"
 import { buildDailySeries, buildRangeSeries, buildTodaySeries, ScoreHistoryLike } from "@/lib/score-history"
 import { useTranslation } from "react-i18next"
 
@@ -79,19 +79,46 @@ export function ChartAreaInteractive({
   }, [isMobile, setTimeRange])
 
   const history = useScoreHistory()
+  const appState = useAppState()
   // Stable reference so the memos below only recompute when history changes.
   const actualHistory = history ?? EMPTY_HISTORY
+  const liveScore = typeof appState?.ups === "number" && Number.isFinite(appState.ups)
+    ? appState.ups
+    : undefined
 
-  // Today: the raw score trajectory from midnight to now.
-  const todayData = React.useMemo(() => buildTodaySeries(actualHistory), [actualHistory])
+  // Today: the raw score trajectory from midnight to now, ending at the live
+  // score so the chart cannot disagree with the score ring.
+  const todayData = React.useMemo(
+    () => buildTodaySeries(actualHistory, undefined, liveScore),
+    [actualHistory, liveScore]
+  )
   // Last 7 / 30 days: one point per day at that day's last (closing) score.
   const dailyData = React.useMemo(() => buildDailySeries(actualHistory), [actualHistory])
 
   const filteredData = React.useMemo(() => {
     if (timeRange === "1d") return todayData;
     const days = timeRange === "7d" ? 7 : 30;
-    return buildRangeSeries(dailyData, days)
-  }, [todayData, dailyData, timeRange])
+    return buildRangeSeries(dailyData, days, undefined, liveScore)
+  }, [todayData, dailyData, timeRange, liveScore])
+
+  // Today uses a numeric time axis so points sit at their recorded time instead
+  // of being spaced evenly. Daily views keep the discrete date axis. Points at
+  // the exact same timestamp collapse to the last score so the area has no
+  // zero-width segment.
+  const chartData = React.useMemo(() => {
+    if (timeRange !== "1d") return filteredData
+    const points: Array<{ date: string; score: number; at: number }> = []
+    for (const point of filteredData) {
+      const at = new Date(point.date).getTime()
+      const previous = points[points.length - 1]
+      if (previous && previous.at === at) {
+        points[points.length - 1] = { ...point, at }
+      } else {
+        points.push({ ...point, at })
+      }
+    }
+    return points
+  }, [filteredData, timeRange])
 
   return (
     <ErrorBoundary fallback={
@@ -192,7 +219,7 @@ export function ChartAreaInteractive({
             aria-label={t("Privacy Score History")}
             className="aspect-auto h-48 w-full sm:h-52 md:h-64"
           >
-            <AreaChart data={filteredData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="fillScore" x1="0" y1="0" x2="0" y2="1">
                   <stop
@@ -208,27 +235,38 @@ export function ChartAreaInteractive({
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                minTickGap={32}
-                tickFormatter={(value) => {
-                  if (timeRange === '1d') {
-                    return new Date(value).toLocaleTimeString(i18n.language, {
-                      hour: "numeric",
-                      minute: "2-digit"
+              {timeRange === "1d" ? (
+                <XAxis
+                  dataKey="at"
+                  type="number"
+                  scale="time"
+                  domain={["dataMin", "dataMax"]}
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={32}
+                  tickFormatter={(value) => new Date(Number(value)).toLocaleTimeString(i18n.language, {
+                    hour: "numeric",
+                    minute: "2-digit"
+                  })}
+                />
+              ) : (
+                <XAxis
+                  dataKey="date"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={32}
+                  tickFormatter={(value) => {
+                    const [y, m, d] = String(value).split('T')[0].split('-');
+                    const localDate = new Date(Number(y), Number(m) - 1, Number(d));
+                    return localDate.toLocaleDateString(i18n.language, {
+                      month: "short",
+                      day: "numeric",
                     })
-                  }
-                  const [y, m, d] = value.split('T')[0].split('-');
-                  const localDate = new Date(Number(y), Number(m) - 1, Number(d));
-                  return localDate.toLocaleDateString(i18n.language, {
-                    month: "short",
-                    day: "numeric",
-                  })
-                }}
-              />
+                  }}
+                />
+              )}
               <YAxis 
                 domain={[0, 100]} 
                 tickLine={false} 
@@ -240,14 +278,17 @@ export function ChartAreaInteractive({
                 cursor={false}
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(value) => {
+                    labelFormatter={(value, payload) => {
                       if (timeRange === '1d') {
-                        return new Date(value).toLocaleTimeString(i18n.language, {
+                        // A numeric axis hands ChartTooltipContent a non-string label,
+                        // which it swaps for the series name; read the point time.
+                        const at = payload?.[0]?.payload?.at
+                        return new Date(typeof at === 'number' ? at : Number(value)).toLocaleTimeString(i18n.language, {
                           hour: "numeric",
                           minute: "2-digit"
                         })
                       }
-                      const [y, m, d] = value.split('T')[0].split('-');
+                      const [y, m, d] = String(value).split('T')[0].split('-');
                       const localDate = new Date(Number(y), Number(m) - 1, Number(d));
                       return localDate.toLocaleDateString(i18n.language, {
                         month: "short",

@@ -61,7 +61,8 @@ export function RadialChartScore({ timeRange = "30d" }: { timeRange?: string }) 
   const targetDate = new Date();
   targetDate.setHours(0, 0, 0, 0);
   if (days > 1) {
-    targetDate.setDate(targetDate.getDate() - days);
+    // The 7/30-day chart includes today and the previous days - 1 days.
+    targetDate.setDate(targetDate.getDate() - (days - 1));
   }
 
   // Anchor the change at the score the user had when the window STARTED (the
