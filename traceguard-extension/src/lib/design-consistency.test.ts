@@ -113,6 +113,16 @@ describe("design consistency guards", () => {
         }
     })
 
+    it("keeps the Activity Log toolbar search compact and its Export button right-aligned", () => {
+        const code = read("src/components/data-table.tsx")
+        const toolbarTag = code.match(/<TableToolbar\b[^>]*>/)?.[0] ?? ""
+        const searchTag = code.match(/<TableSearch\b[\s\S]*?\/>/)?.[0] ?? ""
+        expect(toolbarTag).toContain("justify-between")
+        expect(searchTag).toContain("min-w-0")
+        expect(searchTag).toContain("max-w-56")
+        expect(searchTag).not.toMatch(/\bflex-1\b/)
+    })
+
     it("keeps every shipped table on the shared cell type and padding", () => {
         expect(tableUsageFiles.length).toBeGreaterThanOrEqual(4)
 

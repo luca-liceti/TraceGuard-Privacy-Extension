@@ -2,6 +2,12 @@
 
 Each release ships with **What's new** and/or **What was fixed** describing user-facing changes. The release workflow pulls the top section of this file into the GitHub release body.
 
+## v1.41.11
+
+**What was fixed**
+
+- The Activity Log search bar no longer stretches across the toolbar. It keeps its standard width while the Export button stays on the right.
+
 ## v1.41.10
 
 **What was fixed**
